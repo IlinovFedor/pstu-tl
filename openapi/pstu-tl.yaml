@@ -4876,13 +4876,14 @@ components:
           description: Отклонение от нормы ставки + перегруз, - недобор
 
     RecordAction:
-      description: Действие над записью (состояние записи целиком после действия). Откат другого действия (`revertsActionId`) состояния не несёт
+      description: Действие над записью, состояние записи целиком после действия. У отката (`revertsActionId`) это состояние, к которому вернулась запись; если стек записи опустел, прежние данные с `deletedAt`
       type: object
       required:
         - id
         - operationId
         - recordId
         - revertsActionId
+        - newData
       properties:
         id:
           type: string
@@ -4898,18 +4899,20 @@ components:
           format: uuid
           nullable: true
         newData:
-          description: Состояние записи после действия; нет у отката
+          description: Состояние записи после действия
           allOf:
             - $ref: '#/components/schemas/RecordData'
 
     DistributionAction:
-      description: Действие над распределением записи (состояние целиком после действия). Откат другого действия (`revertsActionId`) состояния не несёт
+      description: Действие над распределением записи, состояние целиком после действия. У отката (`revertsActionId`) это состояние, к которому вернулось распределение; пустой стек означает пустое распределение
       type: object
       required:
         - id
         - operationId
         - recordId
         - revertsActionId
+        - newTeachersHours
+        - newIsError
       properties:
         id:
           type: string
@@ -4925,11 +4928,9 @@ components:
           format: uuid
           nullable: true
         newTeachersHours:
-          description: Нет у отката
           allOf:
             - $ref: '#/components/schemas/DistributionHours'
         newIsError:
-          description: Нет у отката
           type: boolean
 
     TeacherAction:
