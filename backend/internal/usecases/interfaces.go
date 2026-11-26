@@ -209,16 +209,24 @@ type OperationRepository interface {
 }
 
 // RecordsRepository интерфейс для работы с записями (строками РНК) и их логом.
-// Состояние записи всегда равно newData её последнего действия
+// Состояние записи всегда равно newData её последнего действия.
+//
+// Ключ записи уникален в учебном году среди живых и удалённых записей. Ключ: семестр + подраздел
+// (нижний регистр, повторные пробелы схлопнуты) + дисциплина + набор пар группа/подгруппа (без учёта
+// порядка и повторов) + тип + труд; то же, что newImportKey. Сервисы проверяют ключ до записи, а БД
+// держит его unique-индексом как последнюю защиту (например, при откате правки, менявшей ключ).
+// Набор групп в обычный составной индекс не входит: нужна колонка-ключ групп в таблице записей
+// (отсортированный массив или хеш пар), которую репозиторий заполняет при каждой записи состояния.
+// Нарушение этого индекса InsertRecords и ApplyRecordActions возвращают как models.ErrDuplicateRecordKey
 type RecordsRepository interface {
 	GetRecordsByYear(ctx context.Context, yearName int, showDeleted bool) ([]models.Record, error)
 	// GetRecord возвращает models.ErrUnknownRecord, если записи нет; удалённые записи возвращаются
 	GetRecord(ctx context.Context, id uuid.UUID) (*models.Record, error)
 	// InsertRecords вставляет новые записи и для каждой пишет действие создания в операции operationID
-	// (newData = данные записи, revertsActionID = nil)
+	// (newData = данные записи, revertsActionID = nil). Занятый ключ: models.ErrDuplicateRecordKey
 	InsertRecords(ctx context.Context, records []*models.Record, operationID uuid.UUID) error
 	// ApplyRecordActions дописывает действия в лог и обновляет состояние записей их newData.
-	// Записи должны существовать
+	// Записи должны существовать. Новый ключ записи занят другой записью года: models.ErrDuplicateRecordKey
 	ApplyRecordActions(ctx context.Context, actions []*models.RecordAction) error
 
 	// Лог, отсортированный по id
