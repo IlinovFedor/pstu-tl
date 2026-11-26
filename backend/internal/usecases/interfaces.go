@@ -101,7 +101,7 @@ type FileImportRepository interface {
 	InsertFileImport(ctx context.Context, fileImport models.FileImport) error
 	GetFileImport(ctx context.Context, id uuid.UUID) (*models.FileImport, error)
 	GetFileImportData(ctx context.Context, id uuid.UUID) ([]byte, error)
-	// GetFileImportByHash ищет неудалённый файл импорта в учебном году по хешу данных.
+	// GetFileImportByHash ищет неудалённый файл импорта в учебном году по хешу разобранных строк.
 	// Возвращает models.ErrFileNotFound, если файл не найден
 	GetFileImportByHash(ctx context.Context, yearName int, hash string) (*models.FileImport, error)
 
@@ -112,6 +112,8 @@ type FileImportRepository interface {
 
 	GetFilesImportsActionsByYearName(ctx context.Context, yearName int) ([]models.FileImportAction, error)
 	GetFileImportActions(ctx context.Context, id uuid.UUID) ([]models.FileImportAction, error)
+	// GetFileImportAction возвращает models.ErrUnknownAction, если действия нет
+	GetFileImportAction(ctx context.Context, id uuid.UUID) (*models.FileImportAction, error)
 	RevertFileImportAction(ctx context.Context, actionID uuid.UUID) error
 }
 
@@ -132,12 +134,15 @@ type FileReportRepository interface {
 	RevertFileReportAction(ctx context.Context, actionID uuid.UUID) error
 }
 
-// GroupRepository интерфейс работы с репозиторием групп
+// GroupRepository интерфейс работы с репозиторием групп. Студенческие и аспирантские группы
+// создаются и меняются отдельно, читаются и удаляются общими методами
 type GroupRepository interface {
-	InsertGroup(ctx context.Context, group *models.Group) (*models.Group, error)
-	UpsertGroups(ctx context.Context, groups []*models.Group) ([]models.Group, error)
-	GetGroup(ctx context.Context, id uuid.UUID) (*models.Group, error)
-	EditGroup(
+	InsertStudentGroup(ctx context.Context, group *models.StudentGroup) (*models.StudentGroup, error)
+	// UpsertStudentGroups ищет группы по (факультет, специальность, год, номер, тип), отсутствующие создаёт.
+	// Результаты в том же порядке, что и входные данные
+	UpsertStudentGroups(ctx context.Context, groups []*models.StudentGroup) ([]models.StudentGroup, error)
+	GetStudentGroup(ctx context.Context, id uuid.UUID) (*models.StudentGroup, error)
+	EditStudentGroup(
 		ctx context.Context,
 		groupID uuid.UUID,
 		facultyID uuid.UUID,
@@ -145,34 +150,97 @@ type GroupRepository interface {
 		yearOfEnrollment int,
 		sequenceNumber int,
 		groupType models.GroupType,
-	) (*models.Group, error)
+	) (*models.StudentGroup, error)
 
+	InsertPostgraduateGroup(ctx context.Context, group *models.PostgraduateGroup) (*models.PostgraduateGroup, error)
+	// UpsertPostgraduateGroups ищет группы по (программа, кафедра, СНР, год набора), отсутствующие создаёт.
+	// Результаты в том же порядке, что и входные данные
+	UpsertPostgraduateGroups(ctx context.Context, groups []*models.PostgraduateGroup) ([]models.PostgraduateGroup, error)
+	GetPostgraduateGroup(ctx context.Context, id uuid.UUID) (*models.PostgraduateGroup, error)
+	EditPostgraduateGroup(
+		ctx context.Context,
+		groupID uuid.UUID,
+		specializationID uuid.UUID,
+		departmentID uuid.UUID,
+		snr string,
+		yearOfEnrollment int,
+	) (*models.PostgraduateGroup, error)
+
+	// GetGroup возвращает *models.StudentGroup или *models.PostgraduateGroup; models.ErrUnknownGroup, если нет
+	GetGroup(ctx context.Context, id uuid.UUID) (models.Group, error)
 	SoftDeleteGroup(ctx context.Context, id uuid.UUID) error
 	RestoreGroup(ctx context.Context, id uuid.UUID) error
 
 	GetGroups(ctx context.Context, showDeleted bool) ([]models.Group, error)
-	GetGroupsByIDs(ctx context.Context, recordsIds []uuid.UUID, showDeleted bool) ([]models.Group, error)
+	GetGroupsByIDs(ctx context.Context, ids []uuid.UUID, showDeleted bool) ([]models.Group, error)
 
 	GetGroupsActions(ctx context.Context) ([]models.GroupAction, error)
 	GetGroupActions(ctx context.Context, id uuid.UUID) ([]models.GroupAction, error)
 	RevertGroupAction(ctx context.Context, actionID uuid.UUID) error
 }
 
-// RecordsRepository интерфейс для работы с файлами учебных записей
+// DepartmentRepository интерфейс для работы с кафедрами (аспирантура)
+type DepartmentRepository interface {
+	UpsertDepartments(ctx context.Context, departments []*models.Department) ([]models.Department, error)
+	InsertDepartment(ctx context.Context, department *models.Department) (*models.Department, error)
+	GetDepartment(ctx context.Context, id uuid.UUID) (*models.Department, error)
+	EditDepartment(ctx context.Context, id uuid.UUID, name string) (*models.Department, error)
+
+	SoftDeleteDepartment(ctx context.Context, id uuid.UUID) error
+	RestoreDepartment(ctx context.Context, id uuid.UUID) error
+
+	GetDepartments(ctx context.Context, showDeleted bool) ([]models.Department, error)
+
+	GetDepartmentsActions(ctx context.Context) ([]models.DepartmentAction, error)
+	GetDepartmentActions(ctx context.Context, id uuid.UUID) ([]models.DepartmentAction, error)
+	RevertDepartmentAction(ctx context.Context, actionID uuid.UUID) error
+}
+
+// OperationRepository интерфейс для работы с операциями (импорт, удаление и восстановление файла,
+// правки людей, откаты). Порядок операций задают id (v7)
+type OperationRepository interface {
+	// InsertOperation сохраняет операцию и проставляет actorName текущего пользователя
+	InsertOperation(ctx context.Context, operation *models.Operation) (*models.Operation, error)
+	// GetOperation возвращает models.ErrUnknownOperation, если операции нет
+	GetOperation(ctx context.Context, id uuid.UUID) (*models.Operation, error)
+	GetOperationsByYear(ctx context.Context, yearName int) ([]models.Operation, error)
+	// GetOperationsByFile операции импорта, удаления и восстановления файла
+	GetOperationsByFile(ctx context.Context, fileID uuid.UUID) ([]models.Operation, error)
+}
+
+// RecordsRepository интерфейс для работы с записями (строками РНК) и их логом.
+// Состояние записи всегда равно newData её последнего действия
 type RecordsRepository interface {
-	InsertRecords(ctx context.Context, records []*models.Record) error
+	GetRecordsByYear(ctx context.Context, yearName int, showDeleted bool) ([]models.Record, error)
+	// GetRecord возвращает models.ErrUnknownRecord, если записи нет; удалённые записи возвращаются
 	GetRecord(ctx context.Context, id uuid.UUID) (*models.Record, error)
-	EditRecord(ctx context.Context, teachersHours []models.TeacherHours, isError bool) error
+	// InsertRecords вставляет новые записи и для каждой пишет действие создания в операции operationID
+	// (newData = данные записи, revertsActionID = nil)
+	InsertRecords(ctx context.Context, records []*models.Record, operationID uuid.UUID) error
+	// ApplyRecordActions дописывает действия в лог и обновляет состояние записей их newData.
+	// Записи должны существовать
+	ApplyRecordActions(ctx context.Context, actions []*models.RecordAction) error
 
-	SoftDeleteRecordsByFileID(ctx context.Context, id uuid.UUID) error
-	RestoreRecordsByFileID(ctx context.Context, id uuid.UUID) error
+	// Лог, отсортированный по id
+	GetRecordActions(ctx context.Context, recordID uuid.UUID) ([]models.RecordAction, error)
+	GetRecordsActionsByYear(ctx context.Context, yearName int) ([]models.RecordAction, error)
+	GetRecordActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.RecordAction, error)
+}
 
-	GetRecordsByYearAndTeacherID(ctx context.Context, yearName int, id uuid.UUID) ([]models.Record, error)
-	GetRecordsByYearAndSubjectID(ctx context.Context, yearName int, subjectID uuid.UUID) ([]models.Record, error)
+// DistributionRepository интерфейс для работы с распределением часов записей по преподавателям и его логом.
+// Пишут только люди; импорт и удаление файла распределение не трогают
+type DistributionRepository interface {
+	// GetDistribution возвращает пустое распределение, если у записи его ещё нет
+	GetDistribution(ctx context.Context, recordID uuid.UUID) (*models.Distribution, error)
+	// GetDistributionsByYear распределения записей года, в том числе удалённых записей
+	GetDistributionsByYear(ctx context.Context, yearName int) ([]models.Distribution, error)
+	// ApplyDistributionActions дописывает действия в лог и обновляет распределение записей
+	ApplyDistributionActions(ctx context.Context, actions []*models.DistributionAction) error
 
-	GetRecordsActionsByYearName(ctx context.Context, yearName int) ([]models.RecordAction, error)
-	GetRecordActions(ctx context.Context, id uuid.UUID) ([]models.RecordAction, error)
-	RevertRecordsByFileID(ctx context.Context, id uuid.UUID) error
+	// Лог, отсортированный по id
+	GetDistributionActions(ctx context.Context, recordID uuid.UUID) ([]models.DistributionAction, error)
+	GetDistributionsActionsByYear(ctx context.Context, yearName int) ([]models.DistributionAction, error)
+	GetDistributionActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.DistributionAction, error)
 }
 
 // TeacherRepository интерфейс для работы с преподавателями

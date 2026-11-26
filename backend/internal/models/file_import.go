@@ -1,15 +1,93 @@
 package models
 
 import (
+	"fmt"
+	"slices"
 	"time"
 	"uuid"
 )
+
+// ImportMode режим загрузки РНК, выбирает пользователь
+type ImportMode int
+
+const (
+	ImportModeReplace   ImportMode = iota // «Перезаписать»: файл содержит полное состояние
+	ImportModeIncrement                   // «Доп. нагрузка»: файл содержит дельты со знаком
+)
+
+// NewImportModeFromString разбирает режим из API: replace, increment
+func NewImportModeFromString(s string) (ImportMode, error) {
+	switch s {
+	case "replace":
+		return ImportModeReplace, nil
+	case "increment":
+		return ImportModeIncrement, nil
+	default:
+		return 0, ErrInvalidImportOptions
+	}
+}
+
+func (m ImportMode) String() (string, error) {
+	switch m {
+	case ImportModeReplace:
+		return "replace", nil
+	case ImportModeIncrement:
+		return "increment", nil
+	default:
+		return "", ErrInvalidImportOptions
+	}
+}
+
+// ImportOptions выбор пользователя при загрузке. zeroForms - галочки «обнулить строки, которых нет
+// в файле» по формам обучения; допустимы только при ImportModeReplace
+type ImportOptions struct {
+	mode      ImportMode
+	zeroForms []StudyForm
+}
+
+// NewImportOptions копирует zeroForms, убирает повторы и сортирует их
+func NewImportOptions(mode ImportMode, zeroForms []StudyForm) ImportOptions {
+	forms := slices.Clone(zeroForms)
+	slices.Sort(forms)
+	return ImportOptions{mode: mode, zeroForms: slices.Compact(forms)}
+}
+
+func (o ImportOptions) Mode() ImportMode {
+	return o.mode
+}
+
+func (o ImportOptions) ZeroForms() []StudyForm {
+	return slices.Clone(o.zeroForms)
+}
+
+// Zeroes отмечена ли галочка для формы
+func (o ImportOptions) Zeroes(form StudyForm) bool {
+	return slices.Contains(o.zeroForms, form)
+}
+
+// Validate проверяет режим и галочки без учёта содержимого файла. Галочку на форму, которой нет
+// в файле, проверяет импорт
+func (o ImportOptions) Validate() error {
+	if _, err := o.mode.String(); err != nil {
+		return ErrInvalidImportOptions
+	}
+	if o.mode == ImportModeIncrement && len(o.zeroForms) > 0 {
+		return fmt.Errorf("%w: zero forms are not allowed in increment mode", ErrInvalidImportOptions)
+	}
+	for _, f := range o.zeroForms {
+		if _, err := f.String(); err != nil {
+			return fmt.Errorf("%w: unknown study form %d", ErrInvalidImportOptions, f)
+		}
+	}
+	return nil
+}
 
 type FileImport struct {
 	id        uuid.UUID
 	yearName  int
 	name      string
 	hash      string
+	options   ImportOptions
 	deletedAt *time.Time
 }
 
@@ -37,8 +115,12 @@ func (f FileImport) DeletedAt() *time.Time {
 	return f.deletedAt
 }
 
-func NewFileImport(id uuid.UUID, yearName int, name string, hash string) *FileImport {
-	return &FileImport{id: id, yearName: yearName, name: name, hash: hash}
+func (f FileImport) Options() ImportOptions {
+	return f.options
+}
+
+func NewFileImport(id uuid.UUID, yearName int, name string, hash string, options ImportOptions, deletedAt *time.Time) *FileImport {
+	return &FileImport{id: id, yearName: yearName, name: name, hash: hash, options: options, deletedAt: deletedAt}
 }
 
 type FileImportAction struct {
