@@ -24,19 +24,40 @@ var (
 	ErrUnexpectedGroupType = errors.New("unexpected group type")
 	ErrCannotWriteFile     = errors.New("cannot write file")
 
-	// Ошибки парсинга входных XLSX
+	ErrUnknownDepartment   = errors.New("department not found")
+	ErrUnknownRecord       = errors.New("record not found")
+	ErrUnknownOperation    = errors.New("operation not found")
+	ErrInvalidActionLog    = errors.New("invalid action log")
+	ErrUnexpectedStudyForm = errors.New("unexpected study form")
 
-	ErrCannotOpenXLSX                = errors.New("cannot open xlsx file")
-	ErrNoTermsSheets                 = errors.New("no terms sheets found")
+	// ErrInvalidImportOptions неверный выбор при загрузке: неизвестный режим, галочка при доп. нагрузке
+	// или на форму обучения, которой нет в файле
+	ErrInvalidImportOptions = errors.New("invalid import options")
+
+	// Ошибки разбора РНК (.xls)
+
+	ErrCannotOpenXLS                 = errors.New("cannot open xls file")
+	ErrHeaderNotFound                = errors.New("rnk table header not found")
+	ErrUnexpectedColumn              = errors.New("unexpected rnk column")
 	ErrUnexpectedTerm                = errors.New("unexpected term")
+	ErrUnexpectedRecordType          = errors.New("unexpected record type")
+	ErrUnexpectedWorkType            = errors.New("unexpected work type")
 	ErrUnparsableGroupCell           = errors.New("cannot parse group cell")
 	ErrUnparsableStudentsAmount      = errors.New("cannot parse record students amount")
 	ErrUnparsableYearOfEnrollment    = errors.New("cannot parse year of enrollment")
 	ErrUnparsableGroupSequenceNumber = errors.New("cannot parse group sequence number")
-	ErrUnparsableSubgroupNumber      = errors.New("cannot parse record subgroup number")
-	ErrUnexpectedRecordType          = errors.New("unexpected record type")
-	ErrUnparsableGoalHours           = errors.New("cannot parse record hours")
+	ErrUnparsableHours               = errors.New("cannot parse record hours")
+	ErrUnparsableRates               = errors.New("cannot parse record rates")
+	ErrUnparsableCost                = errors.New("cannot parse record cost")
+	ErrUnparsableRow                 = errors.New("cannot parse rnk row")
 	ErrEmptyDisciplineCol            = errors.New("empty discipline")
+	ErrRowTotalMismatch              = errors.New("row total does not match sum of hours")
+	ErrDepartmentTotalMismatch       = errors.New("department total does not match sum of rows")
+
+	// Ошибки применения РНК к записям года (ошибка ячейки строки файла)
+
+	ErrDecrementWithoutBase = errors.New("negative increment without matching record")
+	ErrPlanBelowZero        = errors.New("record hours below zero")
 )
 
 type CellError struct {
@@ -54,7 +75,7 @@ func (c CellError) Error() string {
 	return fmt.Sprintf("term: %s cell: %s value: %s: %v", c.term, c.cell, c.value, c.err)
 }
 
-// Unwrap нужен, чтобы errors.Is(err, ErrUnparsableGoalHours) и т.п. работали.
+// Unwrap нужен, чтобы errors.Is(err, ErrUnparsableHours) и т.п. работали.
 func (c CellError) Unwrap() error { return c.err }
 
 func (c CellError) Value() string { return c.value }
