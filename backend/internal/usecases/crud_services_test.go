@@ -278,3 +278,36 @@ func TestCrudDepartmentAndGroupServices(t *testing.T) {
 		t.Fatal("deleted group must be gone in fake")
 	}
 }
+
+func TestCrudRecord_UniqueKey(t *testing.T) {
+	ctx := context.Background()
+	e := newCrudEnv()
+	base := crudRecordData("Практики", 96)
+	first, err := e.records.CreateRecord(ctx, crudYear, base)
+	crudNotNil(t, err)
+
+	// тот же ключ, другие студенты и часы
+	same := models.NewRecordData(base.Term(), " практики ", base.DisciplineID(), base.Groups(), base.WorkType(), base.LaborHours(),
+		models.NewPlan(models.NewBudgetContract(1, 0), map[models.RecordType]int{models.RecordTypeLab: 48}, nil, nil, nil), nil)
+	if _, err := e.records.CreateRecord(ctx, crudYear, same); !errors.Is(err, models.ErrDuplicateRecordKey) {
+		t.Fatalf("create with taken key: %v", err)
+	}
+
+	other, err := e.records.CreateRecord(ctx, crudYear, crudRecordData("Практики", 10))
+	crudNotNil(t, err)
+	if _, err := e.records.UpdateRecord(ctx, other.Id(), same); !errors.Is(err, models.ErrDuplicateRecordKey) {
+		t.Fatalf("update to taken key: %v", err)
+	}
+
+	// удалённая запись ключ не освобождает
+	_, err = e.records.DeleteRecord(ctx, first.Id())
+	crudNotNil(t, err)
+	if _, err := e.records.CreateRecord(ctx, crudYear, same); !errors.Is(err, models.ErrDuplicateRecordKey) {
+		t.Fatalf("deleted record must keep its key: %v", err)
+	}
+
+	// правка своей записи без смены ключа разрешена
+	if _, err := e.records.UpdateRecord(ctx, first.Id(), same); err != nil {
+		t.Fatalf("update of own record: %v", err)
+	}
+}

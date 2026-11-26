@@ -51,8 +51,9 @@ var (
 	ErrUnparsableCost                = errors.New("cannot parse record cost")
 	ErrUnparsableRow                 = errors.New("cannot parse rnk row")
 	ErrEmptyDisciplineCol            = errors.New("empty discipline")
-	ErrRowTotalMismatch              = errors.New("row total does not match sum of hours")
-	ErrDepartmentTotalMismatch       = errors.New("department total does not match sum of rows")
+	// ErrDuplicateRecordKey ключ записи (семестр, подраздел, дисциплина, группы, тип, труд) уже занят:
+	// повтор строк в файле РНК или запись года с тем же ключом
+	ErrDuplicateRecordKey = errors.New("duplicate record key")
 
 	// Ошибки применения РНК к записям года (ошибка ячейки строки файла)
 

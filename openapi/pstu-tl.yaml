@@ -1966,13 +1966,13 @@ paths:
       description: |
         Одна загрузка это одна операция: все изменённые записи получают `RecordAction` этой операции. Распределение преподавателей (`Distribution`) импорт не меняет.
 
-        Запись ищется по ключу: год + семестр + подраздел + дисциплина + набор групп + тип + труд. Живые и удалённые записи равны, найденная удалённая запись восстанавливается с тем же id.
+        Запись ищется по ключу: год + семестр + подраздел + дисциплина + набор групп + тип + труд. Студенты в ключ не входят. Живые и удалённые записи равны, найденная удалённая запись восстанавливается с тем же id. Ключ уникален: две строки файла с одним ключом это ошибка ячейки `ErrDuplicateRecordKey` на каждой из них.
 
-        | `mode` | Одна запись | Нет записи | Несколько записей, студенты не совпали |
-        |---|---|---|---|
-        | `replace` | заменить | создать | создать |
-        | `increment`, значение со знаком плюс | прибавить | создать | создать |
-        | `increment`, значение со знаком минус | вычесть (часы ниже нуля это ошибка ячейки) | ошибка ячейки | ошибка ячейки |
+        | `mode` | Запись есть | Нет записи |
+        |---|---|---|
+        | `replace` | заменить | создать |
+        | `increment`, значение со знаком плюс | прибавить | создать |
+        | `increment`, значение со знаком минус | вычесть (часы ниже нуля это ошибка ячейки) | ошибка ячейки |
 
         Если подходят несколько записей, решают студенты. Для `increment` план найденной удалённой записи считается нулевым.
 
@@ -3599,7 +3599,7 @@ paths:
       tags:
         - Records
       summary: Создать запись вручную
-      description: Одна операция (`edit`). Распределение новой записи пустое.
+      description: Одна операция (`edit`). Распределение новой записи пустое. Ключ записи уникален в году (удалённая запись его тоже занимает), занятый ключ это 409 `codeDuplicateRecordKey`.
       requestBody:
         required: true
         content:
@@ -3621,6 +3621,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /records/batch:
@@ -3750,7 +3752,7 @@ paths:
       tags:
         - Records
       summary: Изменить запись
-      description: Правка человеком, одна операция (`edit`). Распределение не меняется. Доступно редактору и администратору.
+      description: Правка человеком, одна операция (`edit`). Распределение не меняется. Новый ключ, занятый другой записью года, это 409 `codeDuplicateRecordKey`. Доступно редактору и администратору.
       requestBody:
         required: true
         content:
@@ -3772,6 +3774,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
     delete:
@@ -5294,6 +5298,7 @@ components:
         - codeUnknownOperation
         - codeInvalidImportOptions
         - codeInvalidFileData
+        - codeDuplicateRecordKey
 
     Error:
       description: Модель ошибки
@@ -5324,7 +5329,7 @@ components:
           description: Значение ячейки
           type: string
         code:
-          description: Что не так с ячейкой (ErrUnparsableHours, ErrDecrementWithoutBase, ErrPlanBelowZero и т.д.)
+          description: Что не так с ячейкой (ErrUnparsableHours, ErrDuplicateRecordKey, ErrDecrementWithoutBase, ErrPlanBelowZero и т.д.)
           type: string
 
     ImportError:

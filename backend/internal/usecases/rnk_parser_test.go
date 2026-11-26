@@ -349,21 +349,13 @@ func TestParseRNKErrors(t *testing.T) {
 				{"F16", models.ErrUnparsableStudentsAmount},
 				{"G17", models.ErrUnparsableHours},
 				{"T18", models.ErrUnparsableRates},
-				{"S19", models.ErrRowTotalMismatch},
 				{"A20", models.ErrEmptyDisciplineCol},
 				{"A21", models.ErrUnparsableRow},
 				{"D22", models.ErrUnparsableGroupSequenceNumber},
 				{"A23", models.ErrUnexpectedTerm},
 				{"A24", models.ErrUnparsableRow},
-				{"T26", models.ErrRowTotalMismatch},
-			},
-		},
-		{
-			file: "department_mismatch.xls",
-			want: []rnkTestCellErr{
-				{"G16", models.ErrDepartmentTotalMismatch},
-				{"S16", models.ErrDepartmentTotalMismatch},
-				{"T16", models.ErrDepartmentTotalMismatch},
+				{"A26", models.ErrDuplicateRecordKey},
+				{"A27", models.ErrDuplicateRecordKey},
 			},
 		},
 		{
