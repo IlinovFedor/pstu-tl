@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"uuid"
@@ -401,6 +402,36 @@ func (r *RecordData) SetPlan(plan Plan) {
 
 func (r *RecordData) SetDeletedAt(deletedAt *time.Time) {
 	r.deletedAt = copyPtr(deletedAt)
+}
+
+// RecordKey ключ записи: семестр + подраздел + дисциплина + набор групп + тип + труд.
+// Уникален в учебном году среди живых и удалённых записей; год в ключ не входит. Студенты не входят:
+// они меняются (прирост, новая версия РНК), а запись остаётся той же
+type RecordKey struct {
+	term         Term
+	section      string // нижний регистр, повторные пробелы схлопнуты
+	disciplineID uuid.UUID
+	groups       string // отсортированные пары группа/подгруппа без повторов
+	workType     WorkType
+	laborHours   int
+}
+
+// Key ключ записи. Сравнимый, годится ключом map
+func (r RecordData) Key() RecordKey {
+	parts := make([]string, 0, len(r.groups))
+	for _, g := range r.groups {
+		parts = append(parts, g.GroupID().String()+"/"+strconv.Itoa(int(g.Subgroup())))
+	}
+	slices.Sort(parts)
+	parts = slices.Compact(parts)
+	return RecordKey{
+		term:         r.term,
+		section:      strings.ToLower(strings.Join(strings.Fields(r.section), " ")),
+		disciplineID: r.disciplineID,
+		groups:       strings.Join(parts, ","),
+		workType:     r.workType,
+		laborHours:   r.laborHours,
+	}
 }
 
 // Record строка РНК в учебном году

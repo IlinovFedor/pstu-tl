@@ -4,6 +4,8 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
+	"uuid"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -204,5 +206,36 @@ func TestImportOptions_Validate(t *testing.T) {
 				t.Errorf("want ErrInvalidImportOptions, got %v", err)
 			}
 		})
+	}
+}
+
+func TestRecordData_Key(t *testing.T) {
+	disc, g1, g2 := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	plan := func(b float64, lab int) Plan {
+		return NewPlan(NewBudgetContract(b, 0), map[RecordType]int{RecordTypeLab: lab}, nil, nil, nil)
+	}
+	groups := []GroupsSubgroups{NewGroupsSubgroups(g1, SubgroupTypeBoth), NewGroupsSubgroups(g2, SubgroupTypeBoth)}
+	base := NewRecordData(TermSecond, "Практики", disc, groups, WorkTypeP, 216, plan(22, 96), nil)
+
+	now := time.Now()
+	same := NewRecordData(TermSecond, "  практики ", disc,
+		[]GroupsSubgroups{groups[1], groups[0], groups[1]}, WorkTypeP, 216, plan(1, 48), &now)
+	if base.Key() != same.Key() {
+		t.Fatal("регистр, пробелы подраздела, порядок и повтор групп, план и deletedAt в ключ не входят")
+	}
+
+	for name, other := range map[string]RecordData{
+		"семестр":    NewRecordData(TermFirst, "Практики", disc, groups, WorkTypeP, 216, plan(22, 96), nil),
+		"подраздел":  NewRecordData(TermSecond, "ИГА", disc, groups, WorkTypeP, 216, plan(22, 96), nil),
+		"дисциплина": NewRecordData(TermSecond, "Практики", uuid.NewV7(), groups, WorkTypeP, 216, plan(22, 96), nil),
+		"группы":     NewRecordData(TermSecond, "Практики", disc, groups[:1], WorkTypeP, 216, plan(22, 96), nil),
+		"подгруппа": NewRecordData(TermSecond, "Практики", disc,
+			[]GroupsSubgroups{NewGroupsSubgroups(g1, SubgroupTypeFirst), groups[1]}, WorkTypeP, 216, plan(22, 96), nil),
+		"тип":  NewRecordData(TermSecond, "Практики", disc, groups, WorkTypeU, 216, plan(22, 96), nil),
+		"труд": NewRecordData(TermSecond, "Практики", disc, groups, WorkTypeP, 144, plan(22, 96), nil),
+	} {
+		if base.Key() == other.Key() {
+			t.Errorf("%s должен входить в ключ", name)
+		}
 	}
 }

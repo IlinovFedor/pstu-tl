@@ -363,7 +363,7 @@ func (f *FileImportService) DeleteFile(ctx context.Context, id uuid.UUID) (*mode
 		if err != nil {
 			return fmt.Errorf("failed to insert operation: %w", err)
 		}
-		if err := f.applyReverts(ctx, op.Id(), reverted, stacks); err != nil {
+		if err := f.applyReverts(ctx, file.YearName(), op.Id(), reverted, stacks); err != nil {
 			return err
 		}
 		if err := f.fileRepo.SoftDeleteFileImport(ctx, id); err != nil {
@@ -411,7 +411,7 @@ func (f *FileImportService) RestoreFile(ctx context.Context, id uuid.UUID) (*mod
 		if err != nil {
 			return fmt.Errorf("failed to insert operation: %w", err)
 		}
-		if err := f.applyReverts(ctx, op.Id(), reverted, stacks); err != nil {
+		if err := f.applyReverts(ctx, file.YearName(), op.Id(), reverted, stacks); err != nil {
 			return err
 		}
 		if err := f.fileRepo.RestoreFileImport(ctx, id); err != nil {
@@ -590,13 +590,16 @@ func (f *FileImportService) recordStacks(ctx context.Context, yearName int, acti
 }
 
 // applyReverts на каждой записи откатывает её действие из reverted в операции operationID.
-// Если стек опустеет, новое состояние это прежние данные записи с deletedAt
-func (f *FileImportService) applyReverts(ctx context.Context, operationID uuid.UUID, reverted []models.RecordAction, stacks map[uuid.UUID]importRecordStack) error {
+// Если стек опустеет, новое состояние это прежние данные записи с deletedAt. Откат, который
+// возвращает записи ключ, занятый другой записью года, отклоняется целиком (ErrCannotRevertAction
+// и ErrDuplicateRecordKey)
+func (f *FileImportService) applyReverts(ctx context.Context, yearName int, operationID uuid.UUID, reverted []models.RecordAction, stacks map[uuid.UUID]importRecordStack) error {
 	if len(reverted) == 0 {
 		return nil
 	}
 	now := time.Now().UTC()
 	actions := make([]*models.RecordAction, 0, len(reverted))
+	var rekeyed []models.Record
 	for _, a := range reverted {
 		stack := stacks[a.RecordID()]
 		data, ok, err := stack.StateBefore(a.Id())
@@ -607,8 +610,14 @@ func (f *FileImportService) applyReverts(ctx context.Context, operationID uuid.U
 			data = stack.current
 			data.SetDeletedAt(&now)
 		}
+		if data.Key() != stack.current.Key() {
+			rekeyed = append(rekeyed, *models.NewRecord(a.RecordID(), yearName, data))
+		}
 		revertedID := a.Id()
 		actions = append(actions, models.NewRecordAction(uuid.NewV7(), operationID, a.RecordID(), &revertedID, data))
+	}
+	if err := ensureUniqueKeys(ctx, f.recordsRepo, yearName, rekeyed); err != nil {
+		return fmt.Errorf("%w: %w", models.ErrCannotRevertAction, err)
 	}
 	if err := f.recordsRepo.ApplyRecordActions(ctx, actions); err != nil {
 		return fmt.Errorf("failed to apply record actions: %w", err)
