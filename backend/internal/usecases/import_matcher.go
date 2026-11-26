@@ -1,7 +1,6 @@
 package usecases
 
 import (
-	"bytes"
 	"fmt"
 	"slices"
 	"strconv"
@@ -66,10 +65,8 @@ func newImportKey(d models.RecordData) importKey {
 
 // matchRecords по строкам файла и записям года решает, что создать, что изменить, что удалить.
 //
-//   - Ключ: importKey. Живые и удалённые записи равны, одна запись сопоставляется не больше одной строке.
-//   - Подходит одна запись: она. Несколько: решают студенты (бюджет и контракт точно). Совпали у нескольких:
-//     такая запись уже есть, берётся первая по id (одинаковые строки получают записи по очереди);
-//     не совпали ни у одной: новая запись.
+//   - Ключ: importKey, уникален и в файле, и в году. Живые и удалённые записи равны.
+//     Повтор ключа в строках или несколько записей года с ключом строки: ошибка ячейки ErrDuplicateRecordKey.
 //   - «Перезаписать»: план записи заменяется планом строки, удалённая запись восстанавливается.
 //     Живые записи, которым не сопоставилась ни одна строка и все группы которых относятся к формам
 //     из zeroForms, удаляются (deletedAt = now). Форма группы берётся из groupForms; запись без групп
@@ -97,6 +94,7 @@ func matchRecords(
 
 	plan := &importPlan{}
 	used := map[uuid.UUID]bool{}
+	seen := map[importKey]bool{}
 	parseErr := models.NewParseError(nil)
 	increment := opts.Mode() == models.ImportModeIncrement
 
@@ -110,7 +108,22 @@ func matchRecords(
 			}
 		}
 
-		record := importFindRecord(byKey[newImportKey(row.data)], used, rowPlan.Students())
+		key := newImportKey(row.data)
+		if seen[key] {
+			parseErr.AddErr(importRowError(row, models.ErrDuplicateRecordKey, "повтор ключа в файле"))
+			continue
+		}
+		seen[key] = true
+		candidates := byKey[key]
+		if len(candidates) > 1 {
+			parseErr.AddErr(importRowError(row, models.ErrDuplicateRecordKey,
+				fmt.Sprintf("в году %d записей с этим ключом", len(candidates))))
+			continue
+		}
+		var record *models.Record
+		if len(candidates) == 1 {
+			record = candidates[0]
+		}
 		if record == nil {
 			if minus {
 				parseErr.AddErr(importRowError(row, models.ErrDecrementWithoutBase, row.discipline))
@@ -161,35 +174,6 @@ func matchRecords(
 		}
 	}
 	return plan, nil
-}
-
-// importFindRecord выбирает запись среди кандидатов с тем же ключом, ещё не сопоставленных строкам
-func importFindRecord(candidates []*models.Record, used map[uuid.UUID]bool, students models.BudgetContract) *models.Record {
-	free := make([]*models.Record, 0, len(candidates))
-	for _, c := range candidates {
-		if !used[c.Id()] {
-			free = append(free, c)
-		}
-	}
-	if len(free) == 1 {
-		return free[0]
-	}
-
-	// совпали у нескольких: первая по id, чтобы повторный импорт попадал в те же записи
-	var found *models.Record
-	for _, c := range free {
-		if c.Plan().Students() != students {
-			continue
-		}
-		if found == nil || importIDLess(c.Id(), found.Id()) {
-			found = c
-		}
-	}
-	return found
-}
-
-func importIDLess(a, b uuid.UUID) bool {
-	return bytes.Compare(a[:], b[:]) < 0
 }
 
 // importZeroes обнуляет ли галочка запись: все её группы относятся к отмеченным формам

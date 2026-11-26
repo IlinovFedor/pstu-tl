@@ -41,8 +41,6 @@ var (
 const (
 	rnkHeaderDiscipline = "наименование дисциплины"
 	rnkHourlySection    = "ИГА (почасовой фонд)"
-	rnkDepartmentTotal  = "итого по кафедре"
-	rnkRatesTolerance   = 1e-6
 )
 
 // rnkSectionWords первое слово строки подраздела
@@ -122,29 +120,6 @@ func (c rnkColumns) format() (rnkFormat, []string) {
 	return format, missing
 }
 
-// rnkTotals суммы строк данных для проверки «Итого по кафедре»
-type rnkTotals struct {
-	hours    map[models.RecordType]int
-	total    int
-	budget   float64
-	contract float64
-	cost     int
-}
-
-func (t *rnkTotals) add(p models.Plan) {
-	for rt, v := range p.Hours() {
-		t.hours[rt] += v
-	}
-	t.total += p.TotalHours()
-	if r := p.Rates(); r != nil {
-		t.budget += r.Budget()
-		t.contract += r.Contract()
-	}
-	if c := p.CostRub(); c != nil {
-		t.cost += *c
-	}
-}
-
 // rnkParser состояние разбора одного листа
 type rnkParser struct {
 	sheet    *xls.Sheet
@@ -156,7 +131,6 @@ type rnkParser struct {
 	term    models.Term
 	section string
 	rows    []rnkRow
-	totals  rnkTotals
 }
 
 // parseRNK разбирает первый лист РНК (.xls). Ошибки разбора копятся в *models.ParseError.
@@ -171,9 +145,9 @@ func parseRNK(data []byte, yearName int) (*rnkFile, error) {
 		sheet:    sheet,
 		yearName: yearName,
 		errs:     models.NewParseError(nil),
-		totals:   rnkTotals{hours: map[models.RecordType]int{}},
 	}
 	p.parse()
+	p.checkDuplicateKeys()
 	if p.errs.HasErrors() {
 		return nil, p.errs
 	}
@@ -218,9 +192,6 @@ func (p *rnkParser) parse() {
 		case regexRNKStudents.MatchString(p.str(r, p.cols.students)):
 			p.parseDataRow(r)
 		case p.isTotalRow(r):
-			if strings.EqualFold(p.str(r, p.cols.discipline), rnkDepartmentTotal) {
-				p.checkDepartmentTotal(r)
-			}
 			p.section = ""
 		case p.onlyFirstCell(r) && regexRNKTerm.MatchString(p.str(r, 0)):
 			term, err := models.NewTermFromString(p.str(r, 0))
@@ -348,24 +319,15 @@ func (p *rnkParser) parseDataRow(r int) {
 		groups = p.parseStudentGroups(r)
 	}
 
+	// «Итого» строки и «Итого по кафедре» не проверяются: берутся только часы по видам
 	hours := make(map[models.RecordType]int, len(cols.hours))
-	sum, hoursOK := 0, true
 	for _, h := range cols.hours {
 		v, ok := p.int(r, h.col)
 		if !ok {
 			p.fail(models.ErrUnparsableHours, r, h.col)
-			hoursOK = false
 			continue
 		}
 		hours[h.recordType] = v
-		sum += v
-	}
-	total, ok := p.int(r, cols.total)
-	switch {
-	case !ok:
-		p.fail(models.ErrUnparsableHours, r, cols.total)
-	case hoursOK && total != sum:
-		p.fail(models.ErrRowTotalMismatch, r, cols.total)
 	}
 
 	hourly := strings.EqualFold(p.section, rnkHourlySection)
@@ -393,18 +355,12 @@ func (p *rnkParser) parseDataRow(r int) {
 			break
 		}
 		hourlyHours = &bc
-		if okB && okC && ok && bc.Total() != float64(total) {
-			p.fail(models.ErrRowTotalMismatch, r, cols.budget)
-		}
 	}
 
 	if len(p.errs.Cells()) > before {
 		return
 	}
 	plan := models.NewPlan(students, hours, rates, hourlyHours, costRub)
-	if !hourly {
-		p.totals.add(plan)
-	}
 	p.rows = append(p.rows, rnkRow{
 		rowNum:     r + 1,
 		term:       p.term,
@@ -482,36 +438,49 @@ func (p *rnkParser) parsePostgraduateGroup(r int) []rnkGroup {
 	return []rnkGroup{g}
 }
 
-// checkDepartmentTotal сверяет «Итого по кафедре» с суммой строк данных выше без почасового фонда.
-// Если выше уже есть ошибки, суммы неполные и проверка не делается
-func (p *rnkParser) checkDepartmentTotal(r int) {
-	if p.errs.HasErrors() {
-		return
+// rnkRowKey ключ строки: семестр + подраздел + дисциплина + набор групп + тип + труд.
+// Регистр и повторные пробелы не важны, порядок групп тоже
+func rnkRowKey(r rnkRow) string {
+	groups := make([]string, 0, len(r.groups))
+	for _, g := range r.groups {
+		groups = append(groups, strings.ToLower(fmt.Sprintf("%s|%s|%s|%s|%d|%d|%d",
+			rnkNormalize(g.faculty), rnkNormalize(g.specialization), rnkNormalize(g.department), rnkNormalize(g.snr),
+			g.yearOfEnrollment, g.sequenceNumber, g.groupType)))
 	}
-	cols := p.cols
-	checkInt := func(col, want int) {
-		v, ok := p.int(r, col)
-		if !ok || v != want {
-			p.fail(models.ErrDepartmentTotalMismatch, r, col)
-		}
-	}
-	checkFloat := func(col int, want float64) {
-		v, ok := p.float(r, col)
-		if !ok || math.Abs(v-want) > rnkRatesTolerance {
-			p.fail(models.ErrDepartmentTotalMismatch, r, col)
-		}
-	}
+	slices.Sort(groups)
+	groups = slices.Compact(groups)
+	return strings.ToLower(fmt.Sprintf("%d\x00%s\x00%s\x00%s\x00%d\x00%d",
+		r.term, rnkNormalize(r.section), rnkNormalize(r.discipline), strings.Join(groups, ";"), r.workType, r.laborHours))
+}
 
-	for _, h := range cols.hours {
-		checkInt(h.col, p.totals.hours[h.recordType])
+// checkDuplicateKeys ключ строки в файле уникален: на каждую строку повтора ошибка ячейки
+// в колонке дисциплины, в значении номера всех строк с этим ключом
+func (p *rnkParser) checkDuplicateKeys() {
+	byKey := map[string][]int{}
+	var order []string
+	for i, row := range p.rows {
+		k := rnkRowKey(row)
+		if _, ok := byKey[k]; !ok {
+			order = append(order, k)
+		}
+		byKey[k] = append(byKey[k], i)
 	}
-	checkInt(cols.total, p.totals.total)
-	if p.format == rnkFormatStudentsRub {
-		checkInt(cols.cost, p.totals.cost)
-		return
+	for _, k := range order {
+		idx := byKey[k]
+		if len(idx) < 2 {
+			continue
+		}
+		nums := make([]string, len(idx))
+		for j, i := range idx {
+			nums[j] = strconv.Itoa(p.rows[i].rowNum)
+		}
+		value := "строки " + strings.Join(nums, ", ")
+		for _, i := range idx {
+			row := p.rows[i]
+			p.errs.AddErr(models.NewCellError(models.ErrDuplicateRecordKey, row.term,
+				rnkCellName(row.rowNum-1, p.cols.discipline), value))
+		}
 	}
-	checkFloat(cols.budget, p.totals.budget)
-	checkFloat(cols.contract, p.totals.contract)
 }
 
 func (p *rnkParser) isHeaderRow(r int) bool {

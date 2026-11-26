@@ -55,6 +55,9 @@ func (s *RecordService) CreateRecord(ctx context.Context, yearName int, data mod
 		if _, err := s.yearRepo.GetYear(ctx, yearName); err != nil {
 			return err
 		}
+		if err := s.checkUniqueKey(ctx, yearName, data, uuid.Nil()); err != nil {
+			return err
+		}
 		op, err := s.insertOperation(ctx, yearName, models.OperationKindEdit, nil)
 		if err != nil {
 			return err
@@ -110,6 +113,11 @@ func (s *RecordService) change(ctx context.Context, id uuid.UUID, apply func(mod
 		if err != nil {
 			return err
 		}
+		if newImportKey(data) != newImportKey(record.Data()) {
+			if err := s.checkUniqueKey(ctx, record.YearName(), data, id); err != nil {
+				return err
+			}
+		}
 		op, err := s.insertOperation(ctx, record.YearName(), models.OperationKindEdit, nil)
 		if err != nil {
 			return err
@@ -125,6 +133,22 @@ func (s *RecordService) change(ctx context.Context, id uuid.UUID, apply func(mod
 		return nil, err
 	}
 	return res, nil
+}
+
+// checkUniqueKey ключ записи уникален в году среди живых и удалённых записей, кроме самой записи self.
+// Ключ тот же, что у импорта (newImportKey)
+func (s *RecordService) checkUniqueKey(ctx context.Context, yearName int, data models.RecordData, self uuid.UUID) error {
+	records, err := s.recordsRepo.GetRecordsByYear(ctx, yearName, true)
+	if err != nil {
+		return err
+	}
+	key := newImportKey(data)
+	for _, r := range records {
+		if r.Id() != self && newImportKey(r.Data()) == key {
+			return fmt.Errorf("%w: record %v", models.ErrDuplicateRecordKey, r.Id())
+		}
+	}
+	return nil
 }
 
 func (s *RecordService) insertOperation(ctx context.Context, yearName int, kind models.OperationKind, reverts *uuid.UUID) (*models.Operation, error) {

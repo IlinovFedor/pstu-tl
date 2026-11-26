@@ -117,8 +117,8 @@ func TestMatchRecords_Table(t *testing.T) {
 			t.Fatalf("new record must have row plan, got %+v", got.Plan())
 		}
 	})
-	t.Run("replace several, students mismatch", func(t *testing.T) {
-		impSingleCreate(t, impMatch(t, row([2]float64{5, 5}, 54), several(), impReplace))
+	t.Run("replace several records in year", func(t *testing.T) {
+		impMatchCellError(t, row([2]float64{20, 1}, 54), several(), impReplace, models.ErrDuplicateRecordKey, "12")
 	})
 	t.Run("increment plus one", func(t *testing.T) {
 		records := one()
@@ -133,8 +133,8 @@ func TestMatchRecords_Table(t *testing.T) {
 			t.Fatalf("new record must have delta plan, got %+v", got.Plan())
 		}
 	})
-	t.Run("increment plus several, students mismatch", func(t *testing.T) {
-		impSingleCreate(t, impMatch(t, row([2]float64{1, 0}, 18), several(), impIncrement))
+	t.Run("increment plus several records in year", func(t *testing.T) {
+		impMatchCellError(t, row([2]float64{1, 0}, 18), several(), impIncrement, models.ErrDuplicateRecordKey, "12")
 	})
 	t.Run("increment minus one", func(t *testing.T) {
 		records := one()
@@ -149,8 +149,8 @@ func TestMatchRecords_Table(t *testing.T) {
 	t.Run("increment minus none", func(t *testing.T) {
 		impMatchCellError(t, row([2]float64{-4, 0}, -18), nil, impIncrement, models.ErrDecrementWithoutBase, "12")
 	})
-	t.Run("increment minus several, students mismatch", func(t *testing.T) {
-		impMatchCellError(t, row([2]float64{-4, 0}, -18), several(), impIncrement, models.ErrDecrementWithoutBase, "12")
+	t.Run("increment minus several records in year", func(t *testing.T) {
+		impMatchCellError(t, row([2]float64{-4, 0}, -18), several(), impIncrement, models.ErrDuplicateRecordKey, "12")
 	})
 	t.Run("increment minus students only, none", func(t *testing.T) {
 		impMatchCellError(t, row([2]float64{0, -5}, 0), nil, impIncrement, models.ErrDecrementWithoutBase, "12")
@@ -160,56 +160,30 @@ func TestMatchRecords_Table(t *testing.T) {
 	})
 }
 
-func TestMatchRecords_DuplicateKeyStudentsDecide(t *testing.T) {
+func TestMatchRecords_UniqueKey(t *testing.T) {
 	disc, g := uuid.NewV7(), uuid.NewV7()
 	data := func(students [2]float64, labs int) models.RecordData {
 		return impKeyData(impSection, disc, []uuid.UUID{g}, students, impLabs(labs))
 	}
-	first := impStoredRecord(data([2]float64{20, 1}, 36), false)
-	second := impStoredRecord(data([2]float64{10, 0}, 18), false)
-	records := []models.Record{first, second}
+	record := impStoredRecord(data([2]float64{20, 1}, 36), false)
 
-	t.Run("students match one", func(t *testing.T) {
-		got := impSingleChange(t, impMatch(t, []resolvedRow{impResolved(1, data([2]float64{10, 0}, 20))}, records, impReplace), second.Id())
-		if got.Plan().HoursOf(models.RecordTypeLab) != 20 {
-			t.Fatalf("want 20, got %+v", got.Plan())
+	t.Run("students do not take part in the key", func(t *testing.T) {
+		got := impSingleChange(t, impMatch(t, []resolvedRow{impResolved(1, data([2]float64{18, 1}, 40))}, []models.Record{record}, impReplace), record.Id())
+		if got.Plan().Students() != models.NewBudgetContract(18, 1) || got.Plan().HoursOf(models.RecordTypeLab) != 40 {
+			t.Fatalf("plan must be replaced, got %+v", got.Plan())
 		}
 	})
-	t.Run("students match several", func(t *testing.T) {
-		older := impStoredRecord(data([2]float64{10, 0}, 36), false)
-		newer := impStoredRecord(data([2]float64{10, 0}, 18), false)
-		// порядок во входе не важен: берётся первая по id
-		twins := []models.Record{newer, older}
-		got := impSingleChange(t, impMatch(t, []resolvedRow{impResolved(1, data([2]float64{10, 0}, 20))}, twins, impReplace), older.Id())
-		if got.Plan().HoursOf(models.RecordTypeLab) != 20 {
-			t.Fatalf("want 20, got %+v", got.Plan())
-		}
+	t.Run("two rows with one key", func(t *testing.T) {
+		rows := []resolvedRow{impResolved(1, data([2]float64{20, 1}, 40)), impResolved(2, data([2]float64{22, 3}, 50))}
+		impMatchCellError(t, rows, []models.Record{record}, impReplace, models.ErrDuplicateRecordKey, "2")
 	})
-	t.Run("identical rows take identical records in turn", func(t *testing.T) {
-		older := impStoredRecord(data([2]float64{10, 0}, 36), false)
-		newer := impStoredRecord(data([2]float64{10, 0}, 36), false)
-		rows := []resolvedRow{impResolved(1, data([2]float64{10, 0}, 36)), impResolved(2, data([2]float64{10, 0}, 36))}
-		plan := impMatch(t, rows, []models.Record{newer, older}, impReplace)
-		if len(plan.create) != 0 || len(plan.changes) != 0 {
-			t.Fatalf("re-import of the same rows must change nothing, got %+v", plan)
-		}
+	t.Run("two rows with one key, nothing in year", func(t *testing.T) {
+		rows := []resolvedRow{impResolved(1, data([2]float64{20, 1}, 40)), impResolved(2, data([2]float64{22, 3}, 50))}
+		impMatchCellError(t, rows, nil, impIncrement, models.ErrDuplicateRecordKey, "2")
 	})
-	t.Run("one record per row", func(t *testing.T) {
-		// обе строки подходят к first по студентам; вторая получает оставшуюся second
-		rows := []resolvedRow{impResolved(1, data([2]float64{20, 1}, 40)), impResolved(2, data([2]float64{20, 1}, 50))}
-		plan := impMatch(t, rows, records, impReplace)
-		if len(plan.create) != 0 || len(plan.changes) != 2 ||
-			plan.changes[0].recordID != first.Id() || plan.changes[1].recordID != second.Id() {
-			t.Fatalf("want first and second matched once each, got %+v", plan)
-		}
-	})
-	t.Run("single record, two rows", func(t *testing.T) {
-		rows := []resolvedRow{impResolved(1, data([2]float64{20, 1}, 40)), impResolved(2, data([2]float64{20, 1}, 50))}
-		plan := impMatch(t, rows, []models.Record{first}, impReplace)
-		if len(plan.changes) != 1 || plan.changes[0].recordID != first.Id() || len(plan.create) != 1 ||
-			plan.create[0].Plan().HoursOf(models.RecordTypeLab) != 50 {
-			t.Fatalf("second row must create a record, got %+v", plan)
-		}
+	t.Run("deleted and live record with one key", func(t *testing.T) {
+		records := []models.Record{record, impStoredRecord(data([2]float64{1, 0}, 48), true)}
+		impMatchCellError(t, []resolvedRow{impResolved(7, data([2]float64{20, 1}, 40))}, records, impReplace, models.ErrDuplicateRecordKey, "7")
 	})
 }
 
@@ -270,14 +244,6 @@ func TestMatchRecords_DeletedRecord(t *testing.T) {
 		deleted := impStoredRecord(data([2]float64{1, 0}, 48), true)
 		impMatchCellError(t, []resolvedRow{impResolved(3, data([2]float64{0, 0}, -18))}, []models.Record{deleted},
 			impIncrement, models.ErrDecrementWithoutBase, "3")
-	})
-	t.Run("live and deleted are equal", func(t *testing.T) {
-		live := impStoredRecord(data([2]float64{20, 0}, 48), false)
-		deleted := impStoredRecord(data([2]float64{1, 0}, 48), true)
-		got := impSingleChange(t, impMatch(t, []resolvedRow{impResolved(3, data([2]float64{1, 0}, 30))}, []models.Record{live, deleted}, impReplace), deleted.Id())
-		if got.DeletedAt() != nil {
-			t.Fatalf("deleted record must be restored")
-		}
 	})
 }
 
