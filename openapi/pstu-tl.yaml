@@ -3630,7 +3630,13 @@ paths:
       description: |
         Работает с парами «запись + вид нагрузки» (`items`). Весь запрос это одна операция (`batchEdit`): если хотя бы одну пару нельзя изменить, не меняется ничего.
 
-        Для каждой пары можно: пометить запись ошибочной / не ошибочной (`setError`, ошибочность относится к записи целиком), снять назначения этого вида (`removeAssignments`) или назначить преподавателя (`newTeacherId`). Часы назначения: `hours`, а если не заданы, то все плановые часы этого вида записи.
+        Нужно задать хотя бы одно из `assignTeacherId`, `clearAssignments`, `setIsError`; `assignTeacherId` и `clearAssignments` вместе нельзя (400).
+
+        - `assignTeacherId`: назначения вида каждой пары заменяются одним этим преподавателем на все плановые часы вида записи; `assignIsExtra` помечает эти часы доп. нагрузкой.
+        - `clearAssignments`: снять все назначения вида каждой пары.
+        - `setIsError`: поставить или снять ошибочность у записей из `items` (ошибочность относится к записи целиком, вид пары не важен).
+
+        Все записи из `items` должны быть из одного учебного года (400). Если правка ничего не меняет, операция не создаётся и `operation` равен `null`.
       tags:
         - Records
       requestBody:
@@ -3647,21 +3653,20 @@ paths:
                   minItems: 1
                   items:
                     $ref: '#/components/schemas/RecordTypePair'
-                setError:
-                  type: boolean
-                removeAssignments:
-                  type: boolean
-                newTeacherId:
+                assignTeacherId:
                   type: string
                   format: uuid
-                hours:
-                  type: integer
-                  minimum: 0
-                isExtra:
+                assignIsExtra:
+                  type: boolean
+                  default: false
+                clearAssignments:
+                  type: boolean
+                  default: false
+                setIsError:
                   type: boolean
       responses:
         '200':
-          description: Операция и новые данные затронутых записей
+          description: Операция и новые данные затронутых записей; `operation` равен `null`, если ничего не изменилось
           content:
             application/json:
               schema:
@@ -3675,7 +3680,9 @@ paths:
                   - disciplines
                 properties:
                   operation:
-                    $ref: '#/components/schemas/Operation'
+                    nullable: true
+                    allOf:
+                      - $ref: '#/components/schemas/Operation'
                   records:
                     type: array
                     items:
