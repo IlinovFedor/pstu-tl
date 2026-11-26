@@ -4136,6 +4136,19 @@ components:
       description: Модель года для ответов
       allOf:
         - $ref: '#/components/schemas/YearBase'
+        - $ref: '#/components/schemas/SoftDeleted'
+
+    SoftDeleted:
+      description: Мягкое удаление. Удалённые объекты возвращаются только при запросе удалённых
+      type: object
+      required:
+        - deletedAt
+      properties:
+        deletedAt:
+          description: Время удаления; `null`, если объект не удалён
+          type: string
+          format: date-time
+          nullable: true
 
     TeacherJob:
       description: Должности преподавателей
@@ -4170,6 +4183,7 @@ components:
               type: string
               format: uuid
         - $ref: '#/components/schemas/FacultyBase'
+        - $ref: '#/components/schemas/SoftDeleted'
 
     TeacherBase:
       description: Базовая модель преподавателя
@@ -4201,6 +4215,7 @@ components:
               type: string
               format: uuid
         - $ref: '#/components/schemas/TeacherBase'
+        - $ref: '#/components/schemas/SoftDeleted'
 
     DisciplineBase:
       description: Базовая модель дисциплины
@@ -4225,6 +4240,7 @@ components:
               type: string
               format: uuid
         - $ref: '#/components/schemas/DisciplineBase'
+        - $ref: '#/components/schemas/SoftDeleted'
 
     GroupType:
       description: |
@@ -4304,17 +4320,15 @@ components:
         - $ref: '#/components/schemas/PostgraduateGroupBase'
 
     GroupId:
-      type: object
-      required:
-        - id
-      properties:
-        id:
-          type: string
-          format: uuid
-        deletedAt:
-          type: string
-          format: date-time
-          nullable: true
+      allOf:
+        - type: object
+          required:
+            - id
+          properties:
+            id:
+              type: string
+              format: uuid
+        - $ref: '#/components/schemas/SoftDeleted'
 
     StudentGroupResponse:
       description: Группа студентов для ответов
@@ -4357,6 +4371,7 @@ components:
               type: string
               format: uuid
         - $ref: '#/components/schemas/DepartmentBase'
+        - $ref: '#/components/schemas/SoftDeleted'
 
     UserRole:
       description: Роль пользователя
@@ -4425,20 +4440,19 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/StudyForm'
-            deletedAt:
-              type: string
-              format: date-time
-              nullable: true
+        - $ref: '#/components/schemas/SoftDeleted'
 
     FileExportBase:
       description: Базовая модель файла экспорта
       allOf:
         - $ref: '#/components/schemas/FileBase'
+        - $ref: '#/components/schemas/SoftDeleted'
 
     FileReportBase:
       description: Базовая модель файла отчета
       allOf:
         - $ref: '#/components/schemas/FileBase'
+        - $ref: '#/components/schemas/SoftDeleted'
         - type: object
           required:
             - teacherId
@@ -4945,19 +4959,19 @@ components:
       type: object
       required:
         - id
-        - userName
+        - actorName
         - revertsActionId
         - teacherId
         - newName
         - newJob
         - newWage
-        - newIsDeleted
-        - isReverted
+        - newDeletedAt
       properties:
         id:
           type: string
           format: uuid
-        userName:
+        actorName:
+          description: Имя пользователя, сделавшего изменение
           type: string
         revertsActionId:
           type: string
@@ -4973,29 +4987,30 @@ components:
         newWage:
           type: number
           enum: [ 0.25, 0.5, 1 ]
-        newIsDeleted:
-          type: boolean
-        isReverted:
-          type: boolean
+        newDeletedAt:
+          description: Время удаления после изменения; `null`, если объект не удалён
+          type: string
+          format: date-time
+          nullable: true
 
     GroupAction:
       description: Запись журнала изменений учебной группы. Поля `newFacultyId`, `newSequenceNumber` заданы только у студенческих групп, `newDepartmentId`, `newSnr` только у аспирантских
       type: object
       required:
         - id
-        - userName
+        - actorName
         - revertsActionId
         - groupId
         - newSpecializationId
         - newYearOfEnrollment
         - newGroupType
-        - newIsDeleted
-        - isReverted
+        - newDeletedAt
       properties:
         id:
           type: string
           format: uuid
-        userName:
+        actorName:
+          description: Имя пользователя, сделавшего изменение
           type: string
         revertsActionId:
           type: string
@@ -5023,41 +5038,43 @@ components:
           nullable: true
         newSnr:
           type: string
-        newIsDeleted:
-          type: boolean
-        isReverted:
-          type: boolean
+        newDeletedAt:
+          description: Время удаления после изменения; `null`, если объект не удалён
+          type: string
+          format: date-time
+          nullable: true
 
     FacultyAction:
       description: Запись журнала изменений факультета
       type: object
       required:
         - id
-        - userName
+        - actorName
         - revertsActionId
-        - facultyID
+        - facultyId
         - newName
-        - newIsDeleted
-        - isReverted
+        - newDeletedAt
       properties:
         id:
           type: string
           format: uuid
-        userName:
+        actorName:
+          description: Имя пользователя, сделавшего изменение
           type: string
         revertsActionId:
           type: string
           format: uuid
           nullable: true
-        facultyID:
+        facultyId:
           type: string
           format: uuid
         newName:
           type: string
-        newIsDeleted:
-          type: boolean
-        isReverted:
-          type: boolean
+        newDeletedAt:
+          description: Время удаления после изменения; `null`, если объект не удалён
+          type: string
+          format: date-time
+          nullable: true
 
 
     DepartmentAction:
@@ -5065,17 +5082,17 @@ components:
       type: object
       required:
         - id
-        - userName
+        - actorName
         - revertsActionId
         - departmentId
         - newName
-        - newIsDeleted
-        - isReverted
+        - newDeletedAt
       properties:
         id:
           type: string
           format: uuid
-        userName:
+        actorName:
+          description: Имя пользователя, сделавшего изменение
           type: string
         revertsActionId:
           type: string
@@ -5086,27 +5103,28 @@ components:
           format: uuid
         newName:
           type: string
-        newIsDeleted:
-          type: boolean
-        isReverted:
-          type: boolean
+        newDeletedAt:
+          description: Время удаления после изменения; `null`, если объект не удалён
+          type: string
+          format: date-time
+          nullable: true
 
     DisciplineAction:
       description: Запись журнала изменений дисциплины
       type: object
       required:
         - id
-        - userName
+        - actorName
         - revertsActionId
         - disciplineId
         - newName
-        - newIsDeleted
-        - isReverted
+        - newDeletedAt
       properties:
         id:
           type: string
           format: uuid
-        userName:
+        actorName:
+          description: Имя пользователя, сделавшего изменение
           type: string
         revertsActionId:
           type: string
@@ -5117,17 +5135,18 @@ components:
           format: uuid
         newName:
           type: string
-        newIsDeleted:
-          type: boolean
-        isReverted:
-          type: boolean
+        newDeletedAt:
+          description: Время удаления после изменения; `null`, если объект не удалён
+          type: string
+          format: date-time
+          nullable: true
 
     YearAction:
       description: Запись журнала изменений учебного года
       type: object
       required:
         - id
-        - userName
+        - actorName
         - revertsActionId
         - yearName
         - newName
@@ -5136,13 +5155,13 @@ components:
         - newExtHourlyWageTier2
         - newExtHourlyWageTier3
         - newWageTolerance
-        - newIsDeleted
-        - isReverted
+        - newDeletedAt
       properties:
         id:
           type: string
           format: uuid
-        userName:
+        actorName:
+          description: Имя пользователя, сделавшего изменение
           type: string
         revertsActionId:
           type: string
@@ -5162,26 +5181,27 @@ components:
           type: integer
         newWageTolerance:
           type: integer
-        newIsDeleted:
-          type: boolean
-        isReverted:
-          type: boolean
+        newDeletedAt:
+          description: Время удаления после изменения; `null`, если объект не удалён
+          type: string
+          format: date-time
+          nullable: true
 
     FileImportAction:
       description: Запись журнала изменений файла импорта
       type: object
       required:
         - id
-        - userName
+        - actorName
         - revertsActionId
         - fileId
-        - newIsDeleted
-        - isReverted
+        - newDeletedAt
       properties:
         id:
           type: string
           format: uuid
-        userName:
+        actorName:
+          description: Имя пользователя, сделавшего изменение
           type: string
         revertsActionId:
           type: string
@@ -5190,26 +5210,27 @@ components:
         fileId:
           type: string
           format: uuid
-        newIsDeleted:
-          type: boolean
-        isReverted:
-          type: boolean
+        newDeletedAt:
+          description: Время удаления после изменения; `null`, если объект не удалён
+          type: string
+          format: date-time
+          nullable: true
 
     FileExportAction:
       description: Запись журнала изменений файла экспорта
       type: object
       required:
         - id
-        - userName
+        - actorName
         - revertsActionId
         - fileId
-        - newIsDeleted
-        - isReverted
+        - newDeletedAt
       properties:
         id:
           type: string
           format: uuid
-        userName:
+        actorName:
+          description: Имя пользователя, сделавшего изменение
           type: string
         revertsActionId:
           type: string
@@ -5218,26 +5239,27 @@ components:
         fileId:
           type: string
           format: uuid
-        newIsDeleted:
-          type: boolean
-        isReverted:
-          type: boolean
+        newDeletedAt:
+          description: Время удаления после изменения; `null`, если объект не удалён
+          type: string
+          format: date-time
+          nullable: true
 
     FileReportAction:
       description: Запись журнала изменений файла отчета
       type: object
       required:
         - id
-        - userName
+        - actorName
         - revertsActionId
         - fileId
-        - newIsDeleted
-        - isReverted
+        - newDeletedAt
       properties:
         id:
           type: string
           format: uuid
-        userName:
+        actorName:
+          description: Имя пользователя, сделавшего изменение
           type: string
         revertsActionId:
           type: string
@@ -5246,10 +5268,11 @@ components:
         fileId:
           type: string
           format: uuid
-        newIsDeleted:
-          type: boolean
-        isReverted:
-          type: boolean
+        newDeletedAt:
+          description: Время удаления после изменения; `null`, если объект не удалён
+          type: string
+          format: date-time
+          nullable: true
 
     ErrorCode:
       type: string
