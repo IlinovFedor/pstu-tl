@@ -7,9 +7,14 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-// GroupService минимальная версия под новые модели; полноценно задача 03
+// GroupService CRUD студенческих и аспирантских групп. Создаются и меняются раздельно,
+// читаются, удаляются и восстанавливаются общими методами
 type GroupService struct {
 	repo GroupRepository
+}
+
+func NewGroupService(repo GroupRepository) *GroupService {
+	return &GroupService{repo: repo}
 }
 
 func (t *GroupService) GetGroups(ctx context.Context, showDeleted bool) ([]models.Group, error) {
@@ -26,6 +31,33 @@ func (t *GroupService) CreateStudentGroup(ctx context.Context,
 	)
 
 	return t.repo.InsertStudentGroup(ctx, group)
+}
+
+func (t *GroupService) CreatePostgraduateGroup(ctx context.Context,
+	specializationID uuid.UUID, departmentID uuid.UUID, snr string, yearOfEnrollment int,
+) (*models.PostgraduateGroup, error) {
+	group := models.NewPostgraduateGroup(
+		uuid.NewV7(),
+		specializationID, departmentID, snr, yearOfEnrollment,
+		nil,
+	)
+
+	return t.repo.InsertPostgraduateGroup(ctx, group)
+}
+
+func (t *GroupService) GetStudentGroup(ctx context.Context, id uuid.UUID) (*models.StudentGroup, error) {
+	return t.repo.GetStudentGroup(ctx, id)
+}
+
+func (t *GroupService) GetPostgraduateGroup(ctx context.Context, id uuid.UUID) (*models.PostgraduateGroup, error) {
+	return t.repo.GetPostgraduateGroup(ctx, id)
+}
+
+func (t *GroupService) UpdatePostgraduateGroup(ctx context.Context,
+	id uuid.UUID,
+	specializationID uuid.UUID, departmentID uuid.UUID, snr string, yearOfEnrollment int,
+) (*models.PostgraduateGroup, error) {
+	return t.repo.EditPostgraduateGroup(ctx, id, specializationID, departmentID, snr, yearOfEnrollment)
 }
 
 func (t *GroupService) GetGroup(ctx context.Context, id uuid.UUID) (models.Group, error) {
