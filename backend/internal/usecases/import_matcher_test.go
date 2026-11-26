@@ -176,8 +176,23 @@ func TestMatchRecords_DuplicateKeyStudentsDecide(t *testing.T) {
 		}
 	})
 	t.Run("students match several", func(t *testing.T) {
-		twins := []models.Record{impStoredRecord(data([2]float64{10, 0}, 36), false), impStoredRecord(data([2]float64{10, 0}, 18), false)}
-		impSingleCreate(t, impMatch(t, []resolvedRow{impResolved(1, data([2]float64{10, 0}, 20))}, twins, impReplace))
+		older := impStoredRecord(data([2]float64{10, 0}, 36), false)
+		newer := impStoredRecord(data([2]float64{10, 0}, 18), false)
+		// порядок во входе не важен: берётся первая по id
+		twins := []models.Record{newer, older}
+		got := impSingleChange(t, impMatch(t, []resolvedRow{impResolved(1, data([2]float64{10, 0}, 20))}, twins, impReplace), older.Id())
+		if got.Plan().HoursOf(models.RecordTypeLab) != 20 {
+			t.Fatalf("want 20, got %+v", got.Plan())
+		}
+	})
+	t.Run("identical rows take identical records in turn", func(t *testing.T) {
+		older := impStoredRecord(data([2]float64{10, 0}, 36), false)
+		newer := impStoredRecord(data([2]float64{10, 0}, 36), false)
+		rows := []resolvedRow{impResolved(1, data([2]float64{10, 0}, 36)), impResolved(2, data([2]float64{10, 0}, 36))}
+		plan := impMatch(t, rows, []models.Record{newer, older}, impReplace)
+		if len(plan.create) != 0 || len(plan.changes) != 0 {
+			t.Fatalf("re-import of the same rows must change nothing, got %+v", plan)
+		}
 	})
 	t.Run("one record per row", func(t *testing.T) {
 		// обе строки подходят к first по студентам; вторая получает оставшуюся second
