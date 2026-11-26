@@ -55,7 +55,7 @@ func (s *RecordService) CreateRecord(ctx context.Context, yearName int, data mod
 		if _, err := s.yearRepo.GetYear(ctx, yearName); err != nil {
 			return err
 		}
-		if err := s.checkUniqueKey(ctx, yearName, data, uuid.Nil()); err != nil {
+		if err := ensureUniqueKeys(ctx, s.recordsRepo, yearName, []models.Record{*record}); err != nil {
 			return err
 		}
 		op, err := s.insertOperation(ctx, yearName, models.OperationKindEdit, nil)
@@ -113,8 +113,8 @@ func (s *RecordService) change(ctx context.Context, id uuid.UUID, apply func(mod
 		if err != nil {
 			return err
 		}
-		if newImportKey(data) != newImportKey(record.Data()) {
-			if err := s.checkUniqueKey(ctx, record.YearName(), data, id); err != nil {
+		if data.Key() != record.Key() {
+			if err := ensureUniqueKeys(ctx, s.recordsRepo, record.YearName(), []models.Record{*models.NewRecord(id, record.YearName(), data)}); err != nil {
 				return err
 			}
 		}
@@ -133,22 +133,6 @@ func (s *RecordService) change(ctx context.Context, id uuid.UUID, apply func(mod
 		return nil, err
 	}
 	return res, nil
-}
-
-// checkUniqueKey ключ записи уникален в году среди живых и удалённых записей, кроме самой записи self.
-// Ключ тот же, что у импорта (newImportKey)
-func (s *RecordService) checkUniqueKey(ctx context.Context, yearName int, data models.RecordData, self uuid.UUID) error {
-	records, err := s.recordsRepo.GetRecordsByYear(ctx, yearName, true)
-	if err != nil {
-		return err
-	}
-	key := newImportKey(data)
-	for _, r := range records {
-		if r.Id() != self && newImportKey(r.Data()) == key {
-			return fmt.Errorf("%w: record %v", models.ErrDuplicateRecordKey, r.Id())
-		}
-	}
-	return nil
 }
 
 func (s *RecordService) insertOperation(ctx context.Context, yearName int, kind models.OperationKind, reverts *uuid.UUID) (*models.Operation, error) {
@@ -178,6 +162,7 @@ func (s *RecordService) RevertOperation(ctx context.Context, operationID uuid.UU
 		}
 
 		reverts := make([]*models.RecordAction, 0, len(actions))
+		var rekeyed []models.Record
 		revertOpID := uuid.NewV7()
 		for _, a := range actions {
 			history, err := s.recordsRepo.GetRecordActions(ctx, a.RecordID())
@@ -202,13 +187,15 @@ func (s *RecordService) RevertOperation(ctx context.Context, operationID uuid.UU
 				data.SetDeletedAt(&now)
 			}
 			// откат правки, менявшей ключ, возвращает прежний ключ; за это время его могла занять другая запись
-			if newImportKey(data) != newImportKey(a.NewData()) {
-				if err := s.checkUniqueKey(ctx, op.YearName(), data, a.RecordID()); err != nil {
-					return fmt.Errorf("%w: %w", models.ErrCannotRevertAction, err)
-				}
+			if data.Key() != a.NewData().Key() {
+				rekeyed = append(rekeyed, *models.NewRecord(a.RecordID(), op.YearName(), data))
 			}
 			id := a.Id()
 			reverts = append(reverts, models.NewRecordAction(uuid.NewV7(), revertOpID, a.RecordID(), &id, data))
+		}
+
+		if err := ensureUniqueKeys(ctx, s.recordsRepo, op.YearName(), rekeyed); err != nil {
+			return fmt.Errorf("%w: %w", models.ErrCannotRevertAction, err)
 		}
 
 		saved, err := s.operationRepo.InsertOperation(ctx, models.NewOperation(revertOpID, op.YearName(), "", models.OperationKindRevert, nil, &operationID))

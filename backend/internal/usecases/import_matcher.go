@@ -34,38 +34,9 @@ type importPlan struct {
 	changes []importChange      // изменения существующих записей: строки файла, затем обнуление галочками
 }
 
-// importKey ключ поиска записи: семестр + подраздел + дисциплина + набор групп + тип + труд.
-// Год в ключ не входит: сопоставляются записи одного года
-type importKey struct {
-	term         models.Term
-	section      string // без учёта регистра и повторных пробелов
-	disciplineID uuid.UUID
-	groups       string // отсортированные пары группа/подгруппа без повторов
-	workType     models.WorkType
-	laborHours   int
-}
-
-func newImportKey(d models.RecordData) importKey {
-	groups := d.Groups()
-	parts := make([]string, 0, len(groups))
-	for _, g := range groups {
-		parts = append(parts, g.GroupID().String()+"/"+strconv.Itoa(int(g.Subgroup())))
-	}
-	slices.Sort(parts)
-	parts = slices.Compact(parts)
-	return importKey{
-		term:         d.Term(),
-		section:      strings.ToLower(strings.Join(strings.Fields(d.Section()), " ")),
-		disciplineID: d.DisciplineID(),
-		groups:       strings.Join(parts, ","),
-		workType:     d.WorkType(),
-		laborHours:   d.LaborHours(),
-	}
-}
-
 // matchRecords по строкам файла и записям года решает, что создать, что изменить, что удалить.
 //
-//   - Ключ: importKey, уникален и в файле, и в году. Живые и удалённые записи равны.
+//   - Ключ: models.RecordKey, уникален и в файле, и в году. Живые и удалённые записи равны.
 //     Повтор ключа в строках или несколько записей года с ключом строки: ошибка ячейки ErrDuplicateRecordKey.
 //   - «Перезаписать»: план записи заменяется планом строки, удалённая запись восстанавливается.
 //     Живые записи, которым не сопоставилась ни одна строка и все группы которых относятся к формам
@@ -86,15 +57,15 @@ func matchRecords(
 		return nil, err
 	}
 
-	byKey := map[importKey][]*models.Record{}
+	byKey := map[models.RecordKey][]*models.Record{}
 	for i := range records {
-		k := newImportKey(records[i].Data())
+		k := records[i].Key()
 		byKey[k] = append(byKey[k], &records[i])
 	}
 
 	plan := &importPlan{}
 	used := map[uuid.UUID]bool{}
-	seen := map[importKey]bool{}
+	seen := map[models.RecordKey]bool{}
 	parseErr := models.NewParseError(nil)
 	increment := opts.Mode() == models.ImportModeIncrement
 
@@ -108,7 +79,7 @@ func matchRecords(
 			}
 		}
 
-		key := newImportKey(row.data)
+		key := row.data.Key()
 		if seen[key] {
 			parseErr.AddErr(importRowError(row, models.ErrDuplicateRecordKey, "повтор ключа в файле"))
 			continue
