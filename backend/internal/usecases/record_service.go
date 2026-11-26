@@ -201,6 +201,12 @@ func (s *RecordService) RevertOperation(ctx context.Context, operationID uuid.UU
 				now := time.Now()
 				data.SetDeletedAt(&now)
 			}
+			// откат правки, менявшей ключ, возвращает прежний ключ; за это время его могла занять другая запись
+			if newImportKey(data) != newImportKey(a.NewData()) {
+				if err := s.checkUniqueKey(ctx, op.YearName(), data, a.RecordID()); err != nil {
+					return fmt.Errorf("%w: %w", models.ErrCannotRevertAction, err)
+				}
+			}
 			id := a.Id()
 			reverts = append(reverts, models.NewRecordAction(uuid.NewV7(), revertOpID, a.RecordID(), &id, data))
 		}
