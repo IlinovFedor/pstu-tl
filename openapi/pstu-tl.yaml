@@ -14,6 +14,8 @@ tags:
     description: Управление справочником дисциплин
   - name: Catalog faculties
     description: Управление справочником факультетов
+  - name: Catalog departments
+    description: Управление справочником кафедр (кафедры аспирантов)
   - name: Catalog users
     description: Управление пользователями
   - name: Years
@@ -33,7 +35,9 @@ tags:
   - name: Year's teachers
     description: Просмотр нагрузки по преподавателям
   - name: Records
-    description: Управление записями
+    description: Управление записями (строками РНК) и операциями над ними
+  - name: Distribution
+    description: Распределение часов записи по преподавателям
 
 servers:
   - url: 'http://0.0.0.0:9774/api/v1'
@@ -371,6 +375,273 @@ paths:
       operationId: RevertFacultyAction
       tags:
         - Catalog faculties
+      responses:
+        '204':
+          description: Действие откачено
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /departments:
+    get:
+      summary: Получить список кафедр в системе
+      operationId: GetDepartments
+      tags:
+        - Catalog departments
+      responses:
+        '200':
+          description: Список всех кафедр в системе
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DepartmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      summary: Создать кафедру
+      operationId: CreateDepartment
+      tags:
+        - Catalog departments
+      requestBody:
+        description: Данные новой кафедры
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartmentRequest'
+      responses:
+        '201':
+          description: Данные новой кафедры
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /departments/{departmentId}:
+    parameters:
+      - name: departmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      summary: Получить данные кафедры
+      operationId: GetDepartment
+      tags:
+        - Catalog departments
+      responses:
+        '200':
+          description: Данные кафедры
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      summary: Изменить данные кафедры
+      operationId: UpdateDepartment
+      tags:
+        - Catalog departments
+      requestBody:
+        description: Новые данные кафедры
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartmentRequest'
+      responses:
+        '200':
+          description: Новые данные кафедры
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      summary: Удалить кафедру
+      operationId: DeleteDepartment
+      tags:
+        - Catalog departments
+      responses:
+        '204':
+          description: Кафедра удалена
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /departments/{departmentId}/restore:
+    parameters:
+      - name: departmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Восстановить кафедру
+      operationId: RestoreDepartment
+      tags:
+        - Catalog departments
+      responses:
+        '200':
+          description: Кафедра восстановлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /departments/history:
+    get:
+      summary: Получить историю изменений кафедр
+      operationId: GetDepartmentsHistory
+      tags:
+        - Catalog departments
+      parameters:
+        - name: departmentId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: История изменений
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - actions
+                properties:
+                  actions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DepartmentAction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /departments/{departmentId}/history:
+    parameters:
+      - name: departmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      summary: Получить историю изменений конкретной кафедры
+      operationId: GetDepartmentHistory
+      tags:
+        - Catalog departments
+      responses:
+        '200':
+          description: История изменений
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - actions
+                properties:
+                  actions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DepartmentAction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /departments/history/{actionId}:
+    parameters:
+      - name: actionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      summary: Откатить действие изменения кафедры
+      operationId: RevertDepartmentAction
+      tags:
+        - Catalog departments
       responses:
         '204':
           description: Действие откачено
@@ -1601,18 +1872,27 @@ paths:
               schema:
                 type: object
                 required:
-                  - actions
+                  - operations
+                  - recordActions
+                  - distributionActions
+                  - records
                   - users
                   - teachers
                   - groups
                   - disciplines
-                  - records
-                  - importFiles
                 properties:
-                  actions:
+                  operations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Operation'
+                  recordActions:
                     type: array
                     items:
                       $ref: '#/components/schemas/RecordAction'
+                  distributionActions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DistributionAction'
                   records:
                     type: array
                     items:
@@ -1633,10 +1913,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/DisciplineResponse'
-                  importFiles:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/FileImportBase'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1686,53 +1962,46 @@ paths:
           type: integer
     post:
       operationId: ImportFile
-      summary: Импорт данных из XLSX.
-      description: Records перезаписываются для соответствующего типа файла (main, post/undergraduate + term + isExtra). Для типов postgraduate undergraduate partTime требуется указать term и is_extra. Отсутствующие сущности в каталогах системы добавляются.
+      summary: Импорт РНК из XLS.
+      description: |
+        Одна загрузка это одна операция: все изменённые записи получают `RecordAction` этой операции. Распределение преподавателей (`Distribution`) импорт не меняет.
+
+        Запись ищется по ключу: год + семестр + подраздел + дисциплина + набор групп + тип + труд. Живые и удалённые записи равны, найденная удалённая запись восстанавливается с тем же id.
+
+        | `mode` | Одна запись | Нет записи | Несколько записей, студенты не совпали |
+        |---|---|---|---|
+        | `replace` | заменить | создать | создать |
+        | `increment`, значение со знаком плюс | прибавить | создать | создать |
+        | `increment`, значение со знаком минус | вычесть (часы ниже нуля это ошибка ячейки) | ошибка ячейки | ошибка ячейки |
+
+        Если подходят несколько записей, решают студенты. Для `increment` план найденной удалённой записи считается нулевым.
+
+        `zeroForms` (галочки «обнулить строки, которых нет в файле») допустимы только при `replace`; записи выбранной формы обучения, которых нет в файле, получают `deletedAt`. Галочка при `increment` или на форму, которой нет в файле, это 400.
+
+        Отсутствующие сущности в каталогах системы (факультеты, специальности, группы, кафедры, дисциплины) добавляются.
       tags:
         - Import
-      parameters:
-        - name: type
-          in: query
-          required: true
-          schema:
-            type: string
-            enum:
-              - main
-              - postgraduate
-              - undergraduate
-              - partTime
-        - name: term
-          in: query
-          required: false
-          schema:
-            type: integer
-            enum:
-              - 1
-              - 2
-        - name: isExtra
-          in: query
-          required: false
-          schema:
-            type: boolean
       requestBody:
         description: |
-          Файл Excel должен соответствовать **одной из трех схем**:
-          
-          ### 1. Файл учебных поручений
-          
-          ---
-          
-          ### 2. Схема «Для студентов»
-          
-          | Наименование дисциплины | Группа | Студентов | лекций | практик | КСР | лаборат. | экзамены | зачеты | КР и КП | контр. раб. | уч. прак. | ВКР | ГЭК | рец. ВКР |
-          |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-          
-          ---
-          
-          ### 3. Схема «Для аспирантов»
-          
-          | Наименование дисциплины | Программа | Кафедра | СНР | Курс | Аспирантов | лекций | практик | КСР | лаборат. | экзамены | зачеты |
-          |---|---|---|---|---|---|---|---|---|---|---|---|
+          Файл РНК и выбор пользователя.
+
+          Файл `.xls` (РНК, «Расчёт нагрузок кафедры»): лист `Page 1`, таблица разбита на страницы, шапка повторяется на каждой странице. Внутри файла нет признака «текущий» или «прирост», его задаёт параметр `mode`. Допустимы три вида шапки.
+
+          ### 1. Студенты, ставки
+
+          | Наименование дисциплины | Тип | Труд. | Группа | Курс | Студентов | лекций | практик | КСР | лаборат. | экзамены | зачеты | КР и КП | контр. раб. | уч. прак. | ВКР | ГЭК | рец. ВКР | Итого | Ставок: бюджет | Ставок: контракт |
+          |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+
+          ### 2. Студенты, рубли (прирост заочников)
+
+          Те же колонки, что в виде 1, но после «Итого» одна колонка «Объем стоимости курса на год, руб» вместо двух колонок ставок.
+
+          ### 3. Аспиранты
+
+          | Наименование дисциплины | Тип | Труд. | Программа | Кафедра | СНР | Курс | Аспирантов | лекций | практик | КСР | лаборат. | экзамены | зачеты | НКР | ГЭК | рец. НКР | Итого | Ставок: бюджет | Ставок: контракт |
+          |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+
+          Студенты записаны как `бюджет+контракт` (`21+1`, `-4+0`, `0+-5`). Группа: `ЭТФ АСУ -21-1,2б` (факультет, специальность, год, номера, тип). Строка-заголовок вроде «Дисциплины МИР» задаёт подраздел для строк под ней.
         required: true
         content:
           multipart/form-data:
@@ -1740,10 +2009,21 @@ paths:
               type: object
               required:
                 - file
+                - mode
               properties:
                 file:
                   type: string
                   format: binary
+                mode:
+                  $ref: '#/components/schemas/ImportMode'
+                zeroForms:
+                  description: Формы обучения, для которых обнуляются строки, отсутствующие в файле. Только при `mode=replace`. По умолчанию пусто.
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/StudyForm'
+            encoding:
+              zeroForms:
+                explode: true
       responses:
         '201':
           description: Информация об импортированном файле
@@ -1752,15 +2032,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/FileImportBase'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: Некорректные параметры (`mode`, `zeroForms`), файл не читается как РНК или в нём есть ошибки разбора. Ошибки ячеек перечислены в `cells`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          $ref: '#/components/responses/NotFound'
+          description: Год не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: Точный дубль файла (по хешу содержимого) среди неудалённых файлов года. Режим в хеш не входит.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalServerError'
     get:
@@ -1824,7 +2116,11 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     delete:
       operationId: DeleteImportedFile
-      summary: Удалить файл импорта и все соответствующие ему записи
+      summary: Удалить файл импорта
+      description: |
+        Одна операция: откатывает действия файла на записях года (вместе с более поздними правками этих записей, сделанными людьми). Распределение преподавателей остаётся в БД, но пока запись удалена, в нагрузку не считается.
+
+        В году один стек файлов: удалить можно только последний действующий (неудалённый) файл.
       tags:
         - Import
       responses:
@@ -1838,6 +2134,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: Файл не последний действующий файл года
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -1893,6 +2195,7 @@ paths:
           format: uuid
     post:
       summary: Восстановить файл импорта
+      description: Восстановить можно только последний удалённый файл года, если после его удаления ничего не загружали и его записи не менялись; иначе 409.
       operationId: RestoreImportedFile
       tags:
         - Import
@@ -2016,6 +2319,7 @@ paths:
           format: uuid
     delete:
       summary: Откатить действие изменения файла импорта
+      description: Откат удаления файла равен восстановлению, откат восстановления равен удалению; те же условия, что у удаления и восстановления файла (иначе 409).
       operationId: RevertImportFileAction
       tags:
         - Import
@@ -2946,10 +3250,10 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/TeacherResponse'
-                  importFiles:
+                  distributions:
                     type: array
                     items:
-                      $ref: '#/components/schemas/FileImportBase'
+                      $ref: '#/components/schemas/Distribution'
 
   /years/{yearName}/disciplines:
     parameters:
@@ -3065,7 +3369,7 @@ paths:
                   - groups
                   - teachers
                   - disciplines
-                  - importFiles
+                  - distributions
                 properties:
                   records:
                     type: array
@@ -3079,10 +3383,10 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/TeacherResponse'
-                  importFiles:
+                  distributions:
                     type: array
                     items:
-                      $ref: '#/components/schemas/FileImportBase'
+                      $ref: '#/components/schemas/Distribution'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3233,7 +3537,7 @@ paths:
                   - groups
                   - teachers
                   - disciplines
-                  - importFiles
+                  - distributions
                 properties:
                   records:
                     type: array
@@ -3251,10 +3555,10 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/DisciplineResponse'
-                  importFiles:
+                  distributions:
                     type: array
                     items:
-                      $ref: '#/components/schemas/FileImportBase'
+                      $ref: '#/components/schemas/Distribution'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3283,28 +3587,66 @@ paths:
   #        '500':
   #          $ref: '#/components/responses/InternalServerError'
 
+  /years/{yearName}/records:
+    parameters:
+      - name: yearName
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      operationId: CreateRecord
+      tags:
+        - Records
+      summary: Создать запись вручную
+      description: Одна операция (`edit`). Распределение новой записи пустое.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordRequest'
+      responses:
+        '201':
+          description: Созданная запись
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /records/batch:
     put:
       operationId: BatchRecordsEdit
-      summary: Пакетное изменение записей
-      description: Назначение преподавателей, ошибочность
+      summary: Пакетное изменение распределения
+      description: |
+        Работает с парами «запись + вид нагрузки» (`items`). Весь запрос это одна операция (`batchEdit`): если хотя бы одну пару нельзя изменить, не меняется ничего.
+
+        Для каждой пары можно: пометить запись ошибочной / не ошибочной (`setError`, ошибочность относится к записи целиком), снять назначения этого вида (`removeAssignments`) или назначить преподавателя (`newTeacherId`). Часы назначения: `hours`, а если не заданы, то все плановые часы этого вида записи.
       tags:
         - Records
       requestBody:
-        description: Список записей для изменения, новое состояние для is_error, флаг для удаления назначений или айди нового преподавателя
         required: true
         content:
           application/json:
             schema:
               type: object
               required:
-                - recordsIds
+                - items
               properties:
-                recordsIds:
+                items:
                   type: array
+                  minItems: 1
                   items:
-                    type: string
-                    format: uuid
+                    $ref: '#/components/schemas/RecordTypePair'
                 setError:
                   type: boolean
                 removeAssignments:
@@ -3312,24 +3654,36 @@ paths:
                 newTeacherId:
                   type: string
                   format: uuid
+                hours:
+                  type: integer
+                  minimum: 0
+                isExtra:
+                  type: boolean
       responses:
         '200':
-          description: Новые данные записей
+          description: Операция и новые данные затронутых записей
           content:
             application/json:
               schema:
                 type: object
                 required:
+                  - operation
                   - records
+                  - distributions
                   - groups
                   - teachers
                   - disciplines
-                  - importFiles
                 properties:
+                  operation:
+                    $ref: '#/components/schemas/Operation'
                   records:
                     type: array
                     items:
                       $ref: '#/components/schemas/RecordBase'
+                  distributions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Distribution'
                   groups:
                     type: array
                     items:
@@ -3342,10 +3696,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/DisciplineResponse'
-                  importFiles:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/FileImportBase'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3354,10 +3704,10 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-
-
   /records/{recordId}:
     parameters:
       - name: recordId
@@ -3388,41 +3738,18 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-
     put:
       operationId: UpdateRecord
       tags:
         - Records
-      summary: Перезапись часов преподавателей, ошибочность
+      summary: Изменить запись
+      description: Правка человеком, одна операция (`edit`). Распределение не меняется. Доступно редактору и администратору.
       requestBody:
-        description: Изменение часов преподавателей, пометка их как осн. или доп. нагрузка, изменение ошибочности
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - teachers
-                - isError
-              properties:
-                isError:
-                  type: boolean
-                teachers:
-                  type: array
-                  items:
-                    type: object
-                    required:
-                      - teacherId
-                      - hours
-                      - isExtra
-                    properties:
-                      teacherId:
-                        type: string
-                        format: uuid
-                      hours:
-                        type: integer
-                      isExtra:
-                        type: boolean
+              $ref: '#/components/schemas/RecordRequest'
       responses:
         '200':
           description: Новые данные записи
@@ -3440,7 +3767,58 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-
+    delete:
+      operationId: DeleteRecord
+      tags:
+        - Records
+      summary: Удалить запись
+      description: Ставит `deletedAt`, одна операция (`edit`). Распределение остаётся в БД и в нагрузку не считается, пока запись удалена.
+      responses:
+        '204':
+          description: Запись удалена
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /records/{recordId}/restore:
+    parameters:
+      - name: recordId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: RestoreRecord
+      tags:
+        - Records
+      summary: Восстановить запись
+      description: Одна операция (`edit`). Распределение записи возвращается в нагрузку как было.
+      responses:
+        '200':
+          description: Запись восстановлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /records/{recordId}/history:
     parameters:
       - name: recordId
@@ -3463,13 +3841,161 @@ paths:
                 type: object
                 required:
                   - actions
+                  - operations
+                  - users
+                properties:
+                  actions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RecordAction'
+                  operations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Operation'
+                  users:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /records/history/{actionId}:
+    parameters:
+      - name: actionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: RevertRecordAction
+      tags:
+        - Records
+      summary: Откатить действие записи
+      description: |
+        Откатывается вся операция действия (все её записи и распределения), одна операция `revert`. Откат человека допустим, только если операция на вершине стека всех своих записей. Импорт из истории записи не откатывается, только удалением файла.
+
+        Откат действия возвращает стек записи к состоянию до этого действия; действие может быть откатом (redo).
+      responses:
+        '204':
+          description: Действие откачено
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Операцию нельзя откатить (codeCannotRevertAction), так как она не на вершине стека всех своих записей или это импорт
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /records/{recordId}/distribution:
+    parameters:
+      - name: recordId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: GetDistribution
+      tags:
+        - Distribution
+      summary: Получить распределение часов записи
+      responses:
+        '200':
+          description: Распределение (пустое, если преподавателей не назначали)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      operationId: UpdateDistribution
+      tags:
+        - Distribution
+      summary: Заменить распределение часов записи
+      description: Одна операция (`edit`). Распределение пишут только люди (редактор и администратор); импорт, удаление и восстановление файла его не трогают.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DistributionRequest'
+      responses:
+        '200':
+          description: Новое распределение
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /records/{recordId}/distribution/history:
+    parameters:
+      - name: recordId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: GetDistributionHistory
+      summary: Получить историю изменений распределения записи
+      tags:
+        - Distribution
+      responses:
+        '200':
+          description: История изменений распределения
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - actions
+                  - operations
                   - users
                   - teachers
                 properties:
                   actions:
                     type: array
                     items:
-                      $ref: '#/components/schemas/RecordAction'
+                      $ref: '#/components/schemas/DistributionAction'
+                  operations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Operation'
                   users:
                     type: array
                     items:
@@ -3488,8 +4014,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-
-  /records/history/{actionId}:
+  /records/distribution/history/{actionId}:
     parameters:
       - name: actionId
         in: path
@@ -3498,13 +4023,14 @@ paths:
           type: string
           format: uuid
     delete:
-      operationId: RevertRecordAction
+      operationId: RevertDistributionAction
       tags:
-        - Records
-      summary: Откатить запись журнала изменений записи
+        - Distribution
+      summary: Откатить действие распределения
+      description: Откатывается вся операция действия, одна операция `revert`; правила те же, что у `RevertRecordAction`.
       responses:
         '204':
-          description: Запись журнала изменений откачена
+          description: Действие откачено
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3514,7 +4040,11 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: Операцию нельзя откатить (`codeCannotRevertAction`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -3593,10 +4123,12 @@ components:
             Какое отклонение по часам от ставки считается ОК
     YearRequest:
       description: Модель года для запросов
-      $ref: '#/components/schemas/YearBase'
+      allOf:
+        - $ref: '#/components/schemas/YearBase'
     YearResponse:
       description: Модель года для ответов
-      $ref: '#/components/schemas/YearBase'
+      allOf:
+        - $ref: '#/components/schemas/YearBase'
 
     TeacherJob:
       description: Должности преподавателей
@@ -3618,7 +4150,8 @@ components:
           type: string
     FacultyRequest:
       description: Модель факультета для запросов
-      $ref: '#/components/schemas/FacultyBase'
+      allOf:
+        - $ref: '#/components/schemas/FacultyBase'
     FacultyResponse:
       description: Модель факультета для ответов
       allOf:
@@ -3648,7 +4181,8 @@ components:
           enum: [ 0.25, 0.5, 1 ]
     TeacherRequest:
       description: Модель преподавателя для запросов
-      $ref: '#/components/schemas/TeacherBase'
+      allOf:
+        - $ref: '#/components/schemas/TeacherBase'
     TeacherResponse:
       description: Модель преподавателя для ответов
       allOf:
@@ -3671,7 +4205,8 @@ components:
           type: string
     DisciplineRequest:
       description: Модель дисциплины для запросов
-      $ref: '#/components/schemas/DisciplineBase'
+      allOf:
+        - $ref: '#/components/schemas/DisciplineBase'
     DisciplineResponse:
       description: Модель дисциплины для ответов
       allOf:
@@ -3685,35 +4220,127 @@ components:
         - $ref: '#/components/schemas/DisciplineBase'
 
     GroupType:
-      description: Тип группы (заочники, бакалавриат, аспирантура)
+      description: |
+        Тип группы: б, бз, бзу, с, сз, сзу, м, мз для студентов и магистров, асп для аспирантов
       type: string
-      enum: [ partTime, undergraduate, postgraduate ]
+      enum: [ б, бз, бзу, с, сз, сзу, м, мз, асп ]
 
-    GroupBase:
-      description: Базовая модель группы
+    StudentGroupType:
+      description: Тип группы студентов
+      type: string
+      enum: [ б, бз, бзу, с, сз, сзу, м, мз ]
+
+    StudyForm:
+      description: Форма обучения (очная, заочная, аспирантура)
+      type: string
+      enum: [ fullTime, partTime, postgraduate ]
+
+    StudentGroupBase:
+      description: Группа студентов
       type: object
       required:
-        - studentsAmount
-        - type
-        - specialization
+        - facultyId
+        - specializationId
         - yearOfEnrollment
         - sequenceNumber
+        - groupType
       properties:
-        specialization:
+        facultyId:
           type: string
+          format: uuid
+        specializationId:
+          type: string
+          format: uuid
         yearOfEnrollment:
+          description: Год набора, четыре цифры (2021)
           type: integer
+          minimum: 1000
+          maximum: 9999
         sequenceNumber:
           type: integer
-        studentsAmount:
+        groupType:
+          $ref: '#/components/schemas/StudentGroupType'
+
+    PostgraduateGroupBase:
+      description: Группа аспирантов
+      type: object
+      required:
+        - specializationId
+        - departmentId
+        - snr
+        - yearOfEnrollment
+        - groupType
+      properties:
+        specializationId:
+          description: Программа (специальность аспирантуры)
+          type: string
+          format: uuid
+        departmentId:
+          type: string
+          format: uuid
+        snr:
+          description: СНР, строкой как в РНК
+          type: string
+        yearOfEnrollment:
+          description: Год набора, четыре цифры. Равен году учебного года минус курс плюс 1
           type: integer
-        type:
-          $ref: '#/components/schemas/GroupType'
+          minimum: 1000
+          maximum: 9999
+        groupType:
+          type: string
+          enum: [ асп ]
+
     GroupRequest:
-      description: Модель группы для запросов
-      $ref: '#/components/schemas/GroupBase'
+      description: Модель группы для запросов, студенческая или аспирантская (различаются по `groupType`)
+      oneOf:
+        - $ref: '#/components/schemas/StudentGroupBase'
+        - $ref: '#/components/schemas/PostgraduateGroupBase'
+
+    GroupId:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    StudentGroupResponse:
+      description: Группа студентов для ответов
+      allOf:
+        - $ref: '#/components/schemas/GroupId'
+        - $ref: '#/components/schemas/StudentGroupBase'
+
+    PostgraduateGroupResponse:
+      description: Группа аспирантов для ответов
+      allOf:
+        - $ref: '#/components/schemas/GroupId'
+        - $ref: '#/components/schemas/PostgraduateGroupBase'
+
     GroupResponse:
-      description: Модель группы для ответов
+      description: Модель группы для ответов, студенческая или аспирантская (различаются по `groupType`)
+      oneOf:
+        - $ref: '#/components/schemas/StudentGroupResponse'
+        - $ref: '#/components/schemas/PostgraduateGroupResponse'
+
+    DepartmentBase:
+      description: Базовая модель кафедры
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+    DepartmentRequest:
+      description: Модель кафедры для запросов
+      allOf:
+        - $ref: '#/components/schemas/DepartmentBase'
+    DepartmentResponse:
+      description: Модель кафедры для ответов
       allOf:
         - type: object
           required:
@@ -3722,7 +4349,7 @@ components:
             id:
               type: string
               format: uuid
-        - $ref: '#/components/schemas/GroupBase'
+        - $ref: '#/components/schemas/DepartmentBase'
 
     UserRole:
       description: Роль пользователя
@@ -3742,7 +4369,8 @@ components:
           $ref: '#/components/schemas/UserRole'
     UserRequest:
       description: Модель пользователя для запросов
-      $ref: '#/components/schemas/UserBase'
+      allOf:
+        - $ref: '#/components/schemas/UserBase'
     UserResponse:
       description: Модель пользователя для ответов
       allOf:
@@ -3758,21 +4386,17 @@ components:
       required:
         - hash
         - name
-        - type
       properties:
         hash:
           type: string
         name:
           type: string
 
-    FileImportType:
-      description: Схема файла импорта
+    ImportMode:
+      description: |
+        Режим загрузки РНК. `replace` («Перезаписать»): файл содержит полное состояние. `increment` («Доп. нагрузка»): файл содержит дельты со знаком (`-4+0` студентов, `-18` часов)
       type: string
-      enum:
-        - main
-        - postgraduate
-        - undergraduate
-        - partTime
+      enum: [ replace, increment ]
 
     FileImportBase:
       description: Базовая модель файла импорта
@@ -3780,21 +4404,29 @@ components:
         - $ref: '#/components/schemas/FileBase'
         - type: object
           required:
-            - type
+            - id
+            - mode
+            - zeroForms
           properties:
-            type:
-              $ref: '#/components/schemas/FileImportType'
-            term:
-              type: integer
-              enum:
-                - 1
-                - 2
-            isExtra:
-              type: boolean
+            id:
+              type: string
+              format: uuid
+            mode:
+              $ref: '#/components/schemas/ImportMode'
+            zeroForms:
+              description: Формы, для которых при загрузке отмечено «обнулить строки, которых нет в файле». Пусто при `increment`
+              type: array
+              items:
+                $ref: '#/components/schemas/StudyForm'
+            deletedAt:
+              type: string
+              format: date-time
+              nullable: true
 
     FileExportBase:
       description: Базовая модель файла экспорта
-      $ref: '#/components/schemas/FileBase'
+      allOf:
+        - $ref: '#/components/schemas/FileBase'
 
     FileReportBase:
       description: Базовая модель файла отчета
@@ -3820,97 +4452,217 @@ components:
               $ref: '#/components/schemas/TeacherResponse'
 
     RecordType:
-      description: Вид записи (лекция, практика, ...)
+      description: |
+        Вид нагрузки, одна колонка часов РНК (в комментарии заголовок колонки)
       type: string
       enum:
-        - lecture              # Лек
-        - practice             # Пр
-        - lab                  # Лаб
-        - ksr                  # КСР
+        - lecture               # лекций
+        - practice              # практик
+        - ksr                   # КСР
+        - lab                   # лаборат.
+        - exam                  # экзамены
+        - pass                  # зачеты
+        - courseWork            # КР и КП
+        - controlWork           # контр. раб.
+        - studyPractice         # уч. прак.
+        - thesis                # ВКР
+        - gek                   # ГЭК
+        - thesisReview          # рец. ВКР
+        - researchWork          # НКР
+        - researchWorkReview    # рец. НКР
 
-        - courseProject       # КП
-        - courseWork          # КР
-        - controlWork         # КонтрРаб
+    WorkType:
+      description: |
+        Значение колонки «Тип» РНК (в комментарии значение как в файле). Сокращения не расшифровываются
+      type: string
+      enum:
+        - none                 # пусто
+        - disciplines          # Дисциплины (модули)
+        - disciplinesV         # Дисциплины (модули)в
+        - p                    # П
+        - pV                   # Пв
+        - miEN                 # МиЕН
+        - miENV                # МиЕНв
+        - piNIR                # ПиНИР
+        - m                    # М
+        - u                    # У
+        - research             # Научные исследования
+        - practices            # Практики
 
-        - pass                 # Зач
-        - gradedPass          # ДифЗач
-        - exam                 # Экз
-        - stateExam           # ГосЭкз
-        - gek                  # ГЭК
+    Term:
+      description: Семестр (1й семестр, 2й семестр)
+      type: integer
+      enum: [ 1, 2 ]
 
-        - thesisSupervision   # РукВКР
-        - reviewing            # Рец
-
-        - studyPractice       # УчПр
-        - workPractice        # ПрПр
-        - preDiplomaPractice # ПредПр
-
-
-    RecordBase:
-      description: Базовая модель записи
+    BudgetContract:
+      description: Пара бюджет + контракт
       type: object
       required:
-        - id
-        - importFileId
-        - groups
-        - disciplineId
-        - term
-        - type
-        - goalHours
-        - currentHours
-        - teachersHours
-        - isError
+        - budget
+        - contract
       properties:
-        id:
+        budget:
+          type: number
+        contract:
+          type: number
+
+    PlanHours:
+      description: Плановые часы по видам нагрузки. Только ненулевые; в приросте со знаком
+      type: object
+      additionalProperties: false
+      properties:
+        lecture:
+          type: integer
+        practice:
+          type: integer
+        ksr:
+          type: integer
+        lab:
+          type: integer
+        exam:
+          type: integer
+        pass:
+          type: integer
+        courseWork:
+          type: integer
+        controlWork:
+          type: integer
+        studyPractice:
+          type: integer
+        thesis:
+          type: integer
+        gek:
+          type: integer
+        thesisReview:
+          type: integer
+        researchWork:
+          type: integer
+        researchWorkReview:
+          type: integer
+
+    Plan:
+      description: План строки РНК. В приросте все значения со знаком
+      type: object
+      required:
+        - students
+        - hours
+        - rates
+        - hourlyHours
+        - costRub
+      properties:
+        students:
+          description: Студенты (аспиранты) бюджет + контракт
+          allOf:
+            - $ref: '#/components/schemas/BudgetContract'
+        hours:
+          $ref: '#/components/schemas/PlanHours'
+        rates:
+          description: Ставки. null в почасовом фонде и у заочников с рублями
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/BudgetContract'
+        hourlyHours:
+          description: Почасовые часы, только «ИГА (почасовой фонд)»
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/BudgetContract'
+        costRub:
+          description: Объём стоимости курса на год, руб. Только прирост заочников с рублями
+          type: integer
+          nullable: true
+
+    RecordGroup:
+      description: Группа записи и подгруппа
+      type: object
+      required:
+        - groupId
+        - subgroup
+      properties:
+        groupId:
           type: string
           format: uuid
-        importFileId:
+        subgroup:
+          description: 0 - обе подгруппы, 1 - первая, 2 - вторая. Из РНК всегда 0
+          type: integer
+          enum: [ 0, 1, 2 ]
+
+    RecordDataBase:
+      description: Данные записи без метки удаления (то, что присылает клиент)
+      type: object
+      required:
+        - term
+        - section
+        - disciplineId
+        - groups
+        - workType
+        - laborHours
+        - plan
+      properties:
+        term:
+          $ref: '#/components/schemas/Term'
+        section:
+          description: Подраздел РНК («Дисциплины МИР», «ИГА (почасовой фонд)»), часть ключа поиска записи
+          type: string
+        disciplineId:
           type: string
           format: uuid
         groups:
           type: array
           items:
-            type: object
-            required:
-              - subgroupId
-            properties:
-              subgroupId:
-                type: string
-                format: uuid
-              subgroupNumber:
-                type: integer
-                enum: [1, 2]
-        disciplineId:
-          type: string
-          format: uuid
-        term:
+            $ref: '#/components/schemas/RecordGroup'
+        workType:
+          $ref: '#/components/schemas/WorkType'
+        laborHours:
+          description: Колонка «Труд.»
           type: integer
-          enum: [ 1, 2 ]
-        type:
-          type: string
-          $ref: '#/components/schemas/RecordType'
-        goalHours:
-          type: integer
-        currentHours:
-          type: integer
-        teachersHours:
-          type: array
-          items:
-            type: object
-            required:
-              - teacherId
-              - hours
-              - isExtra
-            properties:
-              teacherId:
-                type: string
-                format: uuid
-              hours:
-                type: integer
-              isExtra:
-                type: boolean
-        isError:
-          type: boolean
+        plan:
+          $ref: '#/components/schemas/Plan'
+
+    RecordRequest:
+      description: Модель записи для запросов (создание и правка человеком)
+      allOf:
+        - $ref: '#/components/schemas/RecordDataBase'
+
+    RecordData:
+      description: Состояние записи. Целиком хранится в каждом RecordAction
+      allOf:
+        - $ref: '#/components/schemas/RecordDataBase'
+        - type: object
+          required:
+            - deletedAt
+          properties:
+            deletedAt:
+              description: Удалённая запись не считается в нагрузке; пустой стек записи означает deletedAt
+              type: string
+              format: date-time
+              nullable: true
+
+    RecordBase:
+      description: Базовая модель записи (строка РНК в учебном году)
+      allOf:
+        - type: object
+          required:
+            - id
+            - yearName
+          properties:
+            id:
+              type: string
+              format: uuid
+            yearName:
+              type: integer
+        - $ref: '#/components/schemas/RecordData'
+
+    RecordGroupResponse:
+      description: Группа записи с данными группы
+      allOf:
+        - $ref: '#/components/schemas/RecordGroup'
+        - type: object
+          required:
+            - group
+          properties:
+            group:
+              $ref: '#/components/schemas/GroupResponse'
+
     RecordResponse:
       description: Модель записи для ответа
       allOf:
@@ -3919,29 +4671,165 @@ components:
           required:
             - groups
             - discipline
-            - teachers
-            - importFile
           properties:
             groups:
               type: array
               items:
-                type: object
-                required:
-                  - group
-                properties:
-                  group:
-                    $ref: '#/components/schemas/GroupResponse'
-                  subgroupNumber:
-                    type: integer
-                    enum: [ 1, 2 ]
+                $ref: '#/components/schemas/RecordGroupResponse'
             discipline:
               $ref: '#/components/schemas/DisciplineResponse'
-            teachers:
-              type: array
-              items:
-                $ref: '#/components/schemas/TeacherResponse'
-            importFile:
-              $ref: '#/components/schemas/FileImportBase'
+
+    RecordTypePair:
+      description: Пара «запись + вид нагрузки»
+      type: object
+      required:
+        - recordId
+        - recordType
+      properties:
+        recordId:
+          type: string
+          format: uuid
+        recordType:
+          $ref: '#/components/schemas/RecordType'
+
+    TeacherHours:
+      description: Назначение преподавателя на вид нагрузки записи
+      type: object
+      required:
+        - teacherId
+        - hours
+        - isExtra
+      properties:
+        teacherId:
+          type: string
+          format: uuid
+        hours:
+          type: integer
+        isExtra:
+          description: Доп. нагрузка
+          type: boolean
+
+    DistributionHours:
+      description: Назначения преподавателей по видам нагрузки. Виды без назначений опускаются
+      type: object
+      additionalProperties: false
+      properties:
+        lecture:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherHours'
+        practice:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherHours'
+        ksr:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherHours'
+        lab:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherHours'
+        exam:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherHours'
+        pass:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherHours'
+        courseWork:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherHours'
+        controlWork:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherHours'
+        studyPractice:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherHours'
+        thesis:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherHours'
+        gek:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherHours'
+        thesisReview:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherHours'
+        researchWork:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherHours'
+        researchWorkReview:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherHours'
+
+    DistributionRequest:
+      description: Распределение для запросов
+      type: object
+      required:
+        - teachersHours
+        - isError
+      properties:
+        teachersHours:
+          $ref: '#/components/schemas/DistributionHours'
+        isError:
+          type: boolean
+
+    Distribution:
+      description: Распределение часов записи по преподавателям. Пишут только люди; импорт, удаление и восстановление файла его не трогают
+      allOf:
+        - type: object
+          required:
+            - recordId
+          properties:
+            recordId:
+              type: string
+              format: uuid
+        - $ref: '#/components/schemas/DistributionRequest'
+
+    OperationKind:
+      description: Вид операции. import - импорт файла, fileDelete и fileRestore - удаление и восстановление файла, edit - правка человеком, batchEdit - массовая правка, revert - откат операции человека
+      type: string
+      enum: [ import, fileDelete, fileRestore, edit, batchEdit, revert ]
+
+    Operation:
+      description: Одно изменение. Все его RecordAction и DistributionAction ссылаются на неё, откат идёт по операции целиком
+      type: object
+      required:
+        - id
+        - yearName
+        - actorName
+        - kind
+        - fileId
+        - revertsOperationId
+      properties:
+        id:
+          type: string
+          format: uuid
+        yearName:
+          type: integer
+        actorName:
+          type: string
+        kind:
+          $ref: '#/components/schemas/OperationKind'
+        fileId:
+          description: Файл импорта, удаления, восстановления
+          type: string
+          format: uuid
+          nullable: true
+        revertsOperationId:
+          description: Откат, удаление и восстановление файла
+          type: string
+          format: uuid
+          nullable: true
 
     Calculations:
       description: Модель калькуляций по преподавателю
@@ -3988,51 +4876,60 @@ components:
           description: Отклонение от нормы ставки + перегруз, - недобор
 
     RecordAction:
-      description: Базовая модель события изменения записи
+      description: Действие над записью (состояние записи целиком после действия). Откат другого действия (`revertsActionId`) состояния не несёт
       type: object
       required:
         - id
-        - userName
-        - revertsActionId
+        - operationId
         - recordId
-        - teacherId
-        - oldHours
-        - newHours
-        - oldIsExtra
-        - newIsExtra
-        - newIsDeleted
-        - isReverted
+        - revertsActionId
       properties:
         id:
           type: string
           format: uuid
-        userName:
+        operationId:
           type: string
+          format: uuid
+        recordId:
+          type: string
+          format: uuid
         revertsActionId:
           type: string
           format: uuid
           nullable: true
+        newData:
+          description: Состояние записи после действия; нет у отката
+          allOf:
+            - $ref: '#/components/schemas/RecordData'
+
+    DistributionAction:
+      description: Действие над распределением записи (состояние целиком после действия). Откат другого действия (`revertsActionId`) состояния не несёт
+      type: object
+      required:
+        - id
+        - operationId
+        - recordId
+        - revertsActionId
+      properties:
+        id:
+          type: string
+          format: uuid
+        operationId:
+          type: string
+          format: uuid
         recordId:
           type: string
           format: uuid
-        teacherId:
+        revertsActionId:
           type: string
           format: uuid
-        oldHours:
-          type: integer
           nullable: true
-        newHours:
-          type: integer
-          nullable: true
-        oldIsExtra:
-          type: boolean
-          nullable: true
-        newIsExtra:
-          type: boolean
-          nullable: true
-        newIsDeleted:
-          type: boolean
-        isReverted:
+        newTeachersHours:
+          description: Нет у отката
+          allOf:
+            - $ref: '#/components/schemas/DistributionHours'
+        newIsError:
+          description: Нет у отката
           type: boolean
 
     TeacherAction:
@@ -4074,18 +4971,16 @@ components:
           type: boolean
 
     GroupAction:
-      description: Запись журнала изменений учебной группы
+      description: Запись журнала изменений учебной группы. Поля `newFacultyId`, `newSequenceNumber` заданы только у студенческих групп, `newDepartmentId`, `newSnr` только у аспирантских
       type: object
       required:
         - id
         - userName
         - revertsActionId
         - groupId
-        - newSpecialization
+        - newSpecializationId
         - newYearOfEnrollment
-        - newSequenceNumber
         - newGroupType
-        - newStudentsAmount
         - newIsDeleted
         - isReverted
       properties:
@@ -4101,16 +4996,25 @@ components:
         groupId:
           type: string
           format: uuid
-        newSpecialization:
+        newSpecializationId:
           type: string
+          format: uuid
         newYearOfEnrollment:
-          type: integer
-        newSequenceNumber:
           type: integer
         newGroupType:
           $ref: '#/components/schemas/GroupType'
-        newStudentsAmount:
+        newFacultyId:
+          type: string
+          format: uuid
+          nullable: true
+        newSequenceNumber:
           type: integer
+        newDepartmentId:
+          type: string
+          format: uuid
+          nullable: true
+        newSnr:
+          type: string
         newIsDeleted:
           type: boolean
         isReverted:
@@ -4147,6 +5051,37 @@ components:
         isReverted:
           type: boolean
 
+
+    DepartmentAction:
+      description: Запись журнала изменений кафедры
+      type: object
+      required:
+        - id
+        - userName
+        - revertsActionId
+        - departmentId
+        - newName
+        - newIsDeleted
+        - isReverted
+      properties:
+        id:
+          type: string
+          format: uuid
+        userName:
+          type: string
+        revertsActionId:
+          type: string
+          format: uuid
+          nullable: true
+        departmentId:
+          type: string
+          format: uuid
+        newName:
+          type: string
+        newIsDeleted:
+          type: boolean
+        isReverted:
+          type: boolean
 
     DisciplineAction:
       description: Запись журнала изменений дисциплины
@@ -4323,6 +5258,11 @@ components:
         - codeUnknownAction
         - codeCannotRevertAction
         - codeFileAlreadyAdded
+        - codeUnknownDepartment
+        - codeUnknownRecord
+        - codeUnknownOperation
+        - codeInvalidImportOptions
+        - codeInvalidFileData
 
     Error:
       description: Модель ошибки
@@ -4334,3 +5274,35 @@ components:
           $ref: '#/components/schemas/ErrorCode'
         message:
           type: string
+
+    ImportCellError:
+      description: Ошибка разбора одной ячейки РНК
+      type: object
+      required:
+        - term
+        - cell
+        - value
+        - code
+      properties:
+        term:
+          $ref: '#/components/schemas/Term'
+        cell:
+          description: Адрес ячейки
+          type: string
+        value:
+          description: Значение ячейки
+          type: string
+        code:
+          description: Что не так с ячейкой (ErrUnparsableHours, ErrDecrementWithoutBase, ErrPlanBelowZero и т.д.)
+          type: string
+
+    ImportError:
+      description: Ошибка импорта. Ошибки разбора перечислены в `cells`
+      allOf:
+        - $ref: '#/components/schemas/Error'
+        - type: object
+          properties:
+            cells:
+              type: array
+              items:
+                $ref: '#/components/schemas/ImportCellError'
