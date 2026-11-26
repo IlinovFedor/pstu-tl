@@ -311,3 +311,44 @@ func TestCrudRecord_UniqueKey(t *testing.T) {
 		t.Fatalf("update of own record: %v", err)
 	}
 }
+
+func TestCrudRecord_RevertIntoTakenKey(t *testing.T) {
+	ctx := context.Background()
+	e := newCrudEnv()
+	k1 := crudRecordData("Практики", 96)
+	a, err := e.records.CreateRecord(ctx, crudYear, k1)
+	crudNotNil(t, err)
+
+	// A уходит из ключа k1, B занимает k1
+	moved := models.NewRecordData(k1.Term(), "Дисциплины", k1.DisciplineID(), k1.Groups(), k1.WorkType(), k1.LaborHours(), k1.Plan(), nil)
+	_, err = e.records.UpdateRecord(ctx, a.Id(), moved)
+	crudNotNil(t, err)
+	history, _ := e.records.GetHistory(ctx, a.Id())
+	moveOp := history[len(history)-1].OperationID()
+	b, err := e.records.CreateRecord(ctx, crudYear, k1)
+	crudNotNil(t, err)
+
+	ops := crudOps(t, e)
+	_, err = e.records.RevertOperation(ctx, moveOp)
+	if !errors.Is(err, models.ErrCannotRevertAction) || !errors.Is(err, models.ErrDuplicateRecordKey) {
+		t.Fatalf("revert into taken key: %v", err)
+	}
+	if crudOps(t, e) != ops {
+		t.Fatal("failed revert must not write an operation")
+	}
+	got, _ := e.records.GetRecord(ctx, a.Id())
+	if got.Section() != "Дисциплины" {
+		t.Fatalf("record must keep its key, got section %q", got.Section())
+	}
+
+	// ключ освободился: откат проходит
+	_, err = e.records.UpdateRecord(ctx, b.Id(), crudRecordData("Другое", 1))
+	crudNotNil(t, err)
+	if _, err := e.records.RevertOperation(ctx, moveOp); err != nil {
+		t.Fatalf("revert after key is free: %v", err)
+	}
+	got, _ = e.records.GetRecord(ctx, a.Id())
+	if got.Section() != "Практики" {
+		t.Fatalf("revert must restore the key, got section %q", got.Section())
+	}
+}
