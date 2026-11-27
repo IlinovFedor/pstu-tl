@@ -22,9 +22,11 @@ var (
 
 // fakeEntityLog состояние сущностей и их лог: состояние всегда равно состоянию после последнего действия
 type fakeEntityLog[S any, A models.StackAction] struct {
-	unknown     error
-	items       map[uuid.UUID]S
-	actions     []A
+	unknown error
+	items   map[uuid.UUID]S
+	actions []A
+	// byIDsCalls число загрузок журнала по списку id
+	byIDsCalls  int
 	entityID    func(A) uuid.UUID
 	operationID func(A) uuid.UUID
 	// next состояние после действия a; cur нулевое, если сущности ещё нет
@@ -94,8 +96,9 @@ func (l *fakeEntityLog[S, A]) filter(keep func(A) bool) []A {
 	return sortByID(res)
 }
 
-func (l *fakeEntityLog[S, A]) byEntity(id uuid.UUID) []A {
-	return l.filter(func(a A) bool { return l.entityID(a) == id })
+func (l *fakeEntityLog[S, A]) byEntities(ids []uuid.UUID) []A {
+	l.byIDsCalls++
+	return l.filter(func(a A) bool { return slices.Contains(ids, l.entityID(a)) })
 }
 
 func (l *fakeEntityLog[S, A]) byOperations(operationIDs []uuid.UUID) []A {
@@ -200,8 +203,8 @@ func (f *fakeFacultyRepo) ApplyFacultyActions(_ context.Context, actions []*mode
 	return f.apply(actions)
 }
 
-func (f *fakeFacultyRepo) GetFacultyActions(_ context.Context, id uuid.UUID) ([]models.FacultyAction, error) {
-	return f.byEntity(id), nil
+func (f *fakeFacultyRepo) GetFacultyActionsByIDs(_ context.Context, ids []uuid.UUID) ([]models.FacultyAction, error) {
+	return f.byEntities(ids), nil
 }
 
 func (f *fakeFacultyRepo) GetFacultyActionsByOperations(_ context.Context, opIDs []uuid.UUID) ([]models.FacultyAction, error) {
@@ -243,8 +246,8 @@ func (f *fakeDepartmentRepo) ApplyDepartmentActions(_ context.Context, actions [
 	return f.apply(actions)
 }
 
-func (f *fakeDepartmentRepo) GetDepartmentActions(_ context.Context, id uuid.UUID) ([]models.DepartmentAction, error) {
-	return f.byEntity(id), nil
+func (f *fakeDepartmentRepo) GetDepartmentActionsByIDs(_ context.Context, ids []uuid.UUID) ([]models.DepartmentAction, error) {
+	return f.byEntities(ids), nil
 }
 
 func (f *fakeDepartmentRepo) GetDepartmentActionsByOperations(_ context.Context, opIDs []uuid.UUID) ([]models.DepartmentAction, error) {
@@ -286,8 +289,8 @@ func (f *fakeDisciplineRepo) ApplyDisciplineActions(_ context.Context, actions [
 	return f.apply(actions)
 }
 
-func (f *fakeDisciplineRepo) GetDisciplineActions(_ context.Context, id uuid.UUID) ([]models.DisciplineAction, error) {
-	return f.byEntity(id), nil
+func (f *fakeDisciplineRepo) GetDisciplineActionsByIDs(_ context.Context, ids []uuid.UUID) ([]models.DisciplineAction, error) {
+	return f.byEntities(ids), nil
 }
 
 func (f *fakeDisciplineRepo) GetDisciplineActionsByOperations(_ context.Context, opIDs []uuid.UUID) ([]models.DisciplineAction, error) {
@@ -329,8 +332,8 @@ func (f *fakeSpecializationRepo) ApplySpecializationActions(_ context.Context, a
 	return f.apply(actions)
 }
 
-func (f *fakeSpecializationRepo) GetSpecializationActions(_ context.Context, id uuid.UUID) ([]models.SpecializationAction, error) {
-	return f.byEntity(id), nil
+func (f *fakeSpecializationRepo) GetSpecializationActionsByIDs(_ context.Context, ids []uuid.UUID) ([]models.SpecializationAction, error) {
+	return f.byEntities(ids), nil
 }
 
 func (f *fakeSpecializationRepo) GetSpecializationActionsByOperations(_ context.Context, opIDs []uuid.UUID) ([]models.SpecializationAction, error) {
@@ -370,8 +373,8 @@ func (f *fakeTeacherRepo) ApplyTeacherActions(_ context.Context, actions []*mode
 	return f.apply(actions)
 }
 
-func (f *fakeTeacherRepo) GetTeacherActions(_ context.Context, id uuid.UUID) ([]models.TeacherAction, error) {
-	return f.byEntity(id), nil
+func (f *fakeTeacherRepo) GetTeacherActionsByIDs(_ context.Context, ids []uuid.UUID) ([]models.TeacherAction, error) {
+	return f.byEntities(ids), nil
 }
 
 func (f *fakeTeacherRepo) GetTeacherActionsByOperations(_ context.Context, opIDs []uuid.UUID) ([]models.TeacherAction, error) {
@@ -407,8 +410,8 @@ func (f *fakeFileExportRepo) ApplyFileExportActions(_ context.Context, actions [
 	return f.apply(actions)
 }
 
-func (f *fakeFileExportRepo) GetFileExportActions(_ context.Context, id uuid.UUID) ([]models.FileExportAction, error) {
-	return f.byEntity(id), nil
+func (f *fakeFileExportRepo) GetFileExportActionsByIDs(_ context.Context, ids []uuid.UUID) ([]models.FileExportAction, error) {
+	return f.byEntities(ids), nil
 }
 
 func (f *fakeFileExportRepo) GetFileExportActionsByOperations(_ context.Context, opIDs []uuid.UUID) ([]models.FileExportAction, error) {
@@ -442,8 +445,8 @@ func (f *fakeFileReportRepo) ApplyFileReportActions(_ context.Context, actions [
 	return f.apply(actions)
 }
 
-func (f *fakeFileReportRepo) GetFileReportActions(_ context.Context, id uuid.UUID) ([]models.FileReportAction, error) {
-	return f.byEntity(id), nil
+func (f *fakeFileReportRepo) GetFileReportActionsByIDs(_ context.Context, ids []uuid.UUID) ([]models.FileReportAction, error) {
+	return f.byEntities(ids), nil
 }
 
 func (f *fakeFileReportRepo) GetFileReportActionsByOperations(_ context.Context, opIDs []uuid.UUID) ([]models.FileReportAction, error) {

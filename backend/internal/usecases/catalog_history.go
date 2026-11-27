@@ -17,7 +17,7 @@ import (
 type entityLog[A models.StackAction, S any] struct {
 	name        string
 	byOperation func(ctx context.Context, operationIDs []uuid.UUID) ([]A, error)
-	byEntity    func(ctx context.Context, id uuid.UUID) ([]A, error)
+	byEntities  func(ctx context.Context, ids []uuid.UUID) ([]A, error)
 	entityID    func(a A) uuid.UUID
 	operationID func(a A) uuid.UUID
 	state       func(a A) S
@@ -37,15 +37,11 @@ func (l entityLog[A, S]) ActionsByOperations(ctx context.Context, operationIDs [
 }
 
 func (l entityLog[A, S]) EntityActions(ctx context.Context, _ *models.Operation, ids []uuid.UUID) (map[uuid.UUID][]A, error) {
-	res := make(map[uuid.UUID][]A, len(ids))
-	for _, id := range ids {
-		actions, err := l.byEntity(ctx, id)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get %s actions: %w", l.name, err)
-		}
-		res[id] = actions
+	actions, err := l.byEntities(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get %s actions: %w", l.name, err)
 	}
-	return res, nil
+	return entityLogs(actions, l.entityID), nil
 }
 
 func (l entityLog[A, S]) EntityID(a A) uuid.UUID    { return l.entityID(a) }
@@ -74,7 +70,7 @@ func NewFacultyHistory(repo FacultyRepository) HistoryDomain {
 	return NewHistoryDomain[models.FacultyAction, models.Faculty](models.DomainFaculties, entityLog[models.FacultyAction, models.Faculty]{
 		name:        "faculty",
 		byOperation: repo.GetFacultyActionsByOperations,
-		byEntity:    repo.GetFacultyActions,
+		byEntities:  repo.GetFacultyActionsByIDs,
 		entityID:    models.FacultyAction.FacultyID,
 		operationID: models.FacultyAction.OperationID,
 		state:       models.FacultyAction.NewFaculty,
@@ -94,7 +90,7 @@ func NewDepartmentHistory(repo DepartmentRepository) HistoryDomain {
 	return NewHistoryDomain[models.DepartmentAction, models.Department](models.DomainDepartments, entityLog[models.DepartmentAction, models.Department]{
 		name:        "department",
 		byOperation: repo.GetDepartmentActionsByOperations,
-		byEntity:    repo.GetDepartmentActions,
+		byEntities:  repo.GetDepartmentActionsByIDs,
 		entityID:    models.DepartmentAction.DepartmentID,
 		operationID: models.DepartmentAction.OperationID,
 		state:       models.DepartmentAction.NewDepartment,
@@ -114,7 +110,7 @@ func NewDisciplineHistory(repo DisciplineRepository) HistoryDomain {
 	return NewHistoryDomain[models.DisciplineAction, models.Discipline](models.DomainDisciplines, entityLog[models.DisciplineAction, models.Discipline]{
 		name:        "discipline",
 		byOperation: repo.GetDisciplineActionsByOperations,
-		byEntity:    repo.GetDisciplineActions,
+		byEntities:  repo.GetDisciplineActionsByIDs,
 		entityID:    models.DisciplineAction.DisciplineID,
 		operationID: models.DisciplineAction.OperationID,
 		state:       models.DisciplineAction.NewDiscipline,
@@ -134,7 +130,7 @@ func NewSpecializationHistory(repo SpecializationRepository) HistoryDomain {
 	return NewHistoryDomain[models.SpecializationAction, models.Specialization](models.DomainSpecializations, entityLog[models.SpecializationAction, models.Specialization]{
 		name:        "specialization",
 		byOperation: repo.GetSpecializationActionsByOperations,
-		byEntity:    repo.GetSpecializationActions,
+		byEntities:  repo.GetSpecializationActionsByIDs,
 		entityID:    models.SpecializationAction.SpecializationID,
 		operationID: models.SpecializationAction.OperationID,
 		state:       models.SpecializationAction.NewSpecialization,
@@ -156,7 +152,7 @@ func NewGroupHistory(repo GroupRepository) HistoryDomain {
 	return NewHistoryDomain[models.GroupAction, models.Group](models.DomainGroups, entityLog[models.GroupAction, models.Group]{
 		name:        "group",
 		byOperation: repo.GetGroupActionsByOperations,
-		byEntity:    repo.GetGroupActions,
+		byEntities:  repo.GetGroupActionsByIDs,
 		entityID:    models.GroupAction.GroupID,
 		operationID: models.GroupAction.OperationID,
 		state:       models.GroupAction.NewGroup,
@@ -175,7 +171,7 @@ func NewTeacherHistory(repo TeacherRepository) HistoryDomain {
 	return NewHistoryDomain[models.TeacherAction, models.Teacher](models.DomainTeachers, entityLog[models.TeacherAction, models.Teacher]{
 		name:        "teacher",
 		byOperation: repo.GetTeacherActionsByOperations,
-		byEntity:    repo.GetTeacherActions,
+		byEntities:  repo.GetTeacherActionsByIDs,
 		entityID:    models.TeacherAction.TeacherID,
 		operationID: models.TeacherAction.OperationID,
 		state:       models.TeacherAction.NewTeacher,
@@ -197,7 +193,7 @@ func NewYearHistory(repo YearRepository) HistoryDomain {
 	return NewHistoryDomain[models.YearAction, models.Year](models.DomainYears, entityLog[models.YearAction, models.Year]{
 		name:        "year",
 		byOperation: repo.GetYearActionsByOperations,
-		byEntity:    repo.GetYearActions,
+		byEntities:  repo.GetYearActionsByIDs,
 		entityID:    models.YearAction.YearID,
 		operationID: models.YearAction.OperationID,
 		state:       models.YearAction.NewYear,
@@ -219,7 +215,7 @@ func NewFileExportHistory(repo FileExportRepository) HistoryDomain {
 	return NewHistoryDomain[models.FileExportAction, *time.Time](models.DomainFileExports, entityLog[models.FileExportAction, *time.Time]{
 		name:        "file export",
 		byOperation: repo.GetFileExportActionsByOperations,
-		byEntity:    repo.GetFileExportActions,
+		byEntities:  repo.GetFileExportActionsByIDs,
 		entityID:    models.FileExportAction.FileExportID,
 		operationID: models.FileExportAction.OperationID,
 		state:       models.FileExportAction.NewDeletedAt,
@@ -236,7 +232,7 @@ func NewFileReportHistory(repo FileReportRepository) HistoryDomain {
 	return NewHistoryDomain[models.FileReportAction, *time.Time](models.DomainFileReports, entityLog[models.FileReportAction, *time.Time]{
 		name:        "file report",
 		byOperation: repo.GetFileReportActionsByOperations,
-		byEntity:    repo.GetFileReportActions,
+		byEntities:  repo.GetFileReportActionsByIDs,
 		entityID:    models.FileReportAction.FileReportID,
 		operationID: models.FileReportAction.OperationID,
 		state:       models.FileReportAction.NewDeletedAt,

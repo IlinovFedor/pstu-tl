@@ -314,7 +314,7 @@ func TestCatalogs_DeleteRestoreRevert(t *testing.T) {
 	if list, _ := e.departments.GetDepartments(e.ctx, false); len(list) != 0 {
 		t.Fatal("revert of restore must delete the department again")
 	}
-	if history, _ := e.f.departments.GetDepartmentActions(e.ctx, d.Id()); len(history) != 4 {
+	if history, _ := e.f.departments.GetDepartmentActionsByIDs(e.ctx, []uuid.UUID{d.Id()}); len(history) != 4 {
 		t.Fatalf("want 4 department actions, got %d", len(history))
 	}
 }
