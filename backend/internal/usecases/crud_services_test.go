@@ -144,7 +144,7 @@ func TestCrudRecord_RevertLIFOAndRedo(t *testing.T) {
 	_, err = e.history.Revert(ctx, op1, false)
 	wantConflict(t, err)
 
-	// force откатывает не с вершины: op1 вернёт запись к состоянию до op1
+	// force откатывает не с head: op1 вернёт запись к состоянию до op1
 	if _, err := e.history.Revert(ctx, op1, true); err != nil {
 		t.Fatal(err)
 	}

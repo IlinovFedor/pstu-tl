@@ -25,7 +25,7 @@ const (
 type OperationAction struct {
 	Domain   models.Domain
 	EntityID uuid.UUID
-	Action   models.StackAction
+	Action   models.VersionedAction
 }
 
 // OperationActions операция и страница её действий по возрастанию id. ActionsTotal число всех её

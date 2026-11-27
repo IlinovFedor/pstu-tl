@@ -21,7 +21,7 @@ var (
 )
 
 // fakeEntityLog состояние сущностей и их лог: состояние всегда равно состоянию после последнего действия
-type fakeEntityLog[S any, A models.StackAction] struct {
+type fakeEntityLog[S any, A models.VersionedAction] struct {
 	unknown error
 	items   map[uuid.UUID]S
 	actions []A
@@ -33,7 +33,7 @@ type fakeEntityLog[S any, A models.StackAction] struct {
 	next func(cur S, a A) S
 }
 
-func newFakeEntityLog[S any, A models.StackAction](unknown error, entityID, operationID func(A) uuid.UUID, next func(S, A) S) *fakeEntityLog[S, A] {
+func newFakeEntityLog[S any, A models.VersionedAction](unknown error, entityID, operationID func(A) uuid.UUID, next func(S, A) S) *fakeEntityLog[S, A] {
 	return &fakeEntityLog[S, A]{unknown: unknown, items: map[uuid.UUID]S{}, entityID: entityID, operationID: operationID, next: next}
 }
 
@@ -106,7 +106,7 @@ func (l *fakeEntityLog[S, A]) byOperations(operationIDs []uuid.UUID) []A {
 }
 
 // fakeNamed справочник по имени: upsert находит существующий (nameIDs) или создаёт новый с действием
-type fakeNamed[S any, A models.StackAction] struct {
+type fakeNamed[S any, A models.VersionedAction] struct {
 	nameIDs
 	*fakeEntityLog[S, A]
 	name      func(S) string
@@ -115,7 +115,7 @@ type fakeNamed[S any, A models.StackAction] struct {
 	created func(id, operationID uuid.UUID, name string) A
 }
 
-func newFakeNamed[S any, A models.StackAction](unknown error, entityID, operationID func(A) uuid.UUID, state func(A) S,
+func newFakeNamed[S any, A models.VersionedAction](unknown error, entityID, operationID func(A) uuid.UUID, state func(A) S,
 	name func(S) string, deletedAt func(S) *time.Time, created func(id, operationID uuid.UUID, name string) A,
 ) fakeNamed[S, A] {
 	return fakeNamed[S, A]{
