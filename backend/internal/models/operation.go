@@ -1,7 +1,6 @@
 package models
 
 import (
-	"encoding/binary"
 	"fmt"
 	"uuid"
 )
@@ -25,18 +24,18 @@ type Operation struct {
 	id                 uuid.UUID // v7, задаёт порядок
 	actorName          string
 	kind               OperationKind
-	yearName           *int       // nil у операций справочников
+	yearID             *uuid.UUID // nil у операций справочников
 	fileID             *uuid.UUID // импорт, удаление и восстановление файла
 	revertsOperationID *uuid.UUID // откат, удаление и восстановление файла
 }
 
 // NewOperation создаёт операцию; actorName ставит репозиторий при вставке, сервисы передают пустую строку
-func NewOperation(id uuid.UUID, yearName *int, actorName string, kind OperationKind, fileID *uuid.UUID, revertsOperationID *uuid.UUID) *Operation {
+func NewOperation(id uuid.UUID, yearID *uuid.UUID, actorName string, kind OperationKind, fileID *uuid.UUID, revertsOperationID *uuid.UUID) *Operation {
 	return &Operation{
 		id:                 id,
 		actorName:          actorName,
 		kind:               kind,
-		yearName:           copyPtr(yearName),
+		yearID:             copyPtr(yearID),
 		fileID:             copyPtr(fileID),
 		revertsOperationID: copyPtr(revertsOperationID),
 	}
@@ -46,9 +45,9 @@ func (o Operation) Id() uuid.UUID {
 	return o.id
 }
 
-// YearName учебный год; nil у операций справочников
-func (o Operation) YearName() *int {
-	return copyPtr(o.yearName)
+// YearID id учебного года; nil у операций справочников
+func (o Operation) YearID() *uuid.UUID {
+	return copyPtr(o.yearID)
 }
 
 func (o Operation) ActorName() string {
@@ -99,17 +98,4 @@ func ParseDomain(s string) (Domain, error) {
 		}
 	}
 	return "", fmt.Errorf("%w: unknown domain %q", ErrBadRequest, s)
-}
-
-// YearEntityID id года как сущности истории: ядро и лента ведут сущности по uuid, а ключ года это
-// его номер. Номер лежит в последних 8 байтах, остальные нули (с v7 не пересекается)
-func YearEntityID(name int) uuid.UUID {
-	var id uuid.UUID
-	binary.BigEndian.PutUint64(id[8:], uint64(name))
-	return id
-}
-
-// YearNameOfEntityID номер года из YearEntityID
-func YearNameOfEntityID(id uuid.UUID) int {
-	return int(binary.BigEndian.Uint64(id[8:]))
 }

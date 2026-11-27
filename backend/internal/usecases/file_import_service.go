@@ -30,7 +30,7 @@ type FileImportService struct {
 	history             *HistoryService
 
 	// parse разбор файла; nil означает parseRNK. Подменяется в тестах
-	parse func(data []byte, yearName int) (*rnkFile, error)
+	parse func(data []byte, yearNumber int) (*rnkFile, error)
 }
 
 func NewFileImportService(
@@ -75,7 +75,7 @@ func NewFileImportService(
 // откатывает только вторую, справочники остаются.
 // Если транзакция не прошла после сохранения исходника, он удаляется. Distribution не читается и не меняется
 func (f *FileImportService) ImportFile(ctx context.Context,
-	yearName int,
+	yearID uuid.UUID,
 	opts models.ImportOptions,
 	data []byte,
 	fileName string,
@@ -83,11 +83,17 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 	if err := opts.Validate(); err != nil {
 		return nil, err
 	}
+	// номер года нужен разбору (год набора аспирантов); номер года не меняется, поэтому читается
+	// до блокировок, под ними год проверяется ещё раз
+	year, err := f.yearRepo.GetYear(ctx, yearID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get year: %w", err)
+	}
 	parse := f.parse
 	if parse == nil {
 		parse = parseRNK
 	}
-	file, err := parse(data, yearName)
+	file, err := parse(data, year.Name())
 	if err != nil {
 		return nil, err
 	}
@@ -105,14 +111,14 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 		}
 	}
 
-	unlock := f.locks.CatalogsAndYear(yearName)
+	unlock := f.locks.CatalogsAndYear(yearID)
 	defer unlock()
 
 	fileID := uuid.NewV7()
-	fileImport := models.NewFileImport(fileID, yearName, fileName, file.hash, opts, nil)
+	fileImport := models.NewFileImport(fileID, yearID, fileName, file.hash, opts, nil)
 	fileStored := false
 	err = f.transactor.WithTx(ctx, func(ctx context.Context) error {
-		if _, err := f.yearRepo.GetYear(ctx, yearName); err != nil {
+		if _, err := f.yearRepo.GetYear(ctx, yearID); err != nil {
 			return fmt.Errorf("failed to get year: %w", err)
 		}
 		// файл до операций: обе ссылаются на него, а действие создания файла на операцию импорта
@@ -123,7 +129,7 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 		if err != nil {
 			return err
 		}
-		records, err := f.recordsRepo.GetRecordsByYear(ctx, yearName, true)
+		records, err := f.recordsRepo.GetRecordsByYear(ctx, yearID, true)
 		if err != nil {
 			return fmt.Errorf("failed to get records: %w", err)
 		}
@@ -138,7 +144,7 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 		}
 
 		op, err := f.operationRepo.InsertOperation(ctx,
-			models.NewOperation(uuid.NewV7(), &yearName, "", models.OperationKindImport, &fileID, nil))
+			models.NewOperation(uuid.NewV7(), &yearID, "", models.OperationKindImport, &fileID, nil))
 		if err != nil {
 			return fmt.Errorf("failed to insert operation: %w", err)
 		}
@@ -146,7 +152,7 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 		if err := f.fileRepo.ApplyFileImportActions(ctx, []*models.FileImportAction{created}); err != nil {
 			return fmt.Errorf("failed to apply file actions: %w", err)
 		}
-		if err := f.applyImportPlan(ctx, plan, yearName, op.Id()); err != nil {
+		if err := f.applyImportPlan(ctx, plan, yearID, op.Id()); err != nil {
 			return err
 		}
 
@@ -320,10 +326,10 @@ func (f *FileImportService) addRecordGroupForms(ctx context.Context, records []m
 }
 
 // applyImportPlan создаёт новые записи и пишет действия изменений в операции operationID через recordWriter
-func (f *FileImportService) applyImportPlan(ctx context.Context, plan *importPlan, yearName int, operationID uuid.UUID) error {
+func (f *FileImportService) applyImportPlan(ctx context.Context, plan *importPlan, yearID uuid.UUID, operationID uuid.UUID) error {
 	records := make([]*models.Record, 0, len(plan.create))
 	for _, data := range plan.create {
-		records = append(records, models.NewRecord(uuid.NewV7(), yearName, data))
+		records = append(records, models.NewRecord(uuid.NewV7(), yearID, data))
 	}
 	actions := make([]*models.RecordAction, 0, len(plan.changes))
 	for _, c := range plan.changes {
@@ -332,8 +338,8 @@ func (f *FileImportService) applyImportPlan(ctx context.Context, plan *importPla
 	return recordWriter{repo: f.recordsRepo}.write(ctx, operationID, records, actions)
 }
 
-func (f *FileImportService) GetFiles(ctx context.Context, year int, showDeleted bool) ([]models.FileImport, error) {
-	return f.fileRepo.GetFilesImportsByYearName(ctx, showDeleted, year)
+func (f *FileImportService) GetFiles(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileImport, error) {
+	return f.fileRepo.GetFileImportsByYear(ctx, showDeleted, yearID)
 }
 
 func (f *FileImportService) GetFile(ctx context.Context, id uuid.UUID) (*models.FileImport, error) {
@@ -394,7 +400,7 @@ func (f *FileImportService) inFileYear(ctx context.Context, id uuid.UUID,
 	if err != nil {
 		return nil, err
 	}
-	unlock := f.locks.Year(file.YearName())
+	unlock := f.locks.Year(file.YearID())
 	defer unlock()
 
 	var res *models.Operation

@@ -54,8 +54,8 @@ func (s *DistributionService) GetDistribution(ctx context.Context, recordID uuid
 }
 
 // GetDistributions распределения записей года, в том числе удалённых записей
-func (s *DistributionService) GetDistributions(ctx context.Context, yearName int) ([]models.Distribution, error) {
-	return s.distributionRepo.GetDistributionsByYear(ctx, yearName)
+func (s *DistributionService) GetDistributions(ctx context.Context, yearID uuid.UUID) ([]models.Distribution, error) {
+	return s.distributionRepo.GetDistributionsByYear(ctx, yearID)
 }
 
 // SetDistribution перезаписывает распределение записи целиком
@@ -74,8 +74,8 @@ func (s *DistributionService) SetDistribution(ctx context.Context,
 		if err != nil {
 			return err
 		}
-		yearName := record.YearName()
-		op, err := s.operationRepo.InsertOperation(ctx, models.NewOperation(uuid.NewV7(), &yearName, "", models.OperationKindEdit, nil, nil))
+		yearID := record.YearID()
+		op, err := s.operationRepo.InsertOperation(ctx, models.NewOperation(uuid.NewV7(), &yearID, "", models.OperationKindEdit, nil, nil))
 		if err != nil {
 			return err
 		}
@@ -124,7 +124,7 @@ func (s *DistributionService) BatchEdit(ctx context.Context, batch DistributionB
 			}
 		}
 
-		yearName := 0
+		var yearID uuid.UUID
 		var changed []*models.DistributionAction
 		opID := uuid.NewV7()
 		for i, recordID := range order {
@@ -133,8 +133,8 @@ func (s *DistributionService) BatchEdit(ctx context.Context, batch DistributionB
 				return err
 			}
 			if i == 0 {
-				yearName = record.YearName()
-			} else if record.YearName() != yearName {
+				yearID = record.YearID()
+			} else if record.YearID() != yearID {
 				return fmt.Errorf("%w: records from different years", models.ErrBadRequest)
 			}
 			current, err := s.distributionRepo.GetDistribution(ctx, recordID)
@@ -166,7 +166,7 @@ func (s *DistributionService) BatchEdit(ctx context.Context, batch DistributionB
 			return nil
 		}
 
-		saved, err := s.operationRepo.InsertOperation(ctx, models.NewOperation(opID, &yearName, "", models.OperationKindBatchEdit, nil, nil))
+		saved, err := s.operationRepo.InsertOperation(ctx, models.NewOperation(opID, &yearID, "", models.OperationKindBatchEdit, nil, nil))
 		if err != nil {
 			return err
 		}
@@ -188,5 +188,5 @@ func (s *DistributionService) lockRecordYear(ctx context.Context, recordID uuid.
 	if err != nil {
 		return nil, err
 	}
-	return s.locks.Year(record.YearName()), nil
+	return s.locks.Year(record.YearID()), nil
 }

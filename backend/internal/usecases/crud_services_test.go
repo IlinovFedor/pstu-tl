@@ -10,7 +10,8 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-const crudYear = 2023
+// crudYear год тестов CRUD (номер 2023)
+var crudYear = uuid.NewV7()
 
 type crudEnv struct {
 	f       *fakes
@@ -30,7 +31,7 @@ func newCrudEnv() *crudEnv {
 }
 
 // testYear указатель на год для models.NewOperation
-func testYear(y int) *int { return &y }
+func testYear(y uuid.UUID) *uuid.UUID { return &y }
 
 // wantConflict откат отклонён конфликтом ровно с операциями later
 func wantConflict(t *testing.T, err error, later ...uuid.UUID) {
@@ -92,7 +93,7 @@ func TestCrudRecord_OneOperationPerCall(t *testing.T) {
 	if len(h) != 5 {
 		t.Fatalf("want 5 actions, got %d", len(h))
 	}
-	if _, err := e.records.CreateRecord(ctx, 1999, crudRecordData("x", 1)); !errors.Is(err, models.ErrUnknownYear) {
+	if _, err := e.records.CreateRecord(ctx, uuid.NewV7(), crudRecordData("x", 1)); !errors.Is(err, models.ErrUnknownYear) {
 		t.Fatalf("unknown year: %v", err)
 	}
 }
@@ -122,7 +123,7 @@ func TestCrudRecord_RevertLIFOAndRedo(t *testing.T) {
 	if got.Section() != "b" {
 		t.Fatalf("want b, got %s", got.Section())
 	}
-	if revOp.Kind() != models.OperationKindRevert || *revOp.RevertsOperationID() != op2 || *revOp.YearName() != crudYear {
+	if revOp.Kind() != models.OperationKindRevert || *revOp.RevertsOperationID() != op2 || *revOp.YearID() != crudYear {
 		t.Fatalf("unexpected revert operation %+v", revOp)
 	}
 	// повторный откат того же: у операции уже есть откат (даже с force)

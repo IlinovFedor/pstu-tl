@@ -436,13 +436,13 @@ func (r RecordData) Key() RecordKey {
 
 // Record строка РНК в учебном году
 type Record struct {
-	id       uuid.UUID
-	yearName int
+	id     uuid.UUID
+	yearID uuid.UUID
 	RecordData
 }
 
-func NewRecord(id uuid.UUID, yearName int, data RecordData) *Record {
-	return &Record{id: id, yearName: yearName, RecordData: data}
+func NewRecord(id uuid.UUID, yearID uuid.UUID, data RecordData) *Record {
+	return &Record{id: id, yearID: yearID, RecordData: data}
 }
 
 func (r Record) Id() uuid.UUID {
@@ -453,8 +453,8 @@ func (r *Record) SetId(id uuid.UUID) {
 	r.id = id
 }
 
-func (r Record) YearName() int {
-	return r.yearName
+func (r Record) YearID() uuid.UUID {
+	return r.yearID
 }
 
 // Data текущее состояние записи

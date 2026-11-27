@@ -15,8 +15,9 @@ import (
 type HistoryDomain interface {
 	// Domain имя домена в ленте операций
 	Domain() models.Domain
-	// OperationActions действия домена в операции по возрастанию id; пусто, если их нет
-	OperationActions(ctx context.Context, operationID uuid.UUID) ([]OperationAction, error)
+	// OperationActions действия домена в операциях operationIDs одним запросом к репозиторию,
+	// по операциям, внутри операции по возрастанию id; операции без действий в map нет
+	OperationActions(ctx context.Context, operationIDs []uuid.UUID) (map[uuid.UUID][]OperationAction, error)
 	// PrepareRevert готовит откат действий домена в операции op. nil, если у домена нет действий в op.
 	// Ничего не пишет
 	PrepareRevert(ctx context.Context, op *models.Operation, now time.Time) (DomainRevert, error)
@@ -39,8 +40,8 @@ type RevertState[S any] struct {
 
 // DomainLog лог домена для NewHistoryDomain: действия типа A, состояние сущности после действия типа S
 type DomainLog[A models.StackAction, S any] interface {
-	// ActionsByOperation действия домена в операции
-	ActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]A, error)
+	// ActionsByOperations действия домена в операциях operationIDs одним запросом
+	ActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]A, error)
 	// EntityActions полный лог каждой сущности из ids (в любом порядке, ядро сортирует по id)
 	EntityActions(ctx context.Context, op *models.Operation, ids []uuid.UUID) (map[uuid.UUID][]A, error)
 	EntityID(a A) uuid.UUID
@@ -67,16 +68,22 @@ type historyDomain[A models.StackAction, S any] struct {
 
 func (d historyDomain[A, S]) Domain() models.Domain { return d.domain }
 
-func (d historyDomain[A, S]) OperationActions(ctx context.Context, operationID uuid.UUID) ([]OperationAction, error) {
-	actions, err := d.log.ActionsByOperation(ctx, operationID)
+func (d historyDomain[A, S]) OperationActions(ctx context.Context, operationIDs []uuid.UUID) (map[uuid.UUID][]OperationAction, error) {
+	if len(operationIDs) == 0 {
+		return nil, nil
+	}
+	actions, err := d.log.ActionsByOperations(ctx, operationIDs)
 	if err != nil {
 		return nil, err
 	}
-	res := make([]OperationAction, 0, len(actions))
+	res := map[uuid.UUID][]OperationAction{}
 	for _, a := range actions {
-		res = append(res, OperationAction{Domain: d.domain, EntityID: d.log.EntityID(a), Action: a})
+		opID := d.log.OperationID(a)
+		res[opID] = append(res[opID], OperationAction{Domain: d.domain, EntityID: d.log.EntityID(a), Action: a})
 	}
-	slices.SortFunc(res, func(a, b OperationAction) int { return a.Action.Id().Compare(b.Action.Id()) })
+	for _, list := range res {
+		slices.SortFunc(list, func(a, b OperationAction) int { return a.Action.Id().Compare(b.Action.Id()) })
+	}
 	return res, nil
 }
 
@@ -95,7 +102,7 @@ func (d domainRevert[S]) Apply(ctx context.Context, revertOp *models.Operation) 
 // PrepareRevert на каждой сущности откатывает первое действие op (стек вернётся к состоянию до op),
 // а вершину проверяет по последнему действию op
 func (d historyDomain[A, S]) PrepareRevert(ctx context.Context, op *models.Operation, now time.Time) (DomainRevert, error) {
-	actions, err := d.log.ActionsByOperation(ctx, op.Id())
+	actions, err := d.log.ActionsByOperations(ctx, []uuid.UUID{op.Id()})
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +216,7 @@ func (h *HistoryService) revert(ctx context.Context, operationID uuid.UUID, forc
 		return nil, err
 	}
 	revertOp, err := h.operationRepo.InsertOperation(ctx,
-		models.NewOperation(uuid.NewV7(), op.YearName(), "", kind, op.FileID(), &operationID))
+		models.NewOperation(uuid.NewV7(), op.YearID(), "", kind, op.FileID(), &operationID))
 	if err != nil {
 		return nil, fmt.Errorf("failed to insert operation: %w", err)
 	}

@@ -10,7 +10,8 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-const impYear = 2023
+// impYear год тестов импорта (номер 2023)
+var impYear = uuid.NewV7()
 
 var (
 	impFullTimeGroup = rnkGroup{faculty: "ЭТФ", specialization: "РИС", yearOfEnrollment: 2020, sequenceNumber: 1, groupType: models.GroupTypeBachelor}
@@ -47,7 +48,7 @@ func newImpEnv() *impEnv {
 	e := &impEnv{f: newFakes(impYear), files: map[string]*rnkFile{}, ctx: context.Background()}
 	e.history = e.f.historyService()
 	e.svc = e.f.fileImportService(e.history)
-	e.svc.parse = func(data []byte, yearName int) (*rnkFile, error) {
+	e.svc.parse = func(data []byte, yearNumber int) (*rnkFile, error) {
 		file, ok := e.files[string(data)]
 		if !ok {
 			return nil, models.ErrInvalidFileData
@@ -222,7 +223,7 @@ func TestImportFile_UpsertsDictionaries(t *testing.T) {
 	pg := impRow(2, "Научные исследования", impPostgradGroup, [2]float64{1, 0}, models.RecordTypeResearchWork, 50)
 	fi := e.impMustImport(t, "общий", impReplace, twoGroups, pg, impRow(3, "дисциплина", impPartTimeGroup, [2]float64{0, 1}, models.RecordTypeLab, 4))
 
-	if fi.Options().Mode() != models.ImportModeReplace || fi.Hash() != "hash общий" || fi.YearName() != impYear {
+	if fi.Options().Mode() != models.ImportModeReplace || fi.Hash() != "hash общий" || fi.YearID() != impYear {
 		t.Fatalf("unexpected file import %+v", fi)
 	}
 	if len(e.f.disciplines.ids) != 2 || len(e.f.faculties.ids) != 1 || len(e.f.specializations.ids) != 3 || len(e.f.departments.ids) != 1 {
@@ -335,11 +336,11 @@ func TestDeleteFile(t *testing.T) {
 		if fi, _ := e.f.files.GetFileImport(e.ctx, second.Id()); fi.DeletedAt() == nil {
 			t.Fatalf("file must be marked deleted")
 		}
-		actions, _ := e.f.records.GetRecordActionsByOperation(e.ctx, op.Id())
+		actions, _ := e.f.records.GetRecordActionsByOperations(e.ctx, []uuid.UUID{op.Id()})
 		if len(actions) != 2 {
 			t.Fatalf("want 2 delete actions, got %d", len(actions))
 		}
-		if fileActions, _ := e.f.files.GetFileImportActionsByOperation(e.ctx, op.Id()); len(fileActions) != 1 ||
+		if fileActions, _ := e.f.files.GetFileImportActionsByOperations(e.ctx, []uuid.UUID{op.Id()}); len(fileActions) != 1 ||
 			fileActions[0].NewDeletedAt() == nil || fileActions[0].RevertsActionID() == nil {
 			t.Fatalf("file deletion must be an action of the same operation, got %+v", fileActions)
 		}
@@ -530,7 +531,7 @@ func TestImportFile_Errors(t *testing.T) {
 	t.Run("unknown year", func(t *testing.T) {
 		e := newImpEnv()
 		e.files["общий"] = &rnkFile{rows: []rnkRow{row}, hash: "h"}
-		fi, err := e.svc.ImportFile(e.ctx, 1999, impReplace, []byte("общий"), "общий.xls")
+		fi, err := e.svc.ImportFile(e.ctx, uuid.NewV7(), impReplace, []byte("общий"), "общий.xls")
 		if !errors.Is(err, models.ErrUnknownYear) || fi != nil {
 			t.Fatalf("want ErrUnknownYear and nil, got %v, %v", fi, err)
 		}

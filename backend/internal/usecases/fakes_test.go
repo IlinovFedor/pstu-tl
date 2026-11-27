@@ -65,30 +65,32 @@ func (f *fakeTransactor) WithTx(ctx context.Context, fn func(ctx context.Context
 
 type fakeYearRepo struct {
 	YearRepository
-	years   map[int]*models.Year
+	years   map[uuid.UUID]*models.Year
 	actions []models.YearAction
+	// byOperationsCalls число вызовов GetYearActionsByOperations
+	byOperationsCalls int
 }
 
-// newFakeYearRepo годы yearNames заводятся без лога (как будто созданы до начала истории)
-func newFakeYearRepo(yearNames ...int) *fakeYearRepo {
-	f := &fakeYearRepo{years: map[int]*models.Year{}}
-	for _, y := range yearNames {
-		f.years[y] = models.NewYear(y, 0, 0, 0, 0, 0, nil)
+// newFakeYearRepo годы ids с номерами 2023, 2024... заводятся без лога (как будто созданы до начала истории)
+func newFakeYearRepo(ids ...uuid.UUID) *fakeYearRepo {
+	f := &fakeYearRepo{years: map[uuid.UUID]*models.Year{}}
+	for i, id := range ids {
+		f.years[id] = models.NewYear(id, 2023+i, 0, 0, 0, 0, 0, nil)
 	}
 	return f
 }
 
 func (f *fakeYearRepo) snapshot() func() {
-	years, actions := map[int]*models.Year{}, slices.Clone(f.actions)
-	for name, y := range f.years {
+	years, actions, calls := map[uuid.UUID]*models.Year{}, slices.Clone(f.actions), f.byOperationsCalls
+	for id, y := range f.years {
 		c := *y
-		years[name] = &c
+		years[id] = &c
 	}
-	return func() { f.years, f.actions = years, actions }
+	return func() { f.years, f.actions, f.byOperationsCalls = years, actions, calls }
 }
 
-func (f *fakeYearRepo) GetYear(_ context.Context, yearName int) (*models.Year, error) {
-	y, ok := f.years[yearName]
+func (f *fakeYearRepo) GetYear(_ context.Context, id uuid.UUID) (*models.Year, error) {
+	y, ok := f.years[id]
 	if !ok {
 		return nil, models.ErrUnknownYear
 	}
@@ -96,24 +98,40 @@ func (f *fakeYearRepo) GetYear(_ context.Context, yearName int) (*models.Year, e
 	return &c, nil
 }
 
+// checkYearNumber эмулирует unique-индекс номера года среди всех годов
+func (f *fakeYearRepo) checkYearNumber(y models.Year) error {
+	for id, other := range f.years {
+		if id != y.Id() && other.Name() == y.Name() {
+			return fmt.Errorf("fake: %w: %d", models.ErrDuplicateYear, y.Name())
+		}
+	}
+	return nil
+}
+
 func (f *fakeYearRepo) InsertYear(_ context.Context, y *models.Year, operationID uuid.UUID) (*models.Year, error) {
-	if _, ok := f.years[y.Name()]; ok {
-		return nil, fmt.Errorf("fake: year %d already exists", y.Name())
+	if _, ok := f.years[y.Id()]; ok {
+		return nil, fmt.Errorf("fake: year %v already exists", y.Id())
+	}
+	if err := f.checkYearNumber(*y); err != nil {
+		return nil, err
 	}
 	a := models.NewYearActionOf(uuid.NewV7(), operationID, nil, *y)
 	state := a.NewYear()
-	f.years[y.Name()] = &state
+	f.years[y.Id()] = &state
 	f.actions = append(f.actions, *a)
 	return &state, nil
 }
 
 func (f *fakeYearRepo) ApplyYearActions(_ context.Context, actions []*models.YearAction) error {
 	for _, a := range actions {
-		if _, ok := f.years[a.Name()]; !ok {
+		if _, ok := f.years[a.YearID()]; !ok {
 			return models.ErrUnknownYear
 		}
 		state := a.NewYear()
-		f.years[a.Name()] = &state
+		if err := f.checkYearNumber(state); err != nil {
+			return err
+		}
+		f.years[a.YearID()] = &state
 		f.actions = append(f.actions, *a)
 	}
 	return nil
@@ -129,12 +147,13 @@ func (f *fakeYearRepo) filterActions(keep func(models.YearAction) bool) []models
 	return sortByID(res)
 }
 
-func (f *fakeYearRepo) GetYearActions(_ context.Context, yearName int) ([]models.YearAction, error) {
-	return f.filterActions(func(a models.YearAction) bool { return a.Name() == yearName }), nil
+func (f *fakeYearRepo) GetYearActions(_ context.Context, id uuid.UUID) ([]models.YearAction, error) {
+	return f.filterActions(func(a models.YearAction) bool { return a.YearID() == id }), nil
 }
 
-func (f *fakeYearRepo) GetYearActionsByOperation(_ context.Context, operationID uuid.UUID) ([]models.YearAction, error) {
-	return f.filterActions(func(a models.YearAction) bool { return a.OperationID() == operationID }), nil
+func (f *fakeYearRepo) GetYearActionsByOperations(_ context.Context, operationIDs []uuid.UUID) ([]models.YearAction, error) {
+	f.byOperationsCalls++
+	return f.filterActions(func(a models.YearAction) bool { return slices.Contains(operationIDs, a.OperationID()) }), nil
 }
 
 // --- Справочники по имени ---
@@ -334,7 +353,7 @@ func checkFileHashes(files map[uuid.UUID]models.FileImport, changed []uuid.UUID)
 			continue
 		}
 		for otherID, other := range files {
-			if otherID != id && other.DeletedAt() == nil && other.YearName() == fi.YearName() && other.Hash() == fi.Hash() {
+			if otherID != id && other.DeletedAt() == nil && other.YearID() == fi.YearID() && other.Hash() == fi.Hash() {
 				return fmt.Errorf("fake: %w: files %v and %v", models.ErrDuplicateFileData, id, otherID)
 			}
 		}
@@ -374,10 +393,10 @@ func (f *fakeFileImportRepo) ApplyFileImportActions(_ context.Context, actions [
 	return nil
 }
 
-func (f *fakeFileImportRepo) GetFilesImportsByYearName(_ context.Context, showDeleted bool, yearName int) ([]models.FileImport, error) {
+func (f *fakeFileImportRepo) GetFileImportsByYear(_ context.Context, showDeleted bool, yearID uuid.UUID) ([]models.FileImport, error) {
 	var res []models.FileImport
 	for _, fi := range f.files {
-		if fi.YearName() == yearName && (showDeleted || fi.DeletedAt() == nil) {
+		if fi.YearID() == yearID && (showDeleted || fi.DeletedAt() == nil) {
 			res = append(res, fi)
 		}
 	}
@@ -394,10 +413,10 @@ func (f *fakeFileImportRepo) GetFileImportActions(_ context.Context, id uuid.UUI
 	return sortByID(res), nil
 }
 
-func (f *fakeFileImportRepo) GetFileImportActionsByOperation(_ context.Context, operationID uuid.UUID) ([]models.FileImportAction, error) {
+func (f *fakeFileImportRepo) GetFileImportActionsByOperations(_ context.Context, operationIDs []uuid.UUID) ([]models.FileImportAction, error) {
 	var res []models.FileImportAction
 	for _, a := range f.actions {
-		if a.OperationID() == operationID {
+		if slices.Contains(operationIDs, a.OperationID()) {
 			res = append(res, a)
 		}
 	}
@@ -444,7 +463,7 @@ func (f *fakeOperationRepo) InsertOperation(_ context.Context, op *models.Operat
 			}
 		}
 	}
-	saved := models.NewOperation(op.Id(), op.YearName(), fakeActorName, op.Kind(), op.FileID(), op.RevertsOperationID())
+	saved := models.NewOperation(op.Id(), op.YearID(), fakeActorName, op.Kind(), op.FileID(), op.RevertsOperationID())
 	f.operations[op.Id()] = *saved
 	return saved, nil
 }
@@ -465,58 +484,60 @@ func (f *fakeOperationRepo) GetOperations(ctx context.Context, filter OperationF
 	f.mu.Unlock()
 	slices.Reverse(all)
 
-	var res []models.Operation
+	var candidates []models.Operation
 	for _, op := range all {
-		if len(res) == filter.Limit {
-			break
-		}
-		y, file := op.YearName(), op.FileID()
+		y, file := op.YearID(), op.FileID()
 		switch {
 		case filter.Cursor != nil && op.Id().Compare(*filter.Cursor) >= 0,
-			filter.YearName != nil && (y == nil || *y != *filter.YearName),
+			filter.YearID != nil && (y == nil || *y != *filter.YearID),
 			filter.FileID != nil && (file == nil || *file != *filter.FileID):
 			continue
 		}
-		if filter.Domain != nil {
-			ok, err := f.touches(ctx, op.Id(), *filter.Domain, filter.EntityID)
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				continue
-			}
-		}
-		res = append(res, op)
+		candidates = append(candidates, op)
 	}
-	return res, nil
+	if filter.Domain != nil {
+		touched, err := f.touched(ctx, candidates, *filter.Domain, filter.EntityID)
+		if err != nil {
+			return nil, err
+		}
+		candidates = slices.DeleteFunc(candidates, func(op models.Operation) bool { return !touched[op.Id()] })
+	}
+	return candidates[:min(len(candidates), filter.Limit)], nil
 }
 
-// touches есть ли у операции действия домена (и сущности entityID, если задана)
-func (f *fakeOperationRepo) touches(ctx context.Context, opID uuid.UUID, domain models.Domain, entityID *uuid.UUID) (bool, error) {
+// touched операции из ops с действиями домена (и сущности entityID, если задана); один запрос на домен
+func (f *fakeOperationRepo) touched(ctx context.Context, ops []models.Operation, domain models.Domain, entityID *uuid.UUID) (map[uuid.UUID]bool, error) {
+	ids := make([]uuid.UUID, 0, len(ops))
+	for _, op := range ops {
+		ids = append(ids, op.Id())
+	}
+	res := map[uuid.UUID]bool{}
 	for _, d := range f.domains {
 		if d.Domain() != domain {
 			continue
 		}
-		actions, err := d.OperationActions(ctx, opID)
+		actions, err := d.OperationActions(ctx, ids)
 		if err != nil {
-			return false, err
+			return nil, err
 		}
-		for _, a := range actions {
-			if entityID == nil || a.EntityID == *entityID {
-				return true, nil
+		for opID, list := range actions {
+			for _, a := range list {
+				if entityID == nil || a.EntityID == *entityID {
+					res[opID] = true
+				}
 			}
 		}
 	}
-	return false, nil
+	return res, nil
 }
 
 // GetOperationsByYear операции года по возрастанию id (для тестов)
-func (f *fakeOperationRepo) GetOperationsByYear(_ context.Context, yearName int) ([]models.Operation, error) {
+func (f *fakeOperationRepo) GetOperationsByYear(_ context.Context, yearID uuid.UUID) ([]models.Operation, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var res []models.Operation
 	for _, op := range f.operations {
-		if y := op.YearName(); y != nil && *y == yearName {
+		if y := op.YearID(); y != nil && *y == yearID {
 			res = append(res, op)
 		}
 	}
@@ -542,8 +563,10 @@ type fakeRecordsRepo struct {
 	RecordsRepository
 	insertCalls int
 	applyCalls  int
-	records     map[uuid.UUID]models.Record
-	actions     []models.RecordAction
+	// byOperationsCalls число вызовов GetRecordActionsByOperations
+	byOperationsCalls int
+	records           map[uuid.UUID]models.Record
+	actions           []models.RecordAction
 }
 
 func newFakeRecordsRepo() *fakeRecordsRepo {
@@ -551,16 +574,18 @@ func newFakeRecordsRepo() *fakeRecordsRepo {
 }
 
 func (f *fakeRecordsRepo) snapshot() func() {
-	saved := fakeRecordsRepo{insertCalls: f.insertCalls, applyCalls: f.applyCalls, records: maps.Clone(f.records), actions: slices.Clone(f.actions)}
+	saved := fakeRecordsRepo{insertCalls: f.insertCalls, applyCalls: f.applyCalls, byOperationsCalls: f.byOperationsCalls,
+		records: maps.Clone(f.records), actions: slices.Clone(f.actions)}
 	return func() {
-		f.insertCalls, f.applyCalls, f.records, f.actions = saved.insertCalls, saved.applyCalls, saved.records, saved.actions
+		f.insertCalls, f.applyCalls, f.byOperationsCalls = saved.insertCalls, saved.applyCalls, saved.byOperationsCalls
+		f.records, f.actions = saved.records, saved.actions
 	}
 }
 
-func (f *fakeRecordsRepo) GetRecordsByYear(_ context.Context, yearName int, showDeleted bool) ([]models.Record, error) {
+func (f *fakeRecordsRepo) GetRecordsByYear(_ context.Context, yearID uuid.UUID, showDeleted bool) ([]models.Record, error) {
 	var res []models.Record
 	for _, r := range f.records {
-		if r.YearName() == yearName && (showDeleted || r.DeletedAt() == nil) {
+		if r.YearID() == yearID && (showDeleted || r.DeletedAt() == nil) {
 			res = append(res, r)
 		}
 	}
@@ -602,7 +627,7 @@ func checkRecordKeys(records map[uuid.UUID]models.Record, changed []uuid.UUID) e
 	for _, id := range changed {
 		r := records[id]
 		for otherID, other := range records {
-			if otherID != id && other.YearName() == r.YearName() && other.Key() == r.Key() {
+			if otherID != id && other.YearID() == r.YearID() && other.Key() == r.Key() {
 				return fmt.Errorf("fake: %w: records %v and %v", models.ErrDuplicateRecordKey, id, otherID)
 			}
 		}
@@ -653,8 +678,9 @@ func (f *fakeRecordsRepo) GetRecordActionsByRecords(_ context.Context, recordIDs
 	return f.filterActions(func(a models.RecordAction) bool { return slices.Contains(recordIDs, a.RecordID()) }), nil
 }
 
-func (f *fakeRecordsRepo) GetRecordActionsByOperation(_ context.Context, operationID uuid.UUID) ([]models.RecordAction, error) {
-	return f.filterActions(func(a models.RecordAction) bool { return a.OperationID() == operationID }), nil
+func (f *fakeRecordsRepo) GetRecordActionsByOperations(_ context.Context, operationIDs []uuid.UUID) ([]models.RecordAction, error) {
+	f.byOperationsCalls++
+	return f.filterActions(func(a models.RecordAction) bool { return slices.Contains(operationIDs, a.OperationID()) }), nil
 }
 
 // --- Распределение ---
@@ -685,10 +711,10 @@ func (f *fakeDistributionRepo) GetDistribution(_ context.Context, recordID uuid.
 	return models.NewDistribution(recordID, nil, false), nil
 }
 
-func (f *fakeDistributionRepo) GetDistributionsByYear(_ context.Context, yearName int) ([]models.Distribution, error) {
+func (f *fakeDistributionRepo) GetDistributionsByYear(_ context.Context, yearID uuid.UUID) ([]models.Distribution, error) {
 	var res []models.Distribution
 	for id, d := range f.distributions {
-		if f.records.records[id].YearName() == yearName {
+		if f.records.records[id].YearID() == yearID {
 			res = append(res, d)
 		}
 	}
@@ -727,8 +753,8 @@ func (f *fakeDistributionRepo) GetDistributionActionsByRecords(_ context.Context
 	return f.filterActions(func(a models.DistributionAction) bool { return slices.Contains(recordIDs, a.RecordID()) }), nil
 }
 
-func (f *fakeDistributionRepo) GetDistributionActionsByOperation(_ context.Context, operationID uuid.UUID) ([]models.DistributionAction, error) {
-	return f.filterActions(func(a models.DistributionAction) bool { return a.OperationID() == operationID }), nil
+func (f *fakeDistributionRepo) GetDistributionActionsByOperations(_ context.Context, operationIDs []uuid.UUID) ([]models.DistributionAction, error) {
+	return f.filterActions(func(a models.DistributionAction) bool { return slices.Contains(operationIDs, a.OperationID()) }), nil
 }
 
 // --- Хранилище файлов ---
@@ -782,10 +808,11 @@ type fakes struct {
 	storage         *fakeStorage
 }
 
-func newFakes(yearNames ...int) *fakes {
+// newFakes годы years заводятся с номерами 2023, 2024...
+func newFakes(years ...uuid.UUID) *fakes {
 	records := newFakeRecordsRepo()
 	f := &fakes{
-		years:           newFakeYearRepo(yearNames...),
+		years:           newFakeYearRepo(years...),
 		files:           newFakeFileImportRepo(),
 		exports:         newFakeFileExportRepo(),
 		reports:         newFakeFileReportRepo(),
@@ -833,11 +860,12 @@ func (f *fakes) fileImportService(history *HistoryService) *FileImportService {
 // --- Проверка самих фейков ---
 
 func TestFakes_RollbackAndActions(t *testing.T) {
-	f := newFakes(2023)
+	year := uuid.NewV7()
+	f := newFakes(year)
 	ctx := context.Background()
 	data := models.NewRecordData(models.TermFirst, "Дисциплины", uuid.NewV7(), nil, models.WorkTypeP, 144,
 		models.NewPlan(models.NewBudgetContract(1, 0), map[models.RecordType]int{models.RecordTypeLab: 48}, nil, nil, nil), nil)
-	record := models.NewRecord(uuid.NewV7(), 2023, data)
+	record := models.NewRecord(uuid.NewV7(), year, data)
 
 	errBoom := errors.New("boom")
 	err := f.tx.WithTx(ctx, func(ctx context.Context) error {
@@ -854,7 +882,7 @@ func TestFakes_RollbackAndActions(t *testing.T) {
 	if err := f.records.InsertRecords(ctx, []*models.Record{record}, opID); err != nil {
 		t.Fatal(err)
 	}
-	actions, _ := f.records.GetRecordActionsByOperation(ctx, opID)
+	actions, _ := f.records.GetRecordActionsByOperations(ctx, []uuid.UUID{opID})
 	if len(actions) != 1 || actions[0].RecordID() != record.Id() || actions[0].RevertsActionID() != nil {
 		t.Fatalf("insert must write a creation action, got %+v", actions)
 	}

@@ -19,15 +19,15 @@ type LazyOperation func(ctx context.Context) (uuid.UUID, error)
 
 // CalculationRepository интерфейс для работы с калькуляциями по преподавателям
 type CalculationRepository interface {
-	GetCalculationsTier1(ctx context.Context, yearName int) (models.Calculation, error)
-	GetCalculationsTier2(ctx context.Context, yearName int) (models.Calculation, error)
-	GetCalculationsTier3(ctx context.Context, yearName int) (models.Calculation, error)
+	GetCalculationsTier1(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
+	GetCalculationsTier2(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
+	GetCalculationsTier3(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
 
-	GetCalculationsOverall(ctx context.Context, yearName int) (models.Calculation, error)
-	GetCalculationsIncomplete(ctx context.Context, yearName int) (models.Calculation, error)
-	GetCalculationsErrors(ctx context.Context, yearName int) (models.Calculation, error)
+	GetCalculationsOverall(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
+	GetCalculationsIncomplete(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
+	GetCalculationsErrors(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
 
-	GetCalculationsTeacher(ctx context.Context, yearName int, id uuid.UUID) (models.Calculation, error)
+	GetCalculationsTeacher(ctx context.Context, yearID uuid.UUID, id uuid.UUID) (models.Calculation, error)
 }
 
 // DisciplineRepository интерфейс для работы с дисциплинами и их логом. Состояние всегда равно
@@ -42,14 +42,15 @@ type DisciplineRepository interface {
 	GetDiscipline(ctx context.Context, id uuid.UUID) (*models.Discipline, error)
 	GetDisciplines(ctx context.Context, showDeleted bool) ([]models.Discipline, error)
 	GetDisciplinesByIDs(ctx context.Context, recordsIds []uuid.UUID, showDeleted bool) ([]models.Discipline, error)
-	GetDisciplinesByYear(ctx context.Context, yearName int) ([]models.Discipline, error)
+	GetDisciplinesByYear(ctx context.Context, yearID uuid.UUID) ([]models.Discipline, error)
 
 	// ApplyDisciplineActions дописывает действия в лог и обновляет состояние. Сущности должны существовать
 	ApplyDisciplineActions(ctx context.Context, actions []*models.DisciplineAction) error
 
 	// Лог, отсортированный по id
 	GetDisciplineActions(ctx context.Context, id uuid.UUID) ([]models.DisciplineAction, error)
-	GetDisciplineActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.DisciplineAction, error)
+	// GetDisciplineActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
+	GetDisciplineActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.DisciplineAction, error)
 }
 
 // SpecializationRepository интерфейс для работы со специальностями (и программами аспирантуры) и их
@@ -64,14 +65,15 @@ type SpecializationRepository interface {
 	GetSpecialization(ctx context.Context, id uuid.UUID) (*models.Specialization, error)
 	GetSpecializations(ctx context.Context, showDeleted bool) ([]models.Specialization, error)
 	GetSpecializationsByIDs(ctx context.Context, recordsIds []uuid.UUID, showDeleted bool) ([]models.Specialization, error)
-	GetSpecializationsByYear(ctx context.Context, yearName int) ([]models.Specialization, error)
+	GetSpecializationsByYear(ctx context.Context, yearID uuid.UUID) ([]models.Specialization, error)
 
 	// ApplySpecializationActions дописывает действия в лог и обновляет состояние. Сущности должны существовать
 	ApplySpecializationActions(ctx context.Context, actions []*models.SpecializationAction) error
 
 	// Лог, отсортированный по id
 	GetSpecializationActions(ctx context.Context, id uuid.UUID) ([]models.SpecializationAction, error)
-	GetSpecializationActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.SpecializationAction, error)
+	// GetSpecializationActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
+	GetSpecializationActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.SpecializationAction, error)
 }
 
 // FacultyRepository интерфейс для работы с факультетами и их логом. Состояние всегда равно
@@ -91,7 +93,8 @@ type FacultyRepository interface {
 
 	// Лог, отсортированный по id
 	GetFacultyActions(ctx context.Context, id uuid.UUID) ([]models.FacultyAction, error)
-	GetFacultyActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.FacultyAction, error)
+	// GetFacultyActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
+	GetFacultyActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.FacultyAction, error)
 }
 
 // FileExportRepository интерфейс для работы с файлами экспорта и их логом. Состояние файла (deletedAt)
@@ -102,7 +105,7 @@ type FileExportRepository interface {
 	GetFileExport(ctx context.Context, id uuid.UUID) (*models.FileExport, error)
 	GetFileExportData(ctx context.Context, id uuid.UUID) ([]byte, error)
 
-	GetFileExportsByYearName(ctx context.Context, showDeleted bool, yearName int) ([]models.FileExport, error)
+	GetFileExportsByYear(ctx context.Context, showDeleted bool, yearID uuid.UUID) ([]models.FileExport, error)
 
 	// ApplyFileExportActions дописывает действия в лог и обновляет deletedAt файлов их newDeletedAt.
 	// Файлы должны существовать
@@ -110,14 +113,15 @@ type FileExportRepository interface {
 
 	// Лог, отсортированный по id
 	GetFileExportActions(ctx context.Context, id uuid.UUID) ([]models.FileExportAction, error)
-	GetFileExportActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.FileExportAction, error)
+	// GetFileExportActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
+	GetFileExportActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.FileExportAction, error)
 }
 
 // FileImportRepository интерфейс для работы с файлами импорта и их логом. Состояние файла (deletedAt)
 // всегда равно newDeletedAt его последнего действия.
 //
 // Хеш разобранных строк уникален в году среди неудалённых файлов: частичный unique-индекс
-// (year_name, hash) WHERE deleted_at IS NULL. Любая запись, после которой два живых файла года имеют
+// (year_id, hash) WHERE deleted_at IS NULL. Любая запись, после которой два живых файла года имеют
 // один хеш (вставка, восстановление, откат), возвращает models.ErrDuplicateFileData
 type FileImportRepository interface {
 	// InsertFileImport сохраняет файл без действий: действие создания пишет импорт через
@@ -127,7 +131,7 @@ type FileImportRepository interface {
 	GetFileImport(ctx context.Context, id uuid.UUID) (*models.FileImport, error)
 	GetFileImportData(ctx context.Context, id uuid.UUID) ([]byte, error)
 
-	GetFilesImportsByYearName(ctx context.Context, showDeleted bool, yearName int) ([]models.FileImport, error)
+	GetFileImportsByYear(ctx context.Context, showDeleted bool, yearID uuid.UUID) ([]models.FileImport, error)
 
 	// ApplyFileImportActions дописывает действия в лог и обновляет deletedAt файлов их newDeletedAt.
 	// Файлы должны существовать. Восстановленный файл с занятым хешем: models.ErrDuplicateFileData
@@ -135,7 +139,8 @@ type FileImportRepository interface {
 
 	// Лог, отсортированный по id
 	GetFileImportActions(ctx context.Context, id uuid.UUID) ([]models.FileImportAction, error)
-	GetFileImportActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.FileImportAction, error)
+	// GetFileImportActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
+	GetFileImportActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.FileImportAction, error)
 }
 
 // FileReportRepository интерфейс для работы с файлами индивидуальной нагрузки и их логом. Состояние файла (deletedAt)
@@ -146,8 +151,8 @@ type FileReportRepository interface {
 	GetFileReport(ctx context.Context, id uuid.UUID) (*models.FileReport, error)
 	GetFileReportData(ctx context.Context, id uuid.UUID) ([]byte, error)
 
-	GetFileReportsByYearName(ctx context.Context, showDeleted bool, yearName int) ([]models.FileReport, error)
-	GetFileReportsDataByYearName(ctx context.Context, showDeleted bool, yearName int) ([][]byte, error)
+	GetFileReportsByYear(ctx context.Context, showDeleted bool, yearID uuid.UUID) ([]models.FileReport, error)
+	GetFileReportsDataByYear(ctx context.Context, showDeleted bool, yearID uuid.UUID) ([][]byte, error)
 
 	// ApplyFileReportActions дописывает действия в лог и обновляет deletedAt файлов их newDeletedAt.
 	// Файлы должны существовать
@@ -155,7 +160,8 @@ type FileReportRepository interface {
 
 	// Лог, отсортированный по id
 	GetFileReportActions(ctx context.Context, id uuid.UUID) ([]models.FileReportAction, error)
-	GetFileReportActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.FileReportAction, error)
+	// GetFileReportActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
+	GetFileReportActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.FileReportAction, error)
 }
 
 // GroupRepository интерфейс работы с репозиторием групп и их логом. Студенческие и аспирантские группы
@@ -188,7 +194,8 @@ type GroupRepository interface {
 
 	// Лог, отсортированный по id
 	GetGroupActions(ctx context.Context, id uuid.UUID) ([]models.GroupAction, error)
-	GetGroupActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.GroupAction, error)
+	// GetGroupActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
+	GetGroupActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.GroupAction, error)
 }
 
 // DepartmentRepository интерфейс для работы с кафедрами (аспирантура) и их логом. Состояние всегда равно
@@ -208,7 +215,8 @@ type DepartmentRepository interface {
 
 	// Лог, отсортированный по id
 	GetDepartmentActions(ctx context.Context, id uuid.UUID) ([]models.DepartmentAction, error)
-	GetDepartmentActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.DepartmentAction, error)
+	// GetDepartmentActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
+	GetDepartmentActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.DepartmentAction, error)
 }
 
 // OperationRepository интерфейс для работы с операциями всех доменов (импорт, удаление и восстановление
@@ -231,10 +239,10 @@ type OperationFilter struct {
 	// Domain только операции с действиями этого домена
 	Domain *models.Domain
 	// EntityID только операции с действиями этой сущности домена Domain (без Domain не задаётся).
-	// У распределения это id записи, у года models.YearEntityID
+	// У распределения это id записи, у года id года
 	EntityID *uuid.UUID
-	// YearName только операции года; операции без года (справочники) не входят
-	YearName *int
+	// YearID только операции года, в том числе изменения самого года; операции без года (справочники) не входят
+	YearID *uuid.UUID
 	// FileID только операции с этим fileID (импорт, справочники импорта, удаление, восстановление)
 	FileID *uuid.UUID
 	// Cursor id последней операции предыдущей страницы: только операции с меньшим id
@@ -245,7 +253,7 @@ type OperationFilter struct {
 // RecordsRepository интерфейс для работы с записями (строками РНК) и их логом.
 // Состояние записи всегда равно newData её последнего действия.
 //
-// Ключ записи уникален в учебном году среди живых и удалённых записей. Ключ: семестр + подраздел
+// Ключ записи уникален в учебном году (yearID) среди живых и удалённых записей. Ключ: семестр + подраздел
 // (нижний регистр, повторные пробелы схлопнуты) + дисциплина + набор пар группа/подгруппа (без учёта
 // порядка и повторов) + тип + труд, см. models.RecordData.Key. Держит его только репозиторий:
 // unique-индекс по колонке-ключу, которую репозиторий заполняет при каждой записи состояния (набор
@@ -254,7 +262,7 @@ type OperationFilter struct {
 // в одной пачке допустим. Нарушение InsertRecords и ApplyRecordActions возвращают как
 // models.ErrDuplicateRecordKey. Сервисы ключ не проверяют, кроме предпроверки импорта (ошибки строк файла)
 type RecordsRepository interface {
-	GetRecordsByYear(ctx context.Context, yearName int, showDeleted bool) ([]models.Record, error)
+	GetRecordsByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.Record, error)
 	// GetRecord возвращает models.ErrUnknownRecord, если записи нет; удалённые записи возвращаются
 	GetRecord(ctx context.Context, id uuid.UUID) (*models.Record, error)
 	// InsertRecords вставляет новые записи и для каждой пишет действие создания в операции operationID
@@ -266,7 +274,8 @@ type RecordsRepository interface {
 
 	// GetRecordActionsByRecords лог записей recordIDs, отсортированный по id
 	GetRecordActionsByRecords(ctx context.Context, recordIDs []uuid.UUID) ([]models.RecordAction, error)
-	GetRecordActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.RecordAction, error)
+	// GetRecordActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
+	GetRecordActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.RecordAction, error)
 }
 
 // DistributionRepository интерфейс для работы с распределением часов записей по преподавателям и его логом.
@@ -276,13 +285,14 @@ type DistributionRepository interface {
 	// GetDistribution возвращает пустое распределение, если у записи его ещё нет
 	GetDistribution(ctx context.Context, recordID uuid.UUID) (*models.Distribution, error)
 	// GetDistributionsByYear распределения записей года, в том числе удалённых записей
-	GetDistributionsByYear(ctx context.Context, yearName int) ([]models.Distribution, error)
+	GetDistributionsByYear(ctx context.Context, yearID uuid.UUID) ([]models.Distribution, error)
 	// ApplyDistributionActions дописывает действия в лог и обновляет распределение записей
 	ApplyDistributionActions(ctx context.Context, actions []*models.DistributionAction) error
 
 	// GetDistributionActionsByRecords лог распределения записей recordIDs, отсортированный по id
 	GetDistributionActionsByRecords(ctx context.Context, recordIDs []uuid.UUID) ([]models.DistributionAction, error)
-	GetDistributionActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.DistributionAction, error)
+	// GetDistributionActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
+	GetDistributionActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.DistributionAction, error)
 }
 
 // TeacherRepository интерфейс для работы с преподавателями и их логом. Состояние всегда равно
@@ -294,32 +304,39 @@ type TeacherRepository interface {
 
 	GetTeachers(ctx context.Context, showDeleted bool) ([]models.Teacher, error)
 	GetTeachersByIDs(ctx context.Context, recordsIds []uuid.UUID, showDeleted bool) ([]models.Teacher, error)
-	GetTeachersByYear(ctx context.Context, yearName int) ([]models.Teacher, error)
+	GetTeachersByYear(ctx context.Context, yearID uuid.UUID) ([]models.Teacher, error)
 
 	// ApplyTeacherActions дописывает действия в лог и обновляет состояние. Преподаватели должны существовать
 	ApplyTeacherActions(ctx context.Context, actions []*models.TeacherAction) error
 
 	// Лог, отсортированный по id
 	GetTeacherActions(ctx context.Context, id uuid.UUID) ([]models.TeacherAction, error)
-	GetTeacherActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.TeacherAction, error)
+	// GetTeacherActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
+	GetTeacherActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.TeacherAction, error)
 }
 
 // YearRepository интерфейс для работы с учебными годами и их логом. Состояние года всегда равно
-// состоянию последнего действия; каждое изменение пишет действие под операцией без года
+// состоянию последнего действия; каждое изменение пишет действие под операцией этого года.
+//
+// Номер года (name) уникален среди всех годов, в том числе удалённых: unique-индекс. Позже ключом
+// станет (кафедра, номер), ссылки на год идут по id и не меняются
 type YearRepository interface {
-	// InsertYear вставляет год и пишет действие создания в операции operationID
+	// InsertYear вставляет год и пишет действие создания в операции operationID.
+	// Занятый номер: models.ErrDuplicateYear
 	InsertYear(ctx context.Context, year *models.Year, operationID uuid.UUID) (*models.Year, error)
-	GetYear(ctx context.Context, yearName int) (*models.Year, error)
+	GetYear(ctx context.Context, id uuid.UUID) (*models.Year, error)
 
 	GetYears(ctx context.Context, showDeleted bool) ([]models.Year, error)
 	GetYearsByIDs(ctx context.Context, recordsIds []uuid.UUID, showDeleted bool) ([]models.Year, error)
 
-	// ApplyYearActions дописывает действия в лог и обновляет состояние. Годы должны существовать
+	// ApplyYearActions дописывает действия в лог и обновляет состояние. Годы должны существовать.
+	// Занятый номер: models.ErrDuplicateYear
 	ApplyYearActions(ctx context.Context, actions []*models.YearAction) error
 
 	// Лог, отсортированный по id
-	GetYearActions(ctx context.Context, yearName int) ([]models.YearAction, error)
-	GetYearActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.YearAction, error)
+	GetYearActions(ctx context.Context, id uuid.UUID) ([]models.YearAction, error)
+	// GetYearActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
+	GetYearActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.YearAction, error)
 }
 
 // UserRepository интерфейс для работы с пользователями
