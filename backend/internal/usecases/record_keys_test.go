@@ -74,7 +74,7 @@ func TestDeleteFile_RevertIntoTakenKey(t *testing.T) {
 
 	r := e.impRecordOf(t, "Изменяемая")
 	oldData := r.Data()
-	op, err := e.f.operations.InsertOperation(e.ctx, models.NewOperation(uuid.NewV7(), impYear, "", models.OperationKindEdit, nil, nil))
+	op, err := e.f.operations.InsertOperation(e.ctx, models.NewOperation(uuid.NewV7(), testYear(impYear), "", models.OperationKindEdit, nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,8 +89,8 @@ func TestDeleteFile_RevertIntoTakenKey(t *testing.T) {
 	}
 
 	_, err = e.svc.DeleteFile(e.ctx, second.Id())
-	if !errors.Is(err, models.ErrCannotRevertAction) || !errors.Is(err, models.ErrDuplicateRecordKey) {
-		t.Fatalf("want ErrCannotRevertAction and ErrDuplicateRecordKey, got %v", err)
+	if !errors.Is(err, models.ErrDuplicateRecordKey) {
+		t.Fatalf("want ErrDuplicateRecordKey, got %v", err)
 	}
 	got, _ := e.f.records.GetRecord(e.ctx, r.Id())
 	if got.Section() != "Другой подраздел" || got.Plan().HoursOf(models.RecordTypeLab) != 54 {

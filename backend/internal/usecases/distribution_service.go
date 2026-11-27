@@ -29,7 +29,8 @@ type DistributionBatch struct {
 	SetIsError *bool
 }
 
-// DistributionService распределение часов записей по преподавателям. Каждый вызов это одна Operation.
+// DistributionService распределение часов записей по преподавателям. Каждый вызов это одна Operation;
+// откат через HistoryService.Revert.
 // Права (IsAdminOrEditor) проверяет вызывающий слой. Записи сервис не меняет.
 // Часы больше плана и распределение на удалённой записи разрешены
 type DistributionService struct {
@@ -74,7 +75,8 @@ func (s *DistributionService) SetDistribution(ctx context.Context,
 		if err != nil {
 			return err
 		}
-		op, err := s.insertOperation(ctx, record.YearName(), models.OperationKindEdit, nil)
+		yearName := record.YearName()
+		op, err := s.operationRepo.InsertOperation(ctx, models.NewOperation(uuid.NewV7(), &yearName, "", models.OperationKindEdit, nil, nil))
 		if err != nil {
 			return err
 		}
@@ -158,77 +160,11 @@ func (s *DistributionService) BatchEdit(ctx context.Context, batch DistributionB
 			return nil
 		}
 
-		saved, err := s.operationRepo.InsertOperation(ctx, models.NewOperation(opID, yearName, "", models.OperationKindBatchEdit, nil, nil))
+		saved, err := s.operationRepo.InsertOperation(ctx, models.NewOperation(opID, &yearName, "", models.OperationKindBatchEdit, nil, nil))
 		if err != nil {
 			return err
 		}
 		if err := s.distributionRepo.ApplyDistributionActions(ctx, changed); err != nil {
-			return err
-		}
-		res = saved
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return res, nil
-}
-
-func (s *DistributionService) insertOperation(ctx context.Context, yearName int, kind models.OperationKind, reverts *uuid.UUID) (*models.Operation, error) {
-	return s.operationRepo.InsertOperation(ctx, models.NewOperation(uuid.NewV7(), yearName, "", kind, nil, reverts))
-}
-
-// RevertOperation откатывает операцию человека над распределением. Правила как у RecordService.RevertOperation:
-// все действия операции на вершинах стеков своих записей, иначе models.ErrCannotRevertAction целиком
-func (s *DistributionService) RevertOperation(ctx context.Context, operationID uuid.UUID) (*models.Operation, error) {
-	var res *models.Operation
-	err := s.transactor.WithTx(ctx, func(ctx context.Context) error {
-		op, err := s.operationRepo.GetOperation(ctx, operationID)
-		if err != nil {
-			return err
-		}
-		if !op.IsHuman() {
-			return fmt.Errorf("%w: operation %v is not a manual edit", models.ErrCannotRevertAction, operationID)
-		}
-		actions, err := s.distributionRepo.GetDistributionActionsByOperation(ctx, operationID)
-		if err != nil {
-			return err
-		}
-		if len(actions) == 0 {
-			return fmt.Errorf("%w: operation %v has no distribution actions", models.ErrCannotRevertAction, operationID)
-		}
-
-		reverts := make([]*models.DistributionAction, 0, len(actions))
-		revertOpID := uuid.NewV7()
-		for _, a := range actions {
-			history, err := s.distributionRepo.GetDistributionActions(ctx, a.RecordID())
-			if err != nil {
-				return err
-			}
-			stack, err := models.NewDistributionStack(history)
-			if err != nil {
-				return err
-			}
-			if !stack.IsOnTop(a.Id()) {
-				return fmt.Errorf("%w: distribution of record %v was changed after operation %v", models.ErrCannotRevertAction, a.RecordID(), operationID)
-			}
-			state, ok, err := stack.StateBefore(a.Id())
-			if err != nil {
-				return err
-			}
-			if !ok {
-				// стек пуст: распределения нет
-				state = *models.NewDistribution(a.RecordID(), nil, false)
-			}
-			id := a.Id()
-			reverts = append(reverts, models.NewDistributionAction(uuid.NewV7(), revertOpID, a.RecordID(), &id, state.TeachersHours(), state.IsError()))
-		}
-
-		saved, err := s.operationRepo.InsertOperation(ctx, models.NewOperation(revertOpID, op.YearName(), "", models.OperationKindRevert, nil, &operationID))
-		if err != nil {
-			return err
-		}
-		if err := s.distributionRepo.ApplyDistributionActions(ctx, reverts); err != nil {
 			return err
 		}
 		res = saved

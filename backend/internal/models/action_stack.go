@@ -8,7 +8,7 @@ import (
 	"uuid"
 )
 
-// StackAction действие лога записи: RecordAction или DistributionAction
+// StackAction действие лога любого домена: RecordAction, DistributionAction, FileImportAction и т.д.
 type StackAction interface {
 	Id() uuid.UUID
 	RevertsActionID() *uuid.UUID
@@ -20,7 +20,7 @@ type stackNode[S any] struct {
 	parent   *stackNode[S]
 }
 
-// ActionStack стек отката одной записи в одном логе.
+// ActionStack стек отката одной сущности в логе своего домена.
 //
 // Обычное действие кладёт своё состояние на стек. Откат действия j возвращает стек к состоянию
 // до j, причём j может быть откатом (тогда это redo). Сам стек откат разрешает для любого j:

@@ -96,8 +96,11 @@ type FileExportRepository interface {
 	RevertFileExportAction(ctx context.Context, actionID uuid.UUID) error
 }
 
-// FileImportRepository интерфейс для работы с файлами импорта
+// FileImportRepository интерфейс для работы с файлами импорта и их логом. Состояние файла (deletedAt)
+// всегда равно newDeletedAt его последнего действия
 type FileImportRepository interface {
+	// InsertFileImport сохраняет файл без действий: действие создания пишет импорт через
+	// ApplyFileImportActions после вставки операции, которая ссылается на файл
 	InsertFileImport(ctx context.Context, fileImport models.FileImport) error
 	GetFileImport(ctx context.Context, id uuid.UUID) (*models.FileImport, error)
 	GetFileImportData(ctx context.Context, id uuid.UUID) ([]byte, error)
@@ -105,16 +108,16 @@ type FileImportRepository interface {
 	// Возвращает models.ErrFileNotFound, если файл не найден
 	GetFileImportByHash(ctx context.Context, yearName int, hash string) (*models.FileImport, error)
 
-	SoftDeleteFileImport(ctx context.Context, id uuid.UUID) error
-	RestoreFileImport(ctx context.Context, id uuid.UUID) error
-
 	GetFilesImportsByYearName(ctx context.Context, showDeleted bool, yearName int) ([]models.FileImport, error)
 
+	// ApplyFileImportActions дописывает действия в лог и обновляет deletedAt файлов их newDeletedAt.
+	// Файлы должны существовать
+	ApplyFileImportActions(ctx context.Context, actions []*models.FileImportAction) error
+
+	// Лог, отсортированный по id
 	GetFilesImportsActionsByYearName(ctx context.Context, yearName int) ([]models.FileImportAction, error)
 	GetFileImportActions(ctx context.Context, id uuid.UUID) ([]models.FileImportAction, error)
-	// GetFileImportAction возвращает models.ErrUnknownAction, если действия нет
-	GetFileImportAction(ctx context.Context, id uuid.UUID) (*models.FileImportAction, error)
-	RevertFileImportAction(ctx context.Context, actionID uuid.UUID) error
+	GetFileImportActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.FileImportAction, error)
 }
 
 // FileReportRepository интерфейс для работы с файлами индивидуальной нагрузки
@@ -196,15 +199,16 @@ type DepartmentRepository interface {
 	RevertDepartmentAction(ctx context.Context, actionID uuid.UUID) error
 }
 
-// OperationRepository интерфейс для работы с операциями (импорт, удаление и восстановление файла,
-// правки людей, откаты). Порядок операций задают id (v7)
+// OperationRepository интерфейс для работы с операциями всех доменов (импорт, удаление и восстановление
+// файла, правки людей, откаты). Порядок операций задают id (v7)
 type OperationRepository interface {
 	// InsertOperation сохраняет операцию и проставляет actorName текущего пользователя
 	InsertOperation(ctx context.Context, operation *models.Operation) (*models.Operation, error)
 	// GetOperation возвращает models.ErrUnknownOperation, если операции нет
 	GetOperation(ctx context.Context, id uuid.UUID) (*models.Operation, error)
+	// GetOperationsByYear операции года; операции без года (справочники) не входят
 	GetOperationsByYear(ctx context.Context, yearName int) ([]models.Operation, error)
-	// GetOperationsByFile операции импорта, удаления и восстановления файла
+	// GetOperationsByFile операции с fileID файла: импорт, удаление, восстановление и их откаты
 	GetOperationsByFile(ctx context.Context, fileID uuid.UUID) ([]models.Operation, error)
 }
 
@@ -213,7 +217,8 @@ type OperationRepository interface {
 //
 // Ключ записи уникален в учебном году среди живых и удалённых записей. Ключ: семестр + подраздел
 // (нижний регистр, повторные пробелы схлопнуты) + дисциплина + набор пар группа/подгруппа (без учёта
-// порядка и повторов) + тип + труд, см. models.RecordData.Key. Сервисы проверяют ключ до записи, а БД
+// порядка и повторов) + тип + труд, см. models.RecordData.Key. Сервисы проверяют ключ в Write-точке
+// записей (recordWriter) до записи, а БД
 // держит его unique-индексом как последнюю защиту (например, при откате правки, менявшей ключ).
 // Набор групп в обычный составной индекс не входит: нужна колонка-ключ групп в таблице записей
 // (отсортированный массив или хеш пар), которую репозиторий заполняет при каждой записи состояния.
@@ -236,7 +241,8 @@ type RecordsRepository interface {
 }
 
 // DistributionRepository интерфейс для работы с распределением часов записей по преподавателям и его логом.
-// Пишут только люди; импорт и удаление файла распределение не трогают
+// Пишут только люди; импорт и удаление файла распределение не трогают, откатывают только операции,
+// которые его меняли
 type DistributionRepository interface {
 	// GetDistribution возвращает пустое распределение, если у записи его ещё нет
 	GetDistribution(ctx context.Context, recordID uuid.UUID) (*models.Distribution, error)

@@ -9,8 +9,9 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-// RecordService правки записей (строк РНК) человеком: создание, изменение, удаление, восстановление, откат.
-// Каждый вызов это одна Operation. Права (IsAdminOrEditor) проверяет вызывающий слой.
+// RecordService правки записей (строк РНК) человеком: создание, изменение, удаление, восстановление.
+// Каждый вызов это одна Operation, запись идёт через recordWriter; откат через HistoryService.Revert.
+// Права (IsAdminOrEditor) проверяет вызывающий слой.
 // Распределение часов сервис не трогает
 type RecordService struct {
 	transactor    Transactor
@@ -46,7 +47,7 @@ func (s *RecordService) GetOperations(ctx context.Context, yearName int) ([]mode
 	return s.operationRepo.GetOperationsByYear(ctx, yearName)
 }
 
-// CreateRecord создаёт запись в году. Повтор ключа разрешён; deletedAt данных игнорируется
+// CreateRecord создаёт запись в году. Занятый ключ: models.ErrDuplicateRecordKey; deletedAt данных игнорируется
 func (s *RecordService) CreateRecord(ctx context.Context, yearName int, data models.RecordData) (*models.Record, error) {
 	data.SetDeletedAt(nil)
 	record := models.NewRecord(uuid.NewV7(), yearName, data)
@@ -55,14 +56,11 @@ func (s *RecordService) CreateRecord(ctx context.Context, yearName int, data mod
 		if _, err := s.yearRepo.GetYear(ctx, yearName); err != nil {
 			return err
 		}
-		if err := ensureUniqueKeys(ctx, s.recordsRepo, yearName, []models.Record{*record}); err != nil {
-			return err
-		}
-		op, err := s.insertOperation(ctx, yearName, models.OperationKindEdit, nil)
+		op, err := s.insertOperation(ctx, yearName)
 		if err != nil {
 			return err
 		}
-		return s.recordsRepo.InsertRecords(ctx, []*models.Record{record}, op.Id())
+		return recordWriter{repo: s.recordsRepo}.write(ctx, yearName, op.Id(), []*models.Record{record}, nil)
 	})
 	if err != nil {
 		return nil, err
@@ -113,17 +111,12 @@ func (s *RecordService) change(ctx context.Context, id uuid.UUID, apply func(mod
 		if err != nil {
 			return err
 		}
-		if data.Key() != record.Key() {
-			if err := ensureUniqueKeys(ctx, s.recordsRepo, record.YearName(), []models.Record{*models.NewRecord(id, record.YearName(), data)}); err != nil {
-				return err
-			}
-		}
-		op, err := s.insertOperation(ctx, record.YearName(), models.OperationKindEdit, nil)
+		op, err := s.insertOperation(ctx, record.YearName())
 		if err != nil {
 			return err
 		}
 		action := models.NewRecordAction(uuid.NewV7(), op.Id(), id, nil, data)
-		if err := s.recordsRepo.ApplyRecordActions(ctx, []*models.RecordAction{action}); err != nil {
+		if err := (recordWriter{repo: s.recordsRepo}).write(ctx, record.YearName(), op.Id(), nil, []*models.RecordAction{action}); err != nil {
 			return err
 		}
 		res = models.NewRecord(id, record.YearName(), data)
@@ -135,81 +128,7 @@ func (s *RecordService) change(ctx context.Context, id uuid.UUID, apply func(mod
 	return res, nil
 }
 
-func (s *RecordService) insertOperation(ctx context.Context, yearName int, kind models.OperationKind, reverts *uuid.UUID) (*models.Operation, error) {
-	return s.operationRepo.InsertOperation(ctx, models.NewOperation(uuid.NewV7(), yearName, "", kind, nil, reverts))
-}
-
-// RevertOperation откатывает операцию человека (правку записей или откат). Откат разрешён, только если
-// все действия операции над записями лежат на вершине стеков своих записей, иначе
-// models.ErrCannotRevertAction и ничего не меняется. Операции импорта и файлов отсюда не откатываются.
-// Откат отката возвращает изменение (redo)
-func (s *RecordService) RevertOperation(ctx context.Context, operationID uuid.UUID) (*models.Operation, error) {
-	var res *models.Operation
-	err := s.transactor.WithTx(ctx, func(ctx context.Context) error {
-		op, err := s.operationRepo.GetOperation(ctx, operationID)
-		if err != nil {
-			return err
-		}
-		if !op.IsHuman() {
-			return fmt.Errorf("%w: operation %v is not a manual edit", models.ErrCannotRevertAction, operationID)
-		}
-		actions, err := s.recordsRepo.GetRecordActionsByOperation(ctx, operationID)
-		if err != nil {
-			return err
-		}
-		if len(actions) == 0 {
-			return fmt.Errorf("%w: operation %v has no record actions", models.ErrCannotRevertAction, operationID)
-		}
-
-		reverts := make([]*models.RecordAction, 0, len(actions))
-		var rekeyed []models.Record
-		revertOpID := uuid.NewV7()
-		for _, a := range actions {
-			history, err := s.recordsRepo.GetRecordActions(ctx, a.RecordID())
-			if err != nil {
-				return err
-			}
-			stack, err := models.NewRecordStack(history)
-			if err != nil {
-				return err
-			}
-			if !stack.IsOnTop(a.Id()) {
-				return fmt.Errorf("%w: record %v was changed after operation %v", models.ErrCannotRevertAction, a.RecordID(), operationID)
-			}
-			data, ok, err := stack.StateBefore(a.Id())
-			if err != nil {
-				return err
-			}
-			if !ok {
-				// стек стал пустым: запись удалена
-				data = a.NewData()
-				now := time.Now()
-				data.SetDeletedAt(&now)
-			}
-			// откат правки, менявшей ключ, возвращает прежний ключ; за это время его могла занять другая запись
-			if data.Key() != a.NewData().Key() {
-				rekeyed = append(rekeyed, *models.NewRecord(a.RecordID(), op.YearName(), data))
-			}
-			id := a.Id()
-			reverts = append(reverts, models.NewRecordAction(uuid.NewV7(), revertOpID, a.RecordID(), &id, data))
-		}
-
-		if err := ensureUniqueKeys(ctx, s.recordsRepo, op.YearName(), rekeyed); err != nil {
-			return fmt.Errorf("%w: %w", models.ErrCannotRevertAction, err)
-		}
-
-		saved, err := s.operationRepo.InsertOperation(ctx, models.NewOperation(revertOpID, op.YearName(), "", models.OperationKindRevert, nil, &operationID))
-		if err != nil {
-			return err
-		}
-		if err := s.recordsRepo.ApplyRecordActions(ctx, reverts); err != nil {
-			return err
-		}
-		res = saved
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return res, nil
+// insertOperation операция правки человеком в году
+func (s *RecordService) insertOperation(ctx context.Context, yearName int) (*models.Operation, error) {
+	return s.operationRepo.InsertOperation(ctx, models.NewOperation(uuid.NewV7(), &yearName, "", models.OperationKindEdit, nil, nil))
 }
