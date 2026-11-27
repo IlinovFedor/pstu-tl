@@ -1337,6 +1337,7 @@ paths:
     post:
       operationId: CreateYear
       summary: Создать новый год
+      description: Номер года занят другим годом, ответ 409 `codeDuplicateYear`.
       tags:
         - Years
       requestBody:
@@ -1363,13 +1364,14 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /years/{yearName}:
+  /years/{yearId}:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
     get:
       operationId: GetYear
       summary: Получить конфиг года
@@ -1395,6 +1397,7 @@ paths:
     put:
       operationId: UpdateYear
       summary: Перезаписать конфиг года
+      description: Новый номер занят другим годом, ответ 409 `codeDuplicateYear`.
       tags:
         - Years
       requestBody:
@@ -1417,6 +1420,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
     delete:
@@ -1438,13 +1443,14 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /years/{yearName}/restore:
+  /years/{yearId}/restore:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
     post:
       summary: Восстановить учебный год
       operationId: RestoreYear
@@ -1470,13 +1476,14 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /years/{yearName}/import:
+  /years/{yearId}/import:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
     post:
       operationId: ImportFile
       summary: Импорт РНК из XLS.
@@ -1596,13 +1603,14 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /years/{yearName}/import/{fileId}:
+  /years/{yearId}/import/{fileId}:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
       - name: fileId
         in: path
         required: true
@@ -1665,13 +1673,14 @@ paths:
           $ref: '#/components/responses/RevertConflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /years/{yearName}/import/{fileId}/download:
+  /years/{yearId}/import/{fileId}/download:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
       - name: fileId
         in: path
         required: true
@@ -1702,13 +1711,14 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /years/{yearName}/import/{fileId}/restore:
+  /years/{yearId}/import/{fileId}/restore:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
       - name: fileId
         in: path
         required: true
@@ -1757,13 +1767,14 @@ paths:
                   - $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /years/{yearName}/export:
+  /years/{yearId}/export:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
     post:
       operationId: ExportFile
       tags:
@@ -1810,13 +1821,14 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /years/{yearName}/export/{fileId}:
+  /years/{yearId}/export/{fileId}:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
       - name: fileId
         in: path
         required: true
@@ -1875,13 +1887,14 @@ paths:
           $ref: '#/components/responses/RevertConflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /years/{yearName}/export/{fileId}/download:
+  /years/{yearId}/export/{fileId}/download:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
       - name: fileId
         in: path
         required: true
@@ -1912,13 +1925,14 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /years/{yearName}/export/{fileId}/restore:
+  /years/{yearId}/export/{fileId}/restore:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
       - name: fileId
         in: path
         required: true
@@ -1955,13 +1969,14 @@ paths:
           $ref: '#/components/responses/RevertConflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /years/{yearName}/reports:
+  /years/{yearId}/reports:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
     post:
       operationId: CreateReports
       tags:
@@ -2057,13 +2072,14 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /years/{yearName}/reports/{fileId}:
+  /years/{yearId}/reports/{fileId}:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
       - name: fileId
         in: path
         required: true
@@ -2122,13 +2138,14 @@ paths:
           $ref: '#/components/responses/RevertConflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /years/{yearName}/reports/{fileId}/download:
+  /years/{yearId}/reports/{fileId}/download:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
       - name: fileId
         in: path
         required: true
@@ -2159,13 +2176,14 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /years/{yearName}/reports/{fileId}/restore:
+  /years/{yearId}/reports/{fileId}/restore:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
       - name: fileId
         in: path
         required: true
@@ -2202,13 +2220,14 @@ paths:
           $ref: '#/components/responses/RevertConflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /years/{yearName}/reports/download-zip:
+  /years/{yearId}/reports/download-zip:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
     get:
       operationId: DownloadReportsZIP
       summary: Скачать файлы отчетов за определенную дату
@@ -2240,24 +2259,26 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /years/{yearName}/autofill:
+  /years/{yearId}/autofill:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
     post:
       operationId: Autofill
       tags:
         - Auto
       summary: Автозаполнение нагрузки с другого года по преподавателям
       parameters:
-        - name: sourceYearName
+        - name: sourceYearId
           in: query
           required: true
           schema:
-            type: integer
+            type: string
+            format: uuid
         - name: teacherIds
           in: query
           required: false
@@ -2286,13 +2307,14 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /years/{yearName}/autoremove:
+  /years/{yearId}/autoremove:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
     post:
       operationId: Autoremove
       tags:
@@ -2321,24 +2343,26 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /years/{yearName}/diff:
+  /years/{yearId}/diff:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
     get:
       operationId: GetDiffs
       tags:
         - Diff
       summary: Сравнительная таблица с другим годом
       parameters:
-        - name: targetYearName
+        - name: targetYearId
           in: query
           required: true
           schema:
-            type: integer
+            type: string
+            format: uuid
       responses:
         '200':
           description: Таблица по (дисциплинам, часам)/преподавателям
@@ -2407,24 +2431,26 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /years/{yearName}/diff/records:
+  /years/{yearId}/diff/records:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
     get:
       operationId: GetDiffsRecords
       tags:
         - Diff
       summary: Записи за оба года по дисциплине
       parameters:
-        - name: targetYearName
+        - name: targetYearId
           in: query
           required: true
           schema:
-            type: integer
+            type: string
+            format: uuid
         - name: disciplineId
           in: query
           required: true
@@ -2467,13 +2493,14 @@ paths:
                     items:
                       $ref: '#/components/schemas/Distribution'
 
-  /years/{yearName}/disciplines:
+  /years/{yearId}/disciplines:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
     get:
       operationId: GetYearDisciplines
       summary: Получить список дисциплин в году
@@ -2551,13 +2578,14 @@ paths:
   #        '500':
   #          $ref: '#/components/responses/InternalServerError'
 
-  /years/{yearName}/disciplines/{disciplineId}:
+  /years/{yearId}/disciplines/{disciplineId}:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
       - name: disciplineId
         in: path
         required: true
@@ -2627,13 +2655,14 @@ paths:
   #        '500':
   #          $ref: '#/components/responses/InternalServerError'
 
-  /years/{yearName}/teachers:
+  /years/{yearId}/teachers:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
     get:
       operationId: GetYearTeachers
       tags:
@@ -2719,13 +2748,14 @@ paths:
   #        '500':
   #          $ref: '#/components/responses/InternalServerError'
 
-  /years/{yearName}/teachers/{teacherId}:
+  /years/{yearId}/teachers/{teacherId}:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
       - name: teacherId
         in: path
         required: true
@@ -2799,13 +2829,14 @@ paths:
   #        '500':
   #          $ref: '#/components/responses/InternalServerError'
 
-  /years/{yearName}/records:
+  /years/{yearId}/records:
     parameters:
-      - name: yearName
+      - name: yearId
         in: path
         required: true
         schema:
-          type: integer
+          type: string
+          format: uuid
     post:
       operationId: CreateRecord
       tags:
@@ -3111,8 +3142,8 @@ paths:
         Обязателен `domain` или `year`, без обоих ответ 400. `id` допустим только вместе с `domain`, иначе 400.
 
         - `domain` - только операции, трогавшие этот домен; в `actions` каждой операции остаются действия этого домена.
-        - `id` - сущность домена (id записи, преподавателя, группы и т.д.); в `actions` только действия над ней.
-        - `year` - операции года. Операции справочников (без года) в выборку по году не входят, их даёт запрос с `domain`.
+        - `id` - сущность домена (для `domain=years` это id года: `?domain=years&id=<yearId>` даёт только изменения года) (id записи, преподавателя, группы и т.д.); в `actions` только действия над ней.
+        - `year` - операции года (uuid года), в том числе изменения самого года (создание, правка ставок, удаление, восстановление). Операции справочников (без года) в выборку по году не входят, их даёт запрос с `domain`.
         - `fileId` - операции файла (импорт, удаление, восстановление).
 
         У каждой операции в ленте первые 50 действий и `actionsTotal` (число действий с учётом фильтров). Остальные: `GET /operations/{operationId}` с `cursor`/`limit`.
@@ -3137,9 +3168,10 @@ paths:
         - name: year
           in: query
           required: false
-          description: Год. Обязателен, если нет `domain`
+          description: Id года. Обязателен, если нет `domain`
           schema:
-            type: integer
+            type: string
+            format: uuid
         - name: fileId
           in: query
           required: false
@@ -3362,6 +3394,7 @@ components:
       properties:
         name:
           type: integer
+          description: Номер года. Пока уникален среди годов, занятый номер это 409 `codeDuplicateYear`
         wageNormalHours:
           type: integer
           description:
@@ -3389,6 +3422,14 @@ components:
     YearResponse:
       description: Модель года для ответов
       allOf:
+        - type: object
+          required:
+            - id
+          properties:
+            id:
+              type: string
+              format: uuid
+              description: Идентификатор года. Все ссылки на год (`yearId`) идут по нему
         - $ref: '#/components/schemas/YearBase'
         - $ref: '#/components/schemas/SoftDeleted'
 
@@ -3943,13 +3984,14 @@ components:
         - type: object
           required:
             - id
-            - yearName
+            - yearId
           properties:
             id:
               type: string
               format: uuid
-            yearName:
-              type: integer
+            yearId:
+              type: string
+              format: uuid
         - $ref: '#/components/schemas/RecordData'
 
     RecordGroupResponse:
@@ -4207,11 +4249,11 @@ components:
       description: |
         Одно изменение любого домена (записи, распределение, файлы, справочники, годы). Все действия (`*Action`) ссылаются на неё по `operationId`; автор (`actorName`) хранится только здесь. Время операции берётся из UUID v7 `id`, он же задаёт порядок операций. Откат идёт по операции целиком (`POST /operations/{operationId}/revert`).
 
-        Операции справочников (факультет, кафедра, специальность, дисциплина, группа, преподаватель) глобальные: у них `yearName = null`. Импорт РНК даёт две операции: справочники (без года) и годовые сущности (файл, записи; с годом и `fileId`).
+        Операции справочников (факультет, кафедра, специальность, дисциплина, группа, преподаватель) глобальные: у них `yearId = null`. Импорт РНК даёт две операции: справочники (без года) и годовые сущности (файл, записи; с годом и `fileId`).
       type: object
       required:
         - id
-        - yearName
+        - yearId
         - actorName
         - kind
         - fileId
@@ -4220,9 +4262,10 @@ components:
         id:
           type: string
           format: uuid
-        yearName:
-          description: Год операции; `null` у операций справочников
-          type: integer
+        yearId:
+          description: Год операции (id года); `null` у операций справочников. Изменения самого года (создание, правка, удаление, восстановление) тоже операции этого года
+          type: string
+          format: uuid
           nullable: true
         actorName:
           description: Имя пользователя, сделавшего изменение
@@ -4607,7 +4650,7 @@ components:
         - domain
         - operationId
         - revertsActionId
-        - yearName
+        - yearId
         - newName
         - newWageNormalHours
         - newExtHourlyWageTier1
@@ -4630,8 +4673,10 @@ components:
           type: string
           format: uuid
           nullable: true
-        yearName:
-          type: integer
+        yearId:
+          description: Id года, к которому относится действие
+          type: string
+          format: uuid
         newName:
           type: integer
         newWageNormalHours:
@@ -4774,6 +4819,7 @@ components:
         - codeInvalidFileData
         - codeDuplicateRecordKey
         - codeDuplicateFileData
+        - codeDuplicateYear
         - codeRevertConflict
         - codeAlreadyReverted
 
