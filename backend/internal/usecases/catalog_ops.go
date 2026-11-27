@@ -10,15 +10,22 @@ import (
 )
 
 // catalogOps операции справочников и годов: каждое изменение это одна операция без года (kind Edit)
-// в одной транзакции. Write-точка домена это Apply*Actions репозитория: жёстких проверок нет.
-// Откат через HistoryService.Revert
+// в одной транзакции под мьютексом справочников. Write-точка домена это Apply*Actions репозитория:
+// жёстких проверок нет. Откат через HistoryService.Revert
 type catalogOps struct {
 	transactor    Transactor
+	locks         *Locks
 	operationRepo OperationRepository
 }
 
-// write создаёт операцию правки без года и выполняет fn с её id в той же транзакции
+func newCatalogOps(transactor Transactor, locks *Locks, operationRepo OperationRepository) catalogOps {
+	return catalogOps{transactor: transactor, locks: locks, operationRepo: operationRepo}
+}
+
+// write под мьютексом справочников создаёт операцию правки без года и выполняет fn с её id в той же транзакции
 func (c catalogOps) write(ctx context.Context, fn func(ctx context.Context, operationID uuid.UUID) error) error {
+	unlock := c.locks.Catalogs()
+	defer unlock()
 	return c.transactor.WithTx(ctx, func(ctx context.Context) error {
 		op, err := c.operationRepo.InsertOperation(ctx,
 			models.NewOperation(uuid.NewV7(), nil, "", models.OperationKindEdit, nil, nil))
@@ -46,10 +53,10 @@ func insertEntity[S any](ctx context.Context, c catalogOps,
 }
 
 // changeEntity читает сущность, меняет её через change и пишет одно действие с новым состоянием
-// под новой операцией
+// под новой операцией. Ошибка change отменяет операцию
 func changeEntity[S any, A any](ctx context.Context, c catalogOps,
 	get func(ctx context.Context) (*S, error),
-	change func(s *S),
+	change func(s *S) error,
 	action func(actionID, operationID uuid.UUID, s *S) *A,
 	apply func(ctx context.Context, actions []*A) error,
 ) (*S, error) {
@@ -59,7 +66,9 @@ func changeEntity[S any, A any](ctx context.Context, c catalogOps,
 		if err != nil {
 			return err
 		}
-		change(s)
+		if err := change(s); err != nil {
+			return err
+		}
 		if err := apply(ctx, []*A{action(uuid.NewV7(), operationID, s)}); err != nil {
 			return err
 		}
@@ -76,4 +85,28 @@ func changeEntity[S any, A any](ctx context.Context, c catalogOps,
 func deletedNow() *time.Time {
 	now := time.Now().UTC()
 	return &now
+}
+
+// setDeleted мягкое удаление (deleted) или восстановление сущности с текущим deletedAt current.
+// Повторное удаление или восстановление живой: models.ErrBadRequest, как у записей
+func setDeleted(current *time.Time, deleted bool, set func(*time.Time)) error {
+	switch {
+	case deleted && current != nil:
+		return fmt.Errorf("%w: already deleted", models.ErrBadRequest)
+	case !deleted && current == nil:
+		return fmt.Errorf("%w: not deleted", models.ErrBadRequest)
+	case deleted:
+		set(deletedNow())
+	default:
+		set(nil)
+	}
+	return nil
+}
+
+// update правка без ошибок для changeEntity
+func update[S any](fn func(s *S)) func(s *S) error {
+	return func(s *S) error {
+		fn(s)
+		return nil
+	}
 }

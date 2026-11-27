@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 	"uuid"
@@ -35,13 +36,17 @@ type txRepo interface {
 	snapshot() func()
 }
 
-// fakeTransactor выполняет fn и при ошибке восстанавливает состояние всех repos
+// fakeTransactor выполняет fn и при ошибке восстанавливает состояние всех repos. Транзакции идут
+// по одной (как SERIALIZABLE): фейки без своих мьютексов безопасны внутри транзакций
 type fakeTransactor struct {
+	mu    sync.Mutex
 	calls int
 	repos []txRepo
 }
 
 func (f *fakeTransactor) WithTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.calls++
 	restores := make([]func(), 0, len(f.repos))
 	for _, r := range f.repos {
@@ -124,10 +129,6 @@ func (f *fakeYearRepo) filterActions(keep func(models.YearAction) bool) []models
 	return sortByID(res)
 }
 
-func (f *fakeYearRepo) GetYearsActions(context.Context) ([]models.YearAction, error) {
-	return f.filterActions(func(models.YearAction) bool { return true }), nil
-}
-
 func (f *fakeYearRepo) GetYearActions(_ context.Context, yearName int) ([]models.YearAction, error) {
 	return f.filterActions(func(a models.YearAction) bool { return a.Name() == yearName }), nil
 }
@@ -205,7 +206,7 @@ func (f *fakeGroupRepo) snapshot() func() {
 	}
 }
 
-func (f *fakeGroupRepo) UpsertStudentGroups(_ context.Context, gs []*models.StudentGroup, operationID uuid.UUID) ([]models.StudentGroup, error) {
+func (f *fakeGroupRepo) UpsertStudentGroups(ctx context.Context, gs []*models.StudentGroup, operation LazyOperation) ([]models.StudentGroup, error) {
 	f.studentCalls++
 	res := make([]models.StudentGroup, 0, len(gs))
 	for _, g := range gs {
@@ -217,14 +218,16 @@ func (f *fakeGroupRepo) UpsertStudentGroups(_ context.Context, gs []*models.Stud
 		if !ok {
 			id = uuid.NewV7()
 			f.studentIDs[k] = id
-			f.create(models.NewStudentGroup(id, k.facultyID, k.specializationID, k.year, k.seq, k.groupType, nil), operationID)
+		}
+		if err := f.upsertOne(ctx, id, models.NewStudentGroup(id, k.facultyID, k.specializationID, k.year, k.seq, k.groupType, nil), operation); err != nil {
+			return nil, err
 		}
 		res = append(res, *f.groups[id].(*models.StudentGroup))
 	}
 	return res, nil
 }
 
-func (f *fakeGroupRepo) UpsertPostgraduateGroups(_ context.Context, gs []*models.PostgraduateGroup, operationID uuid.UUID) ([]models.PostgraduateGroup, error) {
+func (f *fakeGroupRepo) UpsertPostgraduateGroups(ctx context.Context, gs []*models.PostgraduateGroup, operation LazyOperation) ([]models.PostgraduateGroup, error) {
 	f.postgraduateCalls++
 	res := make([]models.PostgraduateGroup, 0, len(gs))
 	for _, g := range gs {
@@ -236,11 +239,33 @@ func (f *fakeGroupRepo) UpsertPostgraduateGroups(_ context.Context, gs []*models
 		if !ok {
 			id = uuid.NewV7()
 			f.postgraduateIDs[k] = id
-			f.create(models.NewPostgraduateGroup(id, k.specializationID, k.departmentID, k.snr, k.year, nil), operationID)
+		}
+		if err := f.upsertOne(ctx, id, models.NewPostgraduateGroup(id, k.specializationID, k.departmentID, k.snr, k.year, nil), operation); err != nil {
+			return nil, err
 		}
 		res = append(res, *f.groups[id].(*models.PostgraduateGroup))
 	}
 	return res, nil
+}
+
+// upsertOne создаёт группу fresh с id или восстанавливает удалённую; живую не трогает
+func (f *fakeGroupRepo) upsertOne(ctx context.Context, id uuid.UUID, fresh models.Group, operation LazyOperation) error {
+	cur, ok := f.groups[id]
+	if ok && cur.DeletedAt() == nil {
+		return nil
+	}
+	opID, err := operation(ctx)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		f.create(fresh, opID)
+		return nil
+	}
+	restored := models.GroupWithDeletedAt(cur, nil)
+	f.groups[id] = restored
+	f.actions = append(f.actions, *models.NewGroupActionOf(uuid.NewV7(), opID, nil, restored))
+	return nil
 }
 
 func (f *fakeGroupRepo) GetGroup(_ context.Context, id uuid.UUID) (models.Group, error) {
@@ -275,9 +300,8 @@ func (f *fakeGroupRepo) GetGroups(_ context.Context, showDeleted bool) ([]models
 
 type fakeFileImportRepo struct {
 	FileImportRepository
-	byHashCalls int
-	files       map[uuid.UUID]models.FileImport
-	actions     []models.FileImportAction
+	files   map[uuid.UUID]models.FileImport
+	actions []models.FileImportAction
 }
 
 func newFakeFileImportRepo() *fakeFileImportRepo {
@@ -285,15 +309,36 @@ func newFakeFileImportRepo() *fakeFileImportRepo {
 }
 
 func (f *fakeFileImportRepo) snapshot() func() {
-	saved := fakeFileImportRepo{byHashCalls: f.byHashCalls, files: maps.Clone(f.files), actions: slices.Clone(f.actions)}
-	return func() { f.byHashCalls, f.files, f.actions = saved.byHashCalls, saved.files, saved.actions }
+	saved := fakeFileImportRepo{files: maps.Clone(f.files), actions: slices.Clone(f.actions)}
+	return func() { f.files, f.actions = saved.files, saved.actions }
 }
 
 func (f *fakeFileImportRepo) InsertFileImport(_ context.Context, fi models.FileImport) error {
 	if _, ok := f.files[fi.Id()]; ok {
 		return fmt.Errorf("fake: file %v already exists", fi.Id())
 	}
-	f.files[fi.Id()] = fi
+	next := maps.Clone(f.files)
+	next[fi.Id()] = fi
+	if err := checkFileHashes(next, []uuid.UUID{fi.Id()}); err != nil {
+		return err
+	}
+	f.files = next
+	return nil
+}
+
+// checkFileHashes эмулирует частичный unique-индекс (year, hash) WHERE deleted_at IS NULL на файлах changed
+func checkFileHashes(files map[uuid.UUID]models.FileImport, changed []uuid.UUID) error {
+	for _, id := range changed {
+		fi := files[id]
+		if fi.DeletedAt() != nil {
+			continue
+		}
+		for otherID, other := range files {
+			if otherID != id && other.DeletedAt() == nil && other.YearName() == fi.YearName() && other.Hash() == fi.Hash() {
+				return fmt.Errorf("fake: %w: files %v and %v", models.ErrDuplicateFileData, id, otherID)
+			}
+		}
+	}
 	return nil
 }
 
@@ -305,26 +350,25 @@ func (f *fakeFileImportRepo) GetFileImport(_ context.Context, id uuid.UUID) (*mo
 	return &fi, nil
 }
 
-func (f *fakeFileImportRepo) GetFileImportByHash(_ context.Context, yearName int, hash string) (*models.FileImport, error) {
-	f.byHashCalls++
-	for _, fi := range f.files {
-		if fi.YearName() == yearName && fi.Hash() == hash && fi.DeletedAt() == nil {
-			return &fi, nil
-		}
-	}
-	return nil, models.ErrFileNotFound
-}
-
 func (f *fakeFileImportRepo) ApplyFileImportActions(_ context.Context, actions []*models.FileImportAction) error {
 	for _, a := range actions {
 		if _, ok := f.files[a.FileImportID()]; !ok {
 			return fmt.Errorf("fake: %w: %v", models.ErrFileNotFound, a.FileImportID())
 		}
 	}
+	next := maps.Clone(f.files)
+	changed := make([]uuid.UUID, 0, len(actions))
 	for _, a := range actions {
-		fi := f.files[a.FileImportID()]
+		fi := next[a.FileImportID()]
 		fi.SetDeletedAt(a.NewDeletedAt())
-		f.files[a.FileImportID()] = fi
+		next[a.FileImportID()] = fi
+		changed = append(changed, a.FileImportID())
+	}
+	if err := checkFileHashes(next, changed); err != nil {
+		return err
+	}
+	f.files = next
+	for _, a := range actions {
 		f.actions = append(f.actions, *a)
 	}
 	return nil
@@ -335,16 +379,6 @@ func (f *fakeFileImportRepo) GetFilesImportsByYearName(_ context.Context, showDe
 	for _, fi := range f.files {
 		if fi.YearName() == yearName && (showDeleted || fi.DeletedAt() == nil) {
 			res = append(res, fi)
-		}
-	}
-	return sortByID(res), nil
-}
-
-func (f *fakeFileImportRepo) GetFilesImportsActionsByYearName(_ context.Context, yearName int) ([]models.FileImportAction, error) {
-	var res []models.FileImportAction
-	for _, a := range f.actions {
-		if f.files[a.FileImportID()].YearName() == yearName {
-			res = append(res, a)
 		}
 	}
 	return sortByID(res), nil
@@ -374,7 +408,11 @@ func (f *fakeFileImportRepo) GetFileImportActionsByOperation(_ context.Context, 
 
 type fakeOperationRepo struct {
 	OperationRepository
+	// mu: GetOperation читают и вне транзакции (до блокировки области)
+	mu         sync.Mutex
 	operations map[uuid.UUID]models.Operation
+	// domains действия операций для фильтра ленты по домену и сущности
+	domains []HistoryDomain
 }
 
 func newFakeOperationRepo() *fakeOperationRepo {
@@ -382,13 +420,29 @@ func newFakeOperationRepo() *fakeOperationRepo {
 }
 
 func (f *fakeOperationRepo) snapshot() func() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	saved := maps.Clone(f.operations)
-	return func() { f.operations = saved }
+	return func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.operations = saved
+	}
 }
 
+// InsertOperation эмулирует unique-индекс на reverts_operation_id
 func (f *fakeOperationRepo) InsertOperation(_ context.Context, op *models.Operation) (*models.Operation, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if _, ok := f.operations[op.Id()]; ok {
 		return nil, fmt.Errorf("fake: operation %v already exists", op.Id())
+	}
+	if reverts := op.RevertsOperationID(); reverts != nil {
+		for _, other := range f.operations {
+			if r := other.RevertsOperationID(); r != nil && *r == *reverts {
+				return nil, models.NewAlreadyReverted(other.Id())
+			}
+		}
 	}
 	saved := models.NewOperation(op.Id(), op.YearName(), fakeActorName, op.Kind(), op.FileID(), op.RevertsOperationID())
 	f.operations[op.Id()] = *saved
@@ -396,6 +450,8 @@ func (f *fakeOperationRepo) InsertOperation(_ context.Context, op *models.Operat
 }
 
 func (f *fakeOperationRepo) GetOperation(_ context.Context, id uuid.UUID) (*models.Operation, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	op, ok := f.operations[id]
 	if !ok {
 		return nil, models.ErrUnknownOperation
@@ -403,7 +459,61 @@ func (f *fakeOperationRepo) GetOperation(_ context.Context, id uuid.UUID) (*mode
 	return &op, nil
 }
 
+func (f *fakeOperationRepo) GetOperations(ctx context.Context, filter OperationFilter) ([]models.Operation, error) {
+	f.mu.Lock()
+	all := sortByID(slices.Collect(maps.Values(f.operations)))
+	f.mu.Unlock()
+	slices.Reverse(all)
+
+	var res []models.Operation
+	for _, op := range all {
+		if len(res) == filter.Limit {
+			break
+		}
+		y, file := op.YearName(), op.FileID()
+		switch {
+		case filter.Cursor != nil && op.Id().Compare(*filter.Cursor) >= 0,
+			filter.YearName != nil && (y == nil || *y != *filter.YearName),
+			filter.FileID != nil && (file == nil || *file != *filter.FileID):
+			continue
+		}
+		if filter.Domain != nil {
+			ok, err := f.touches(ctx, op.Id(), *filter.Domain, filter.EntityID)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				continue
+			}
+		}
+		res = append(res, op)
+	}
+	return res, nil
+}
+
+// touches есть ли у операции действия домена (и сущности entityID, если задана)
+func (f *fakeOperationRepo) touches(ctx context.Context, opID uuid.UUID, domain models.Domain, entityID *uuid.UUID) (bool, error) {
+	for _, d := range f.domains {
+		if d.Domain() != domain {
+			continue
+		}
+		actions, err := d.OperationActions(ctx, opID)
+		if err != nil {
+			return false, err
+		}
+		for _, a := range actions {
+			if entityID == nil || a.EntityID == *entityID {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// GetOperationsByYear операции года по возрастанию id (для тестов)
 func (f *fakeOperationRepo) GetOperationsByYear(_ context.Context, yearName int) ([]models.Operation, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	var res []models.Operation
 	for _, op := range f.operations {
 		if y := op.YearName(); y != nil && *y == yearName {
@@ -413,7 +523,10 @@ func (f *fakeOperationRepo) GetOperationsByYear(_ context.Context, yearName int)
 	return sortByID(res), nil
 }
 
+// GetOperationsByFile операции файла по возрастанию id (для тестов)
 func (f *fakeOperationRepo) GetOperationsByFile(_ context.Context, fileID uuid.UUID) ([]models.Operation, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	var res []models.Operation
 	for _, op := range f.operations {
 		if id := op.FileID(); id != nil && *id == fileID {
@@ -464,14 +577,35 @@ func (f *fakeRecordsRepo) GetRecord(_ context.Context, id uuid.UUID) (*models.Re
 
 func (f *fakeRecordsRepo) InsertRecords(_ context.Context, records []*models.Record, operationID uuid.UUID) error {
 	f.insertCalls++
+	next := maps.Clone(f.records)
+	changed := make([]uuid.UUID, 0, len(records))
 	for _, r := range records {
 		if _, ok := f.records[r.Id()]; ok {
 			return fmt.Errorf("fake: record %v already exists", r.Id())
 		}
+		next[r.Id()] = *r
+		changed = append(changed, r.Id())
 	}
+	if err := checkRecordKeys(next, changed); err != nil {
+		return err
+	}
+	f.records = next
 	for _, r := range records {
-		f.records[r.Id()] = *r
 		f.actions = append(f.actions, *models.NewRecordAction(uuid.NewV7(), operationID, r.Id(), nil, r.Data()))
+	}
+	return nil
+}
+
+// checkRecordKeys эмулирует unique-индекс ключа записи в году (живые и удалённые) по итоговому
+// состоянию вызова: ключ записей changed не занят другой записью года
+func checkRecordKeys(records map[uuid.UUID]models.Record, changed []uuid.UUID) error {
+	for _, id := range changed {
+		r := records[id]
+		for otherID, other := range records {
+			if otherID != id && other.YearName() == r.YearName() && other.Key() == r.Key() {
+				return fmt.Errorf("fake: %w: records %v and %v", models.ErrDuplicateRecordKey, id, otherID)
+			}
+		}
 	}
 	return nil
 }
@@ -483,10 +617,19 @@ func (f *fakeRecordsRepo) ApplyRecordActions(_ context.Context, actions []*model
 			return fmt.Errorf("fake: %w: %v", models.ErrUnknownRecord, a.RecordID())
 		}
 	}
+	next := maps.Clone(f.records)
+	changed := make([]uuid.UUID, 0, len(actions))
 	for _, a := range actions {
-		r := f.records[a.RecordID()]
+		r := next[a.RecordID()]
 		r.SetData(a.NewData())
-		f.records[a.RecordID()] = r
+		next[a.RecordID()] = r
+		changed = append(changed, a.RecordID())
+	}
+	if err := checkRecordKeys(next, changed); err != nil {
+		return err
+	}
+	f.records = next
+	for _, a := range actions {
 		f.actions = append(f.actions, *a)
 	}
 	return nil
@@ -506,8 +649,8 @@ func (f *fakeRecordsRepo) GetRecordActions(_ context.Context, recordID uuid.UUID
 	return f.filterActions(func(a models.RecordAction) bool { return a.RecordID() == recordID }), nil
 }
 
-func (f *fakeRecordsRepo) GetRecordsActionsByYear(_ context.Context, yearName int) ([]models.RecordAction, error) {
-	return f.filterActions(func(a models.RecordAction) bool { return f.records[a.RecordID()].YearName() == yearName }), nil
+func (f *fakeRecordsRepo) GetRecordActionsByRecords(_ context.Context, recordIDs []uuid.UUID) ([]models.RecordAction, error) {
+	return f.filterActions(func(a models.RecordAction) bool { return slices.Contains(recordIDs, a.RecordID()) }), nil
 }
 
 func (f *fakeRecordsRepo) GetRecordActionsByOperation(_ context.Context, operationID uuid.UUID) ([]models.RecordAction, error) {
@@ -580,14 +723,8 @@ func (f *fakeDistributionRepo) filterActions(keep func(models.DistributionAction
 	return sortByID(res)
 }
 
-func (f *fakeDistributionRepo) GetDistributionActions(_ context.Context, recordID uuid.UUID) ([]models.DistributionAction, error) {
-	return f.filterActions(func(a models.DistributionAction) bool { return a.RecordID() == recordID }), nil
-}
-
-func (f *fakeDistributionRepo) GetDistributionsActionsByYear(_ context.Context, yearName int) ([]models.DistributionAction, error) {
-	return f.filterActions(func(a models.DistributionAction) bool {
-		return f.records.records[a.RecordID()].YearName() == yearName
-	}), nil
+func (f *fakeDistributionRepo) GetDistributionActionsByRecords(_ context.Context, recordIDs []uuid.UUID) ([]models.DistributionAction, error) {
+	return f.filterActions(func(a models.DistributionAction) bool { return slices.Contains(recordIDs, a.RecordID()) }), nil
 }
 
 func (f *fakeDistributionRepo) GetDistributionActionsByOperation(_ context.Context, operationID uuid.UUID) ([]models.DistributionAction, error) {
@@ -628,6 +765,7 @@ func (f *fakeStorage) DeleteFile(id uuid.UUID) error {
 // fakes все фейки, связанные одной транзакцией
 type fakes struct {
 	tx              *fakeTransactor
+	locks           *Locks
 	years           *fakeYearRepo
 	files           *fakeFileImportRepo
 	exports         *fakeFileExportRepo
@@ -661,26 +799,34 @@ func newFakes(yearNames ...int) *fakes {
 		distributions:   newFakeDistributionRepo(records),
 		operations:      newFakeOperationRepo(),
 		storage:         newFakeStorage(),
+		locks:           NewLocks(),
 	}
 	f.tx = &fakeTransactor{repos: []txRepo{
 		f.years, f.files, f.exports, f.reports, f.teachers, f.disciplines, f.faculties, f.specializations, f.departments,
 		f.groups, f.records, f.distributions, f.operations,
 	}}
+	f.operations.domains = f.historyDomains()
 	return f
+}
+
+// historyDomains все домены поверх фейков
+func (f *fakes) historyDomains() []HistoryDomain {
+	return []HistoryDomain{
+		NewRecordHistory(f.records), NewDistributionHistory(f.distributions), NewFileImportHistory(f.files),
+		NewFacultyHistory(f.faculties), NewDepartmentHistory(f.departments), NewDisciplineHistory(f.disciplines),
+		NewSpecializationHistory(f.specializations), NewGroupHistory(f.groups), NewTeacherHistory(f.teachers),
+		NewYearHistory(f.years), NewFileExportHistory(f.exports), NewFileReportHistory(f.reports),
+	}
 }
 
 // historyService ядро отката поверх фейков со всеми доменами
 func (f *fakes) historyService() *HistoryService {
-	return NewHistoryService(f.tx, f.operations,
-		NewRecordHistory(f.records), NewDistributionHistory(f.distributions), NewFileImportHistory(f.files),
-		NewFacultyHistory(f.faculties), NewDepartmentHistory(f.departments), NewDisciplineHistory(f.disciplines),
-		NewSpecializationHistory(f.specializations), NewGroupHistory(f.groups), NewTeacherHistory(f.teachers),
-		NewYearHistory(f.years), NewFileExportHistory(f.exports), NewFileReportHistory(f.reports))
+	return NewHistoryService(f.tx, f.operations, f.locks, f.historyDomains()...)
 }
 
 // fileImportService сервис импорта поверх фейков
 func (f *fakes) fileImportService(history *HistoryService) *FileImportService {
-	return NewFileImportService(f.tx, f.years, f.files, f.disciplines, f.faculties, f.specializations,
+	return NewFileImportService(f.tx, f.locks, f.years, f.files, f.disciplines, f.faculties, f.specializations,
 		f.departments, f.groups, f.records, f.operations, f.storage, history)
 }
 

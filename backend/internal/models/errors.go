@@ -63,7 +63,32 @@ var (
 
 	// ErrRevertConflict сущности операции меняли после неё; приходит обёрнутым в *RevertConflict
 	ErrRevertConflict = errors.New("revert conflict")
+
+	// ErrAlreadyReverted у операции уже есть откат; приходит обёрнутым в *AlreadyReverted
+	ErrAlreadyReverted = errors.New("operation is already reverted")
 )
+
+// AlreadyReverted у операции может быть только один откат (уникальный индекс на reverts_operation_id).
+// Его возвращает OperationRepository.InsertOperation. errors.Is(err, ErrAlreadyReverted) истинно,
+// errors.As достаёт id операции, которая уже откатила ту же операцию
+type AlreadyReverted struct {
+	revertedBy uuid.UUID
+}
+
+func NewAlreadyReverted(revertedBy uuid.UUID) *AlreadyReverted {
+	return &AlreadyReverted{revertedBy: revertedBy}
+}
+
+// RevertedBy id существующей операции отката
+func (a *AlreadyReverted) RevertedBy() uuid.UUID {
+	return a.revertedBy
+}
+
+func (a *AlreadyReverted) Error() string {
+	return fmt.Sprintf("%v by operation %v", ErrAlreadyReverted, a.revertedBy)
+}
+
+func (a *AlreadyReverted) Unwrap() error { return ErrAlreadyReverted }
 
 // RevertConflict откат без force отклонён: сущности операции меняли более поздние операции.
 // errors.Is(err, ErrRevertConflict) истинно, errors.As достаёт список операций

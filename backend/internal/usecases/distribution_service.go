@@ -29,19 +29,20 @@ type DistributionBatch struct {
 	SetIsError *bool
 }
 
-// DistributionService распределение часов записей по преподавателям. Каждый вызов это одна Operation;
-// откат через HistoryService.Revert.
+// DistributionService распределение часов записей по преподавателям. Каждый вызов это одна Operation
+// под мьютексом года; откат через HistoryService.Revert.
 // Права (IsAdminOrEditor) проверяет вызывающий слой. Записи сервис не меняет.
 // Часы больше плана и распределение на удалённой записи разрешены
 type DistributionService struct {
 	transactor       Transactor
+	locks            *Locks
 	recordsRepo      RecordsRepository
 	distributionRepo DistributionRepository
 	operationRepo    OperationRepository
 }
 
-func NewDistributionService(transactor Transactor, recordsRepo RecordsRepository, distributionRepo DistributionRepository, operationRepo OperationRepository) *DistributionService {
-	return &DistributionService{transactor: transactor, recordsRepo: recordsRepo, distributionRepo: distributionRepo, operationRepo: operationRepo}
+func NewDistributionService(transactor Transactor, locks *Locks, recordsRepo RecordsRepository, distributionRepo DistributionRepository, operationRepo OperationRepository) *DistributionService {
+	return &DistributionService{transactor: transactor, locks: locks, recordsRepo: recordsRepo, distributionRepo: distributionRepo, operationRepo: operationRepo}
 }
 
 // GetDistribution распределение записи; пустое, если его ещё нет
@@ -57,20 +58,18 @@ func (s *DistributionService) GetDistributions(ctx context.Context, yearName int
 	return s.distributionRepo.GetDistributionsByYear(ctx, yearName)
 }
 
-func (s *DistributionService) GetHistory(ctx context.Context, recordID uuid.UUID) ([]models.DistributionAction, error) {
-	return s.distributionRepo.GetDistributionActions(ctx, recordID)
-}
-
-func (s *DistributionService) GetHistoryByYear(ctx context.Context, yearName int) ([]models.DistributionAction, error) {
-	return s.distributionRepo.GetDistributionsActionsByYear(ctx, yearName)
-}
-
 // SetDistribution перезаписывает распределение записи целиком
 func (s *DistributionService) SetDistribution(ctx context.Context,
 	recordID uuid.UUID, teachersHours map[models.RecordType][]models.TeacherHours, isError bool,
 ) (*models.Distribution, error) {
+	unlock, err := s.lockRecordYear(ctx, recordID)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+
 	var res *models.Distribution
-	err := s.transactor.WithTx(ctx, func(ctx context.Context) error {
+	err = s.transactor.WithTx(ctx, func(ctx context.Context) error {
 		record, err := s.recordsRepo.GetRecord(ctx, recordID)
 		if err != nil {
 			return err
@@ -104,8 +103,15 @@ func (s *DistributionService) BatchEdit(ctx context.Context, batch DistributionB
 		return nil, fmt.Errorf("%w: cannot assign and clear in one batch", models.ErrBadRequest)
 	}
 
+	// год первой записи; записи из других лет отклоняются в транзакции
+	unlock, err := s.lockRecordYear(ctx, batch.Targets[0].RecordID)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+
 	var res *models.Operation
-	err := s.transactor.WithTx(ctx, func(ctx context.Context) error {
+	err = s.transactor.WithTx(ctx, func(ctx context.Context) error {
 		// цели по записям в порядке первого появления
 		var order []uuid.UUID
 		types := map[uuid.UUID][]models.RecordType{}
@@ -174,4 +180,13 @@ func (s *DistributionService) BatchEdit(ctx context.Context, batch DistributionB
 		return nil, err
 	}
 	return res, nil
+}
+
+// lockRecordYear берёт мьютекс года записи (год записи не меняется)
+func (s *DistributionService) lockRecordYear(ctx context.Context, recordID uuid.UUID) (func(), error) {
+	record, err := s.recordsRepo.GetRecord(ctx, recordID)
+	if err != nil {
+		return nil, err
+	}
+	return s.locks.Year(record.YearName()), nil
 }

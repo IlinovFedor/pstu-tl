@@ -94,8 +94,6 @@ func (l *fakeEntityLog[S, A]) filter(keep func(A) bool) []A {
 	return sortByID(res)
 }
 
-func (l *fakeEntityLog[S, A]) all() []A { return l.filter(func(A) bool { return true }) }
-
 func (l *fakeEntityLog[S, A]) byEntity(id uuid.UUID) []A {
 	return l.filter(func(a A) bool { return l.entityID(a) == id })
 }
@@ -108,17 +106,20 @@ func (l *fakeEntityLog[S, A]) byOperation(operationID uuid.UUID) []A {
 type fakeNamed[S any, A models.StackAction] struct {
 	nameIDs
 	*fakeEntityLog[S, A]
-	name    func(S) string
+	name      func(S) string
+	deletedAt func(S) *time.Time
+	// created действие создания (и восстановления при upsert): имя и deletedAt = nil
 	created func(id, operationID uuid.UUID, name string) A
 }
 
 func newFakeNamed[S any, A models.StackAction](unknown error, entityID, operationID func(A) uuid.UUID, state func(A) S,
-	name func(S) string, created func(id, operationID uuid.UUID, name string) A,
+	name func(S) string, deletedAt func(S) *time.Time, created func(id, operationID uuid.UUID, name string) A,
 ) fakeNamed[S, A] {
 	return fakeNamed[S, A]{
 		nameIDs:       newNameIDs(),
 		fakeEntityLog: newFakeEntityLog(unknown, entityID, operationID, func(_ S, a A) S { return state(a) }),
 		name:          name,
+		deletedAt:     deletedAt,
 		created:       created,
 	}
 }
@@ -128,13 +129,25 @@ func (f *fakeNamed[S, A]) snapshot() func() {
 	return func() { restoreIDs(); restoreLog() }
 }
 
-func (f *fakeNamed[S, A]) upsert(items []*S, operationID uuid.UUID) ([]S, error) {
+// upsert отсутствующие создаёт, удалённые восстанавливает (тот же id); операцию берёт, только если пишет
+func (f *fakeNamed[S, A]) upsert(ctx context.Context, items []*S, operation LazyOperation) ([]S, error) {
 	f.calls++
 	res := make([]S, 0, len(items))
 	for _, item := range items {
-		id := f.id(f.name(*item))
-		if _, ok := f.items[id]; !ok {
-			if _, err := f.insert(f.created(id, operationID, f.name(*item))); err != nil {
+		name := f.name(*item)
+		id := f.id(name)
+		cur, ok := f.items[id]
+		if !ok || f.deletedAt(cur) != nil {
+			opID, err := operation(ctx)
+			if err != nil {
+				return nil, err
+			}
+			a := f.created(id, opID, name)
+			if !ok {
+				if _, err := f.insert(a); err != nil {
+					return nil, err
+				}
+			} else if err := f.apply([]*A{&a}); err != nil {
 				return nil, err
 			}
 		}
@@ -162,13 +175,13 @@ type fakeFacultyRepo struct {
 func newFakeFacultyRepo() *fakeFacultyRepo {
 	return &fakeFacultyRepo{fakeNamed: newFakeNamed(errFakeUnknownFaculty,
 		models.FacultyAction.FacultyID, models.FacultyAction.OperationID, models.FacultyAction.NewFaculty,
-		models.Faculty.Name, func(id, opID uuid.UUID, name string) models.FacultyAction {
+		models.Faculty.Name, func(v models.Faculty) *time.Time { return v.DeletedAt() }, func(id, opID uuid.UUID, name string) models.FacultyAction {
 			return *models.NewFacultyAction(uuid.NewV7(), opID, nil, id, name, nil)
 		})}
 }
 
-func (f *fakeFacultyRepo) UpsertFaculties(_ context.Context, items []*models.Faculty, opID uuid.UUID) ([]models.Faculty, error) {
-	return f.upsert(items, opID)
+func (f *fakeFacultyRepo) UpsertFaculties(ctx context.Context, items []*models.Faculty, operation LazyOperation) ([]models.Faculty, error) {
+	return f.upsert(ctx, items, operation)
 }
 
 func (f *fakeFacultyRepo) InsertFaculty(_ context.Context, v *models.Faculty, opID uuid.UUID) (*models.Faculty, error) {
@@ -185,10 +198,6 @@ func (f *fakeFacultyRepo) GetFaculties(_ context.Context, showDeleted bool) ([]m
 
 func (f *fakeFacultyRepo) ApplyFacultyActions(_ context.Context, actions []*models.FacultyAction) error {
 	return f.apply(actions)
-}
-
-func (f *fakeFacultyRepo) GetFacultiesActions(context.Context) ([]models.FacultyAction, error) {
-	return f.all(), nil
 }
 
 func (f *fakeFacultyRepo) GetFacultyActions(_ context.Context, id uuid.UUID) ([]models.FacultyAction, error) {
@@ -209,13 +218,13 @@ type fakeDepartmentRepo struct {
 func newFakeDepartmentRepo() *fakeDepartmentRepo {
 	return &fakeDepartmentRepo{fakeNamed: newFakeNamed(models.ErrUnknownDepartment,
 		models.DepartmentAction.DepartmentID, models.DepartmentAction.OperationID, models.DepartmentAction.NewDepartment,
-		models.Department.Name, func(id, opID uuid.UUID, name string) models.DepartmentAction {
+		models.Department.Name, func(v models.Department) *time.Time { return v.DeletedAt() }, func(id, opID uuid.UUID, name string) models.DepartmentAction {
 			return *models.NewDepartmentAction(uuid.NewV7(), opID, nil, id, name, nil)
 		})}
 }
 
-func (f *fakeDepartmentRepo) UpsertDepartments(_ context.Context, items []*models.Department, opID uuid.UUID) ([]models.Department, error) {
-	return f.upsert(items, opID)
+func (f *fakeDepartmentRepo) UpsertDepartments(ctx context.Context, items []*models.Department, operation LazyOperation) ([]models.Department, error) {
+	return f.upsert(ctx, items, operation)
 }
 
 func (f *fakeDepartmentRepo) InsertDepartment(_ context.Context, v *models.Department, opID uuid.UUID) (*models.Department, error) {
@@ -232,10 +241,6 @@ func (f *fakeDepartmentRepo) GetDepartments(_ context.Context, showDeleted bool)
 
 func (f *fakeDepartmentRepo) ApplyDepartmentActions(_ context.Context, actions []*models.DepartmentAction) error {
 	return f.apply(actions)
-}
-
-func (f *fakeDepartmentRepo) GetDepartmentsActions(context.Context) ([]models.DepartmentAction, error) {
-	return f.all(), nil
 }
 
 func (f *fakeDepartmentRepo) GetDepartmentActions(_ context.Context, id uuid.UUID) ([]models.DepartmentAction, error) {
@@ -256,13 +261,13 @@ type fakeDisciplineRepo struct {
 func newFakeDisciplineRepo() *fakeDisciplineRepo {
 	return &fakeDisciplineRepo{fakeNamed: newFakeNamed(models.ErrUnknownDiscipline,
 		models.DisciplineAction.DisciplineID, models.DisciplineAction.OperationID, models.DisciplineAction.NewDiscipline,
-		models.Discipline.Name, func(id, opID uuid.UUID, name string) models.DisciplineAction {
+		models.Discipline.Name, func(v models.Discipline) *time.Time { return v.DeletedAt() }, func(id, opID uuid.UUID, name string) models.DisciplineAction {
 			return *models.NewDisciplineAction(uuid.NewV7(), opID, nil, id, name, nil)
 		})}
 }
 
-func (f *fakeDisciplineRepo) UpsertDisciplines(_ context.Context, items []*models.Discipline, opID uuid.UUID) ([]models.Discipline, error) {
-	return f.upsert(items, opID)
+func (f *fakeDisciplineRepo) UpsertDisciplines(ctx context.Context, items []*models.Discipline, operation LazyOperation) ([]models.Discipline, error) {
+	return f.upsert(ctx, items, operation)
 }
 
 func (f *fakeDisciplineRepo) InsertDiscipline(_ context.Context, v *models.Discipline, opID uuid.UUID) (*models.Discipline, error) {
@@ -279,10 +284,6 @@ func (f *fakeDisciplineRepo) GetDisciplines(_ context.Context, showDeleted bool)
 
 func (f *fakeDisciplineRepo) ApplyDisciplineActions(_ context.Context, actions []*models.DisciplineAction) error {
 	return f.apply(actions)
-}
-
-func (f *fakeDisciplineRepo) GetDisciplinesActions(context.Context) ([]models.DisciplineAction, error) {
-	return f.all(), nil
 }
 
 func (f *fakeDisciplineRepo) GetDisciplineActions(_ context.Context, id uuid.UUID) ([]models.DisciplineAction, error) {
@@ -303,13 +304,13 @@ type fakeSpecializationRepo struct {
 func newFakeSpecializationRepo() *fakeSpecializationRepo {
 	return &fakeSpecializationRepo{fakeNamed: newFakeNamed(errFakeUnknownSpecialization,
 		models.SpecializationAction.SpecializationID, models.SpecializationAction.OperationID, models.SpecializationAction.NewSpecialization,
-		models.Specialization.Name, func(id, opID uuid.UUID, name string) models.SpecializationAction {
+		models.Specialization.Name, func(v models.Specialization) *time.Time { return v.DeletedAt() }, func(id, opID uuid.UUID, name string) models.SpecializationAction {
 			return *models.NewSpecializationAction(uuid.NewV7(), opID, nil, id, name, nil)
 		})}
 }
 
-func (f *fakeSpecializationRepo) UpsertSpecializations(_ context.Context, items []*models.Specialization, opID uuid.UUID) ([]models.Specialization, error) {
-	return f.upsert(items, opID)
+func (f *fakeSpecializationRepo) UpsertSpecializations(ctx context.Context, items []*models.Specialization, operation LazyOperation) ([]models.Specialization, error) {
+	return f.upsert(ctx, items, operation)
 }
 
 func (f *fakeSpecializationRepo) InsertSpecialization(_ context.Context, v *models.Specialization, opID uuid.UUID) (*models.Specialization, error) {
@@ -326,10 +327,6 @@ func (f *fakeSpecializationRepo) GetSpecializations(_ context.Context, showDelet
 
 func (f *fakeSpecializationRepo) ApplySpecializationActions(_ context.Context, actions []*models.SpecializationAction) error {
 	return f.apply(actions)
-}
-
-func (f *fakeSpecializationRepo) GetSpecializationsActions(context.Context) ([]models.SpecializationAction, error) {
-	return f.all(), nil
 }
 
 func (f *fakeSpecializationRepo) GetSpecializationActions(_ context.Context, id uuid.UUID) ([]models.SpecializationAction, error) {
@@ -371,10 +368,6 @@ func (f *fakeTeacherRepo) GetTeachers(_ context.Context, showDeleted bool) ([]mo
 
 func (f *fakeTeacherRepo) ApplyTeacherActions(_ context.Context, actions []*models.TeacherAction) error {
 	return f.apply(actions)
-}
-
-func (f *fakeTeacherRepo) GetTeachersActions(context.Context) ([]models.TeacherAction, error) {
-	return f.all(), nil
 }
 
 func (f *fakeTeacherRepo) GetTeacherActions(_ context.Context, id uuid.UUID) ([]models.TeacherAction, error) {

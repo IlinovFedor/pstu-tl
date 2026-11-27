@@ -26,18 +26,22 @@ type catEnv struct {
 }
 
 func newCatEnv() *catEnv {
-	f := newFakes()
+	return newCatEnvOn(newFakes())
+}
+
+// newCatEnvOn сервисы справочников поверх общих фейков f
+func newCatEnvOn(f *fakes) *catEnv {
 	return &catEnv{
 		f:               f,
 		ctx:             context.Background(),
 		history:         f.historyService(),
-		faculties:       NewFacultyService(f.tx, f.operations, f.faculties),
-		departments:     NewDepartmentService(f.tx, f.operations, f.departments),
-		disciplines:     NewDisciplineService(f.tx, f.operations, f.disciplines),
-		specializations: NewSpecializationService(f.tx, f.operations, f.specializations),
-		teachers:        NewTeacherService(f.tx, f.operations, f.teachers),
-		groups:          NewGroupService(f.tx, f.operations, f.groups),
-		years:           NewYearService(f.tx, f.operations, f.years),
+		faculties:       NewFacultyService(f.tx, f.locks, f.operations, f.faculties),
+		departments:     NewDepartmentService(f.tx, f.locks, f.operations, f.departments),
+		disciplines:     NewDisciplineService(f.tx, f.locks, f.operations, f.disciplines),
+		specializations: NewSpecializationService(f.tx, f.locks, f.operations, f.specializations),
+		teachers:        NewTeacherService(f.tx, f.locks, f.operations, f.teachers),
+		groups:          NewGroupService(f.tx, f.locks, f.operations, f.groups),
+		years:           NewYearService(f.tx, f.locks, f.operations, f.years),
 	}
 }
 
@@ -298,7 +302,7 @@ func TestCatalogs_DeleteRestoreRevert(t *testing.T) {
 	if list, _ := e.departments.GetDepartments(e.ctx, false); len(list) != 0 {
 		t.Fatal("revert of restore must delete the department again")
 	}
-	if history, _ := e.departments.GetHistoryByID(e.ctx, d.Id()); len(history) != 4 {
+	if history, _ := e.f.departments.GetDepartmentActions(e.ctx, d.Id()); len(history) != 4 {
 		t.Fatalf("want 4 department actions, got %d", len(history))
 	}
 }
@@ -438,22 +442,102 @@ func TestImportFile_CatalogsOperation(t *testing.T) {
 	impCheckRecord(t, e.impRecordOf(t, "Дисциплина"), true, models.RecordTypeLab, 36)
 	allDeleted(false)
 
-	// повторный импорт тех же справочников: операция справочников пустая, откатывать нечего
+	// повторный импорт тех же справочников: пустую операцию справочников импорт не пишет
 	again := e.impMustImport(t, "снова", impReplace,
 		impRow(1, "Дисциплина", impFullTimeGroup, [2]float64{20, 0}, models.RecordTypeLab, 36))
-	_, err = e.history.Revert(e.ctx, e.impFileOp(t, again.Id(), models.OperationKindImportCatalogs), false)
-	if !errors.Is(err, models.ErrCannotRevertAction) {
-		t.Fatalf("empty catalogs operation: want ErrCannotRevertAction, got %v", err)
+	ops, _ := e.f.operations.GetOperationsByFile(e.ctx, again.Id())
+	if len(ops) != 1 || ops[0].Kind() != models.OperationKindImport {
+		t.Fatalf("import without new catalogs must write only the import operation, got %+v", ops)
+	}
+}
+
+// Импорт восстанавливает удалённый справочник с тем же ключом (тот же id) под операцией справочников
+func TestImportFile_RestoresDeletedCatalogs(t *testing.T) {
+	e := newImpEnv()
+	first := e.impMustImport(t, "первый", impReplace,
+		impRow(1, "Дисциплина", impFullTimeGroup, [2]float64{20, 0}, models.RecordTypeLab, 36))
+	disciplines, _ := e.f.disciplines.GetDisciplines(e.ctx, false)
+	if len(disciplines) != 1 {
+		t.Fatalf("want one discipline, got %d", len(disciplines))
+	}
+	disc := disciplines[0]
+	services := newCatEnvOn(e.f)
+	crudNotNil(t, services.disciplines.DeleteDiscipline(e.ctx, disc.Id()))
+	_, err := e.svc.DeleteFile(e.ctx, first.Id())
+	crudNotNil(t, err)
+
+	second := e.impMustImport(t, "второй", impReplace,
+		impRow(1, "Дисциплина", impFullTimeGroup, [2]float64{20, 0}, models.RecordTypeLab, 36))
+	got, _ := e.f.disciplines.GetDiscipline(e.ctx, disc.Id())
+	if got.DeletedAt() != nil {
+		t.Fatal("import must restore the deleted discipline with the same id")
+	}
+	if all, _ := e.f.disciplines.GetDisciplines(e.ctx, true); len(all) != 1 {
+		t.Fatalf("import must not create a second discipline, got %d", len(all))
+	}
+	catalogOp := e.impFileOp(t, second.Id(), models.OperationKindImportCatalogs)
+	a := e.f.disciplines.byOperation(catalogOp)
+	if len(a) != 1 || a[0].DisciplineID() != disc.Id() {
+		t.Fatalf("catalogs operation must hold the restore action, got %+v", a)
+	}
+	if restored := a[0].NewDiscipline(); restored.DeletedAt() != nil {
+		t.Fatal("restore action must clear deletedAt")
+	}
+}
+
+// Повторное удаление и восстановление живого справочника: ErrBadRequest без операции, как у записей
+func TestCatalogs_RepeatDeleteRestore(t *testing.T) {
+	e := newCatEnv()
+	fac, err := e.faculties.CreateFaculty(e.ctx, "Ф")
+	crudNotNil(t, err)
+	g, err := e.groups.CreateStudentGroup(e.ctx, fac.Id(), uuid.NewV7(), 2023, 1, models.GroupTypeBachelor)
+	crudNotNil(t, err)
+	y, err := e.years.CreateYear(e.ctx, 2030, 0, 0, 0, 0, 0)
+	crudNotNil(t, err)
+	before := len(e.f.operations.operations)
+
+	steps := []struct {
+		name string
+		call func() error
+	}{
+		{"restore live faculty", func() error { return e.faculties.RestoreFaculty(e.ctx, fac.Id()) }},
+		{"restore live group", func() error { return e.groups.RestoreGroup(e.ctx, g.Id()) }},
+		{"restore live year", func() error { return e.years.RestoreYear(e.ctx, y.Name()) }},
+	}
+	for _, s := range steps {
+		if err := s.call(); !errors.Is(err, models.ErrBadRequest) {
+			t.Fatalf("%s: want ErrBadRequest, got %v", s.name, err)
+		}
+	}
+	crudNotNil(t, e.faculties.DeleteFaculty(e.ctx, fac.Id()))
+	crudNotNil(t, e.groups.DeleteGroup(e.ctx, g.Id()))
+	crudNotNil(t, e.years.DeleteYear(e.ctx, y.Name()))
+	before += 3
+	steps = []struct {
+		name string
+		call func() error
+	}{
+		{"delete deleted faculty", func() error { return e.faculties.DeleteFaculty(e.ctx, fac.Id()) }},
+		{"delete deleted group", func() error { return e.groups.DeleteGroup(e.ctx, g.Id()) }},
+		{"delete deleted year", func() error { return e.years.DeleteYear(e.ctx, y.Name()) }},
+	}
+	for _, s := range steps {
+		if err := s.call(); !errors.Is(err, models.ErrBadRequest) {
+			t.Fatalf("%s: want ErrBadRequest, got %v", s.name, err)
+		}
+	}
+	if len(e.f.operations.operations) != before {
+		t.Fatal("rejected delete or restore must not write an operation")
 	}
 }
 
 func TestYearEntityID(t *testing.T) {
 	for _, y := range []int{0, 2023, 2099} {
-		if got := yearNameOf(yearEntityID(y)); got != y {
+		if got := models.YearNameOfEntityID(models.YearEntityID(y)); got != y {
 			t.Fatalf("year %d round trip gives %d", y, got)
 		}
 	}
-	if yearEntityID(2023) == yearEntityID(2024) {
+	if models.YearEntityID(2023) == models.YearEntityID(2024) {
 		t.Fatal("years must have different ids")
 	}
 }

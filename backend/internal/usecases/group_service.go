@@ -2,6 +2,7 @@ package usecases
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
@@ -15,8 +16,8 @@ type GroupService struct {
 	repo GroupRepository
 }
 
-func NewGroupService(transactor Transactor, operationRepo OperationRepository, repo GroupRepository) *GroupService {
-	return &GroupService{ops: catalogOps{transactor: transactor, operationRepo: operationRepo}, repo: repo}
+func NewGroupService(transactor Transactor, locks *Locks, operationRepo OperationRepository, repo GroupRepository) *GroupService {
+	return &GroupService{ops: newCatalogOps(transactor, locks, operationRepo), repo: repo}
 }
 
 func (t *GroupService) GetGroups(ctx context.Context, showDeleted bool) ([]models.Group, error) {
@@ -59,13 +60,13 @@ func (t *GroupService) UpdateStudentGroup(ctx context.Context,
 ) (*models.StudentGroup, error) {
 	return changeEntity(ctx, t.ops,
 		func(ctx context.Context) (*models.StudentGroup, error) { return t.repo.GetStudentGroup(ctx, id) },
-		func(g *models.StudentGroup) {
+		update(func(g *models.StudentGroup) {
 			g.SetFacultyID(facultyID)
 			g.SetSpecializationID(specializationID)
 			g.SetYearOfEnrollment(yearOfEnrollment)
 			g.SetSequenceNumber(sequenceNumber)
 			g.SetGroupType(groupType)
-		},
+		}),
 		groupAction[models.StudentGroup],
 		t.repo.ApplyGroupActions)
 }
@@ -78,12 +79,12 @@ func (t *GroupService) UpdatePostgraduateGroup(ctx context.Context,
 		func(ctx context.Context) (*models.PostgraduateGroup, error) {
 			return t.repo.GetPostgraduateGroup(ctx, id)
 		},
-		func(g *models.PostgraduateGroup) {
+		update(func(g *models.PostgraduateGroup) {
 			g.SetSpecializationID(specializationID)
 			g.SetDepartmentID(departmentID)
 			g.SetSnr(snr)
 			g.SetYearOfEnrollment(yearOfEnrollment)
-		},
+		}),
 		groupAction[models.PostgraduateGroup],
 		t.repo.ApplyGroupActions)
 }
@@ -96,25 +97,15 @@ func (t *GroupService) RestoreGroup(ctx context.Context, id uuid.UUID) error {
 	return t.setDeletedAt(ctx, id, false)
 }
 
-func (t *GroupService) GetHistory(ctx context.Context) ([]models.GroupAction, error) {
-	return t.repo.GetGroupsActions(ctx)
-}
-
-func (t *GroupService) GetHistoryByID(ctx context.Context, id uuid.UUID) ([]models.GroupAction, error) {
-	return t.repo.GetGroupActions(ctx, id)
-}
-
-// setDeletedAt удаление или восстановление группы любого вида одной операцией
+// setDeletedAt удаление или восстановление группы любого вида одной операцией; повтор: models.ErrBadRequest
 func (t *GroupService) setDeletedAt(ctx context.Context, id uuid.UUID, deleted bool) error {
 	return t.ops.write(ctx, func(ctx context.Context, operationID uuid.UUID) error {
 		g, err := t.repo.GetGroup(ctx, id)
 		if err != nil {
 			return err
 		}
-		if deleted {
-			g = models.GroupWithDeletedAt(g, deletedNow())
-		} else {
-			g = models.GroupWithDeletedAt(g, nil)
+		if err := setDeleted(g.DeletedAt(), deleted, func(at *time.Time) { g = models.GroupWithDeletedAt(g, at) }); err != nil {
+			return err
 		}
 		return t.repo.ApplyGroupActions(ctx, []*models.GroupAction{models.NewGroupActionOf(uuid.NewV7(), operationID, nil, g)})
 	})
