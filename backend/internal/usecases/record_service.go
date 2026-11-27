@@ -10,18 +10,19 @@ import (
 )
 
 // RecordService правки записей (строк РНК) человеком: создание, изменение, удаление, восстановление.
-// Каждый вызов это одна Operation, запись идёт через recordWriter; откат через HistoryService.Revert.
-// Права (IsAdminOrEditor) проверяет вызывающий слой.
+// Каждый вызов это одна Operation под мьютексом года, запись идёт через recordWriter; откат через
+// HistoryService.Revert. Права (IsAdminOrEditor) проверяет вызывающий слой.
 // Распределение часов сервис не трогает
 type RecordService struct {
 	transactor    Transactor
+	locks         *Locks
 	yearRepo      YearRepository
 	recordsRepo   RecordsRepository
 	operationRepo OperationRepository
 }
 
-func NewRecordService(transactor Transactor, yearRepo YearRepository, recordsRepo RecordsRepository, operationRepo OperationRepository) *RecordService {
-	return &RecordService{transactor: transactor, yearRepo: yearRepo, recordsRepo: recordsRepo, operationRepo: operationRepo}
+func NewRecordService(transactor Transactor, locks *Locks, yearRepo YearRepository, recordsRepo RecordsRepository, operationRepo OperationRepository) *RecordService {
+	return &RecordService{transactor: transactor, locks: locks, yearRepo: yearRepo, recordsRepo: recordsRepo, operationRepo: operationRepo}
 }
 
 func (s *RecordService) GetRecords(ctx context.Context, yearName int, showDeleted bool) ([]models.Record, error) {
@@ -32,26 +33,13 @@ func (s *RecordService) GetRecord(ctx context.Context, id uuid.UUID) (*models.Re
 	return s.recordsRepo.GetRecord(ctx, id)
 }
 
-// GetHistory лог одной записи
-func (s *RecordService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.RecordAction, error) {
-	return s.recordsRepo.GetRecordActions(ctx, id)
-}
-
-// GetHistoryByYear лог всех записей года
-func (s *RecordService) GetHistoryByYear(ctx context.Context, yearName int) ([]models.RecordAction, error) {
-	return s.recordsRepo.GetRecordsActionsByYear(ctx, yearName)
-}
-
-// GetOperations операции года (импорты, правки, откаты)
-func (s *RecordService) GetOperations(ctx context.Context, yearName int) ([]models.Operation, error) {
-	return s.operationRepo.GetOperationsByYear(ctx, yearName)
-}
-
 // CreateRecord создаёт запись в году. Занятый ключ: models.ErrDuplicateRecordKey; deletedAt данных игнорируется
 func (s *RecordService) CreateRecord(ctx context.Context, yearName int, data models.RecordData) (*models.Record, error) {
 	data.SetDeletedAt(nil)
 	record := models.NewRecord(uuid.NewV7(), yearName, data)
 
+	unlock := s.locks.Year(yearName)
+	defer unlock()
 	err := s.transactor.WithTx(ctx, func(ctx context.Context) error {
 		if _, err := s.yearRepo.GetYear(ctx, yearName); err != nil {
 			return err
@@ -60,7 +48,7 @@ func (s *RecordService) CreateRecord(ctx context.Context, yearName int, data mod
 		if err != nil {
 			return err
 		}
-		return recordWriter{repo: s.recordsRepo}.write(ctx, yearName, op.Id(), []*models.Record{record}, nil)
+		return recordWriter{repo: s.recordsRepo}.write(ctx, op.Id(), []*models.Record{record}, nil)
 	})
 	if err != nil {
 		return nil, err
@@ -101,8 +89,15 @@ func (s *RecordService) RestoreRecord(ctx context.Context, id uuid.UUID) (*model
 
 // change одна операция с одним действием над записью
 func (s *RecordService) change(ctx context.Context, id uuid.UUID, apply func(models.RecordData) (models.RecordData, error)) (*models.Record, error) {
+	record, err := s.recordsRepo.GetRecord(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	unlock := s.locks.Year(record.YearName())
+	defer unlock()
+
 	var res *models.Record
-	err := s.transactor.WithTx(ctx, func(ctx context.Context) error {
+	err = s.transactor.WithTx(ctx, func(ctx context.Context) error {
 		record, err := s.recordsRepo.GetRecord(ctx, id)
 		if err != nil {
 			return err
@@ -116,7 +111,7 @@ func (s *RecordService) change(ctx context.Context, id uuid.UUID, apply func(mod
 			return err
 		}
 		action := models.NewRecordAction(uuid.NewV7(), op.Id(), id, nil, data)
-		if err := (recordWriter{repo: s.recordsRepo}).write(ctx, record.YearName(), op.Id(), nil, []*models.RecordAction{action}); err != nil {
+		if err := (recordWriter{repo: s.recordsRepo}).write(ctx, op.Id(), nil, []*models.RecordAction{action}); err != nil {
 			return err
 		}
 		res = models.NewRecord(id, record.YearName(), data)
