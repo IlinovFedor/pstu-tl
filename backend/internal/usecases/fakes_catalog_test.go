@@ -98,8 +98,8 @@ func (l *fakeEntityLog[S, A]) byEntity(id uuid.UUID) []A {
 	return l.filter(func(a A) bool { return l.entityID(a) == id })
 }
 
-func (l *fakeEntityLog[S, A]) byOperation(operationID uuid.UUID) []A {
-	return l.filter(func(a A) bool { return l.operationID(a) == operationID })
+func (l *fakeEntityLog[S, A]) byOperations(operationIDs []uuid.UUID) []A {
+	return l.filter(func(a A) bool { return slices.Contains(operationIDs, l.operationID(a)) })
 }
 
 // fakeNamed справочник по имени: upsert находит существующий (nameIDs) или создаёт новый с действием
@@ -204,8 +204,8 @@ func (f *fakeFacultyRepo) GetFacultyActions(_ context.Context, id uuid.UUID) ([]
 	return f.byEntity(id), nil
 }
 
-func (f *fakeFacultyRepo) GetFacultyActionsByOperation(_ context.Context, opID uuid.UUID) ([]models.FacultyAction, error) {
-	return f.byOperation(opID), nil
+func (f *fakeFacultyRepo) GetFacultyActionsByOperations(_ context.Context, opIDs []uuid.UUID) ([]models.FacultyAction, error) {
+	return f.byOperations(opIDs), nil
 }
 
 // --- Кафедры ---
@@ -247,8 +247,8 @@ func (f *fakeDepartmentRepo) GetDepartmentActions(_ context.Context, id uuid.UUI
 	return f.byEntity(id), nil
 }
 
-func (f *fakeDepartmentRepo) GetDepartmentActionsByOperation(_ context.Context, opID uuid.UUID) ([]models.DepartmentAction, error) {
-	return f.byOperation(opID), nil
+func (f *fakeDepartmentRepo) GetDepartmentActionsByOperations(_ context.Context, opIDs []uuid.UUID) ([]models.DepartmentAction, error) {
+	return f.byOperations(opIDs), nil
 }
 
 // --- Дисциплины ---
@@ -290,8 +290,8 @@ func (f *fakeDisciplineRepo) GetDisciplineActions(_ context.Context, id uuid.UUI
 	return f.byEntity(id), nil
 }
 
-func (f *fakeDisciplineRepo) GetDisciplineActionsByOperation(_ context.Context, opID uuid.UUID) ([]models.DisciplineAction, error) {
-	return f.byOperation(opID), nil
+func (f *fakeDisciplineRepo) GetDisciplineActionsByOperations(_ context.Context, opIDs []uuid.UUID) ([]models.DisciplineAction, error) {
+	return f.byOperations(opIDs), nil
 }
 
 // --- Специальности ---
@@ -333,8 +333,8 @@ func (f *fakeSpecializationRepo) GetSpecializationActions(_ context.Context, id 
 	return f.byEntity(id), nil
 }
 
-func (f *fakeSpecializationRepo) GetSpecializationActionsByOperation(_ context.Context, opID uuid.UUID) ([]models.SpecializationAction, error) {
-	return f.byOperation(opID), nil
+func (f *fakeSpecializationRepo) GetSpecializationActionsByOperations(_ context.Context, opIDs []uuid.UUID) ([]models.SpecializationAction, error) {
+	return f.byOperations(opIDs), nil
 }
 
 // --- Преподаватели ---
@@ -374,8 +374,8 @@ func (f *fakeTeacherRepo) GetTeacherActions(_ context.Context, id uuid.UUID) ([]
 	return f.byEntity(id), nil
 }
 
-func (f *fakeTeacherRepo) GetTeacherActionsByOperation(_ context.Context, opID uuid.UUID) ([]models.TeacherAction, error) {
-	return f.byOperation(opID), nil
+func (f *fakeTeacherRepo) GetTeacherActionsByOperations(_ context.Context, opIDs []uuid.UUID) ([]models.TeacherAction, error) {
+	return f.byOperations(opIDs), nil
 }
 
 // --- Файлы экспорта и отчёта ---
@@ -411,8 +411,8 @@ func (f *fakeFileExportRepo) GetFileExportActions(_ context.Context, id uuid.UUI
 	return f.byEntity(id), nil
 }
 
-func (f *fakeFileExportRepo) GetFileExportActionsByOperation(_ context.Context, opID uuid.UUID) ([]models.FileExportAction, error) {
-	return f.byOperation(opID), nil
+func (f *fakeFileExportRepo) GetFileExportActionsByOperations(_ context.Context, opIDs []uuid.UUID) ([]models.FileExportAction, error) {
+	return f.byOperations(opIDs), nil
 }
 
 type fakeFileReportRepo struct {
@@ -446,6 +446,6 @@ func (f *fakeFileReportRepo) GetFileReportActions(_ context.Context, id uuid.UUI
 	return f.byEntity(id), nil
 }
 
-func (f *fakeFileReportRepo) GetFileReportActionsByOperation(_ context.Context, opID uuid.UUID) ([]models.FileReportAction, error) {
-	return f.byOperation(opID), nil
+func (f *fakeFileReportRepo) GetFileReportActionsByOperations(_ context.Context, opIDs []uuid.UUID) ([]models.FileReportAction, error) {
+	return f.byOperations(opIDs), nil
 }

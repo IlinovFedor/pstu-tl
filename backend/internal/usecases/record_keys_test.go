@@ -18,23 +18,24 @@ func keysData(section string, discipline uuid.UUID) models.RecordData {
 // recordWriter её не дублирует: сначала правки, потом вставки
 func TestRecordKeyIndex(t *testing.T) {
 	ctx := context.Background()
-	f := newFakes(2023)
+	year, otherYear := uuid.NewV7(), uuid.NewV7()
+	f := newFakes(year, otherYear)
 	disc := uuid.NewV7()
-	a := models.NewRecord(uuid.NewV7(), 2023, keysData("a", disc))
-	b := models.NewRecord(uuid.NewV7(), 2023, keysData("b", disc))
+	a := models.NewRecord(uuid.NewV7(), year, keysData("a", disc))
+	b := models.NewRecord(uuid.NewV7(), year, keysData("b", disc))
 	deleted := keysData("d", disc)
 	now := fakeNow
 	deleted.SetDeletedAt(&now)
-	d := models.NewRecord(uuid.NewV7(), 2023, deleted)
+	d := models.NewRecord(uuid.NewV7(), year, deleted)
 	if err := f.records.InsertRecords(ctx, []*models.Record{a, b, d}, uuid.NewV7()); err != nil {
 		t.Fatal(err)
 	}
-	other := models.NewRecord(uuid.NewV7(), 2024, keysData("a", disc))
+	other := models.NewRecord(uuid.NewV7(), otherYear, keysData("a", disc))
 	if err := f.records.InsertRecords(ctx, []*models.Record{other}, uuid.NewV7()); err != nil {
 		t.Fatal(err)
 	}
 	rec := func(id uuid.UUID, section string) models.Record {
-		return *models.NewRecord(id, 2023, keysData(section, disc))
+		return *models.NewRecord(id, year, keysData(section, disc))
 	}
 
 	tests := []struct {
