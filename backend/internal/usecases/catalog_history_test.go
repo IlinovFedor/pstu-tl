@@ -73,6 +73,8 @@ type catCase struct {
 	create func(t *testing.T)
 	update func(t *testing.T)
 	view   func(t *testing.T) string
+	// opYear год операций сущности (после create); nil у справочников
+	opYear *uuid.UUID
 }
 
 func catCases(e *catEnv) []catCase {
@@ -82,8 +84,8 @@ func catCases(e *catEnv) []catCase {
 			t.Fatal(err)
 		}
 	}
-	var faculty, department, discipline, specialization, teacher, student, postgraduate uuid.UUID
-	const yearName = 2031
+	var faculty, department, discipline, specialization, teacher, student, postgraduate, year uuid.UUID
+	const yearNumber = 2031
 	return []catCase{
 		{
 			name: "faculty",
@@ -207,12 +209,14 @@ func catCases(e *catEnv) []catCase {
 		{
 			name: "year",
 			create: func(t *testing.T) {
-				_, err := e.years.CreateYear(e.ctx, yearName, 900, 1, 2, 3, 10)
+				y, err := e.years.CreateYear(e.ctx, yearNumber, 900, 1, 2, 3, 10)
 				must(t, err)
+				year = y.Id()
 			},
-			update: func(t *testing.T) { _, err := e.years.UpdateYear(e.ctx, yearName, 850, 4, 5, 6, 20); must(t, err) },
+			update: func(t *testing.T) { _, err := e.years.UpdateYear(e.ctx, year, 850, 4, 5, 6, 20); must(t, err) },
+			opYear: &year,
 			view: func(t *testing.T) string {
-				y, err := e.years.GetYear(e.ctx, yearName)
+				y, err := e.years.GetYear(e.ctx, year)
 				must(t, err)
 				return fmt.Sprintf("%d %d %d %d %d%s", y.WageNormalHours(), y.ExtHourlyWageTier1(), y.ExtHourlyWageTier2(),
 					y.ExtHourlyWageTier3(), y.WageTolerance(), deletedMark(y.DeletedAt()))
@@ -229,8 +233,16 @@ func TestCatalogs_RevertScenario(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			c.create(t)
 			createOp := e.lastOp(t)
-			if createOp.YearName() != nil || createOp.Kind() != models.OperationKindEdit || createOp.ActorName() != fakeActorName {
-				t.Fatalf("catalog operation must be an edit without year: %+v", createOp)
+			// у справочников операция без года, у года операция этого года
+			opInYear := func(op models.Operation) bool {
+				y := op.YearID()
+				if c.opYear == nil {
+					return y == nil
+				}
+				return y != nil && *y == *c.opYear
+			}
+			if !opInYear(createOp) || createOp.Kind() != models.OperationKindEdit || createOp.ActorName() != fakeActorName {
+				t.Fatalf("catalog operation must be an edit in its scope: %+v", createOp)
 			}
 			created := c.view(t)
 			c.update(t)
@@ -245,7 +257,7 @@ func TestCatalogs_RevertScenario(t *testing.T) {
 			if got := c.view(t); got != created {
 				t.Fatalf("revert of update: want %q, got %q", created, got)
 			}
-			if undo.YearName() != nil || *undo.RevertsOperationID() != updateOp {
+			if !opInYear(*undo) || *undo.RevertsOperationID() != updateOp {
 				t.Fatalf("revert operation %+v", undo)
 			}
 			redo, err := e.history.Revert(e.ctx, undo.Id(), false)
@@ -310,7 +322,7 @@ func TestCatalogs_DeleteRestoreRevert(t *testing.T) {
 // Файлы экспорта и отчёта: состояние это deletedAt, операции с годом файла
 func TestFileExportsReports_Revert(t *testing.T) {
 	e := newCatEnv()
-	const yearName = 2023
+	yearID := uuid.NewV7()
 	type fileCase struct {
 		name    string
 		insert  func(id uuid.UUID)
@@ -321,7 +333,7 @@ func TestFileExportsReports_Revert(t *testing.T) {
 		{
 			name: "export",
 			insert: func(id uuid.UUID) {
-				crudNotNil(t, e.f.exports.InsertFileExport(e.ctx, *models.NewFileExport(id, yearName, nil)))
+				crudNotNil(t, e.f.exports.InsertFileExport(e.ctx, *models.NewFileExport(id, yearID, nil)))
 			},
 			apply: func(opID, id uuid.UUID, deletedAt *time.Time) {
 				crudNotNil(t, e.f.exports.ApplyFileExportActions(e.ctx,
@@ -332,7 +344,7 @@ func TestFileExportsReports_Revert(t *testing.T) {
 		{
 			name: "report",
 			insert: func(id uuid.UUID) {
-				crudNotNil(t, e.f.reports.InsertFileReport(e.ctx, *models.NewFileReport(id, yearName, nil, uuid.NewV7())))
+				crudNotNil(t, e.f.reports.InsertFileReport(e.ctx, *models.NewFileReport(id, yearID, nil, uuid.NewV7())))
 			},
 			apply: func(opID, id uuid.UUID, deletedAt *time.Time) {
 				crudNotNil(t, e.f.reports.ApplyFileReportActions(e.ctx,
@@ -344,7 +356,7 @@ func TestFileExportsReports_Revert(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			op := func() uuid.UUID {
-				y := yearName
+				y := yearID
 				saved, err := e.f.operations.InsertOperation(e.ctx, models.NewOperation(uuid.NewV7(), &y, "", models.OperationKindEdit, nil, nil))
 				crudNotNil(t, err)
 				return saved.Id()
@@ -358,7 +370,7 @@ func TestFileExportsReports_Revert(t *testing.T) {
 
 			undo, err := e.history.Revert(e.ctx, deleteOp, false)
 			crudNotNil(t, err)
-			if c.deleted(id) || *undo.YearName() != yearName {
+			if c.deleted(id) || *undo.YearID() != yearID {
 				t.Fatalf("revert of delete must restore the file in year operation, got %+v", undo)
 			}
 			_, err = e.history.Revert(e.ctx, undo.Id(), false)
@@ -383,22 +395,22 @@ func TestImportFile_CatalogsOperation(t *testing.T) {
 	importOp := e.impImportOp(t, fi.Id())
 
 	op, _ := e.f.operations.GetOperation(e.ctx, catalogOp)
-	if op.YearName() != nil || *op.FileID() != fi.Id() || catalogOp.Compare(importOp) > 0 {
+	if op.YearID() != nil || *op.FileID() != fi.Id() || catalogOp.Compare(importOp) > 0 {
 		t.Fatalf("catalogs operation must have no year, have the file and precede the import: %+v", op)
 	}
 	// справочники только в операции справочников, файл и записи только в операции импорта
-	if len(e.f.faculties.byOperation(catalogOp)) != 1 || len(e.f.departments.byOperation(catalogOp)) != 1 ||
-		len(e.f.specializations.byOperation(catalogOp)) != 2 || len(e.f.disciplines.byOperation(catalogOp)) != 2 ||
+	if len(e.f.faculties.byOperations([]uuid.UUID{catalogOp})) != 1 || len(e.f.departments.byOperations([]uuid.UUID{catalogOp})) != 1 ||
+		len(e.f.specializations.byOperations([]uuid.UUID{catalogOp})) != 2 || len(e.f.disciplines.byOperations([]uuid.UUID{catalogOp})) != 2 ||
 		len(e.f.groups.filterActions(func(a models.GroupAction) bool { return a.OperationID() == catalogOp })) != 2 {
 		t.Fatal("catalogs operation must create every catalog of the file")
 	}
-	if a, _ := e.f.records.GetRecordActionsByOperation(e.ctx, catalogOp); len(a) != 0 {
+	if a, _ := e.f.records.GetRecordActionsByOperations(e.ctx, []uuid.UUID{catalogOp}); len(a) != 0 {
 		t.Fatal("catalogs operation must not touch records")
 	}
-	if a, _ := e.f.files.GetFileImportActionsByOperation(e.ctx, catalogOp); len(a) != 0 {
+	if a, _ := e.f.files.GetFileImportActionsByOperations(e.ctx, []uuid.UUID{catalogOp}); len(a) != 0 {
 		t.Fatal("catalogs operation must not touch the file")
 	}
-	if len(e.f.faculties.byOperation(importOp)) != 0 || len(e.f.disciplines.byOperation(importOp)) != 0 {
+	if len(e.f.faculties.byOperations([]uuid.UUID{importOp})) != 0 || len(e.f.disciplines.byOperations([]uuid.UUID{importOp})) != 0 {
 		t.Fatal("import operation must not touch catalogs")
 	}
 
@@ -476,7 +488,7 @@ func TestImportFile_RestoresDeletedCatalogs(t *testing.T) {
 		t.Fatalf("import must not create a second discipline, got %d", len(all))
 	}
 	catalogOp := e.impFileOp(t, second.Id(), models.OperationKindImportCatalogs)
-	a := e.f.disciplines.byOperation(catalogOp)
+	a := e.f.disciplines.byOperations([]uuid.UUID{catalogOp})
 	if len(a) != 1 || a[0].DisciplineID() != disc.Id() {
 		t.Fatalf("catalogs operation must hold the restore action, got %+v", a)
 	}
@@ -502,7 +514,7 @@ func TestCatalogs_RepeatDeleteRestore(t *testing.T) {
 	}{
 		{"restore live faculty", func() error { return e.faculties.RestoreFaculty(e.ctx, fac.Id()) }},
 		{"restore live group", func() error { return e.groups.RestoreGroup(e.ctx, g.Id()) }},
-		{"restore live year", func() error { return e.years.RestoreYear(e.ctx, y.Name()) }},
+		{"restore live year", func() error { return e.years.RestoreYear(e.ctx, y.Id()) }},
 	}
 	for _, s := range steps {
 		if err := s.call(); !errors.Is(err, models.ErrBadRequest) {
@@ -511,7 +523,7 @@ func TestCatalogs_RepeatDeleteRestore(t *testing.T) {
 	}
 	crudNotNil(t, e.faculties.DeleteFaculty(e.ctx, fac.Id()))
 	crudNotNil(t, e.groups.DeleteGroup(e.ctx, g.Id()))
-	crudNotNil(t, e.years.DeleteYear(e.ctx, y.Name()))
+	crudNotNil(t, e.years.DeleteYear(e.ctx, y.Id()))
 	before += 3
 	steps = []struct {
 		name string
@@ -519,7 +531,7 @@ func TestCatalogs_RepeatDeleteRestore(t *testing.T) {
 	}{
 		{"delete deleted faculty", func() error { return e.faculties.DeleteFaculty(e.ctx, fac.Id()) }},
 		{"delete deleted group", func() error { return e.groups.DeleteGroup(e.ctx, g.Id()) }},
-		{"delete deleted year", func() error { return e.years.DeleteYear(e.ctx, y.Name()) }},
+		{"delete deleted year", func() error { return e.years.DeleteYear(e.ctx, y.Id()) }},
 	}
 	for _, s := range steps {
 		if err := s.call(); !errors.Is(err, models.ErrBadRequest) {
@@ -531,13 +543,16 @@ func TestCatalogs_RepeatDeleteRestore(t *testing.T) {
 	}
 }
 
-func TestYearEntityID(t *testing.T) {
-	for _, y := range []int{0, 2023, 2099} {
-		if got := models.YearNameOfEntityID(models.YearEntityID(y)); got != y {
-			t.Fatalf("year %d round trip gives %d", y, got)
-		}
+// Номер года уникален: второй год с тем же номером отклоняет репозиторий, операция не пишется
+func TestYears_DuplicateName(t *testing.T) {
+	e := newCatEnv()
+	_, err := e.years.CreateYear(e.ctx, 2040, 0, 0, 0, 0, 0)
+	crudNotNil(t, err)
+	before := len(e.f.operations.operations)
+	if _, err := e.years.CreateYear(e.ctx, 2040, 1, 1, 1, 1, 1); !errors.Is(err, models.ErrDuplicateYear) {
+		t.Fatalf("want ErrDuplicateYear, got %v", err)
 	}
-	if models.YearEntityID(2023) == models.YearEntityID(2024) {
-		t.Fatal("years must have different ids")
+	if len(e.f.operations.operations) != before {
+		t.Fatal("rejected year must not write an operation")
 	}
 }

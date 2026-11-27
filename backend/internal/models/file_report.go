@@ -7,7 +7,7 @@ import (
 
 type FileReport struct {
 	id        uuid.UUID
-	yearName  int
+	yearID    uuid.UUID
 	deletedAt *time.Time
 	teacherID uuid.UUID
 }
@@ -24,16 +24,16 @@ func (f FileReport) DeletedAt() *time.Time {
 	return f.deletedAt
 }
 
-func (f FileReport) YearName() int {
-	return f.yearName
+func (f FileReport) YearID() uuid.UUID {
+	return f.yearID
 }
 
 func (f FileReport) Id() uuid.UUID {
 	return f.id
 }
 
-func NewFileReport(id uuid.UUID, yearName int, deletedAt *time.Time, teacherID uuid.UUID) *FileReport {
-	return &FileReport{id: id, yearName: yearName, deletedAt: deletedAt, teacherID: teacherID}
+func NewFileReport(id uuid.UUID, yearID uuid.UUID, deletedAt *time.Time, teacherID uuid.UUID) *FileReport {
+	return &FileReport{id: id, yearID: yearID, deletedAt: deletedAt, teacherID: teacherID}
 }
 
 // FileReportAction изменение файла: состояние файла это deletedAt. Получается только из репозитория, append-only

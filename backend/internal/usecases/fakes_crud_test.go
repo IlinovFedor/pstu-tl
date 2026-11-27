@@ -3,6 +3,7 @@ package usecases
 import (
 	"context"
 	"fmt"
+	"slices"
 	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
@@ -75,8 +76,8 @@ func (f *fakeGroupRepo) GetGroupActions(_ context.Context, id uuid.UUID) ([]mode
 	return f.filterActions(func(a models.GroupAction) bool { return a.GroupID() == id }), nil
 }
 
-func (f *fakeGroupRepo) GetGroupActionsByOperation(_ context.Context, operationID uuid.UUID) ([]models.GroupAction, error) {
-	return f.filterActions(func(a models.GroupAction) bool { return a.OperationID() == operationID }), nil
+func (f *fakeGroupRepo) GetGroupActionsByOperations(_ context.Context, operationIDs []uuid.UUID) ([]models.GroupAction, error) {
+	return f.filterActions(func(a models.GroupAction) bool { return slices.Contains(operationIDs, a.OperationID()) }), nil
 }
 
 // crudRecordData данные записи для тестов; hours задаёт часы лекций

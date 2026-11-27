@@ -95,8 +95,8 @@ func TestHistory_RevertAcrossDomains(t *testing.T) {
 	if got, _ := e.dist.GetDistribution(ctx, r.Id()); len(got.TeachersHours()) != 0 || got.IsError() {
 		t.Fatal("distribution must be reverted to empty")
 	}
-	recActions, _ := e.f.records.GetRecordActionsByOperation(ctx, rev.Id())
-	distActions, _ := e.f.distributions.GetDistributionActionsByOperation(ctx, rev.Id())
+	recActions, _ := e.f.records.GetRecordActionsByOperations(ctx, []uuid.UUID{rev.Id()})
+	distActions, _ := e.f.distributions.GetDistributionActionsByOperations(ctx, []uuid.UUID{rev.Id()})
 	if len(recActions) != 1 || len(distActions) != 1 {
 		t.Fatalf("one revert operation for both domains, got %d record and %d distribution actions", len(recActions), len(distActions))
 	}

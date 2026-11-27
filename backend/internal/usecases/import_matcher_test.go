@@ -33,7 +33,7 @@ func impStoredRecord(data models.RecordData, deleted bool) models.Record {
 		at := impNow.Add(-time.Hour)
 		data.SetDeletedAt(&at)
 	}
-	return *models.NewRecord(uuid.NewV7(), 2023, data)
+	return *models.NewRecord(uuid.NewV7(), matcherYear, data)
 }
 
 func impResolved(rowNum int, data models.RecordData) resolvedRow {
@@ -322,3 +322,6 @@ func TestMatchRecords_CollectsAllErrors(t *testing.T) {
 		t.Fatalf("want errors in rows 5 and 7, got %v", err)
 	}
 }
+
+// matcherYear год записей сопоставления
+var matcherYear = uuid.NewV7()

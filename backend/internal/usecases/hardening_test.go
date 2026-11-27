@@ -136,9 +136,9 @@ func TestOperationsFeed_Validation(t *testing.T) {
 	year := crudYear
 	for name, filter := range map[string]OperationFilter{
 		"без domain и year":  {},
-		"id без domain":      {YearName: &year, EntityID: &id},
+		"id без domain":      {YearID: &year, EntityID: &id},
 		"неизвестный domain": {Domain: &unknown},
-		"limit < 0":          {YearName: &year, Limit: -1},
+		"limit < 0":          {YearID: &year, Limit: -1},
 	} {
 		if _, err := e.history.GetOperations(ctx, filter); !errors.Is(err, models.ErrBadRequest) {
 			t.Fatalf("%s: want ErrBadRequest, got %v", name, err)
@@ -181,7 +181,7 @@ func TestOperationsFeed(t *testing.T) {
 		return res
 	}
 	year := crudYear
-	feed, err := e.history.GetOperations(ctx, OperationFilter{YearName: &year})
+	feed, err := e.history.GetOperations(ctx, OperationFilter{YearID: &year})
 	crudNotNil(t, err)
 	if !slices.Equal(ids(feed), ids(opsActions(all))) {
 		t.Fatalf("year feed must hold year operations by id desc")
@@ -191,10 +191,10 @@ func TestOperationsFeed(t *testing.T) {
 	}
 
 	// курсор: id последней операции страницы
-	page1, err := e.history.GetOperations(ctx, OperationFilter{YearName: &year, Limit: 2})
+	page1, err := e.history.GetOperations(ctx, OperationFilter{YearID: &year, Limit: 2})
 	crudNotNil(t, err)
 	cursor := page1[len(page1)-1].Operation.Id()
-	page2, err := e.history.GetOperations(ctx, OperationFilter{YearName: &year, Limit: 2, Cursor: &cursor})
+	page2, err := e.history.GetOperations(ctx, OperationFilter{YearID: &year, Limit: 2, Cursor: &cursor})
 	crudNotNil(t, err)
 	if !slices.Equal(append(ids(page1), ids(page2)...), ids(feed)) {
 		t.Fatal("pages must continue each other")
@@ -214,7 +214,7 @@ func TestOperationsFeed(t *testing.T) {
 		t.Fatalf("distribution of b: want one operation with one action of b, got %+v", byDist)
 	}
 	faculties := models.DomainFaculties
-	if byFac, _ := e.history.GetOperations(ctx, OperationFilter{Domain: &faculties}); len(byFac) != 1 || byFac[0].Operation.YearName() != nil {
+	if byFac, _ := e.history.GetOperations(ctx, OperationFilter{Domain: &faculties}); len(byFac) != 1 || byFac[0].Operation.YearID() != nil {
 		t.Fatalf("faculties feed must hold the catalog operation, got %+v", byFac)
 	}
 }
@@ -241,7 +241,7 @@ func TestOperationsFeed_ActionsPages(t *testing.T) {
 	crudNotNil(t, e.f.records.InsertRecords(ctx, records, op.Id()))
 
 	year := crudYear
-	feed, err := e.history.GetOperations(ctx, OperationFilter{YearName: &year})
+	feed, err := e.history.GetOperations(ctx, OperationFilter{YearID: &year})
 	crudNotNil(t, err)
 	if len(feed) != 1 || len(feed[0].Actions) != FeedOperationActions || feed[0].ActionsTotal != n {
 		t.Fatalf("feed: want %d of %d actions", FeedOperationActions, n)
@@ -342,7 +342,7 @@ func TestLocks_NoDeadlock(t *testing.T) {
 			return err
 		})
 		run(func() error {
-			_, err := e.history.GetOperations(e.ctx, OperationFilter{YearName: &year})
+			_, err := e.history.GetOperations(e.ctx, OperationFilter{YearID: &year})
 			return err
 		})
 	}
@@ -361,7 +361,7 @@ func TestLocks_NoDeadlock(t *testing.T) {
 	for err := range errs {
 		t.Error(err)
 	}
-	if files, _ := e.f.files.GetFilesImportsByYearName(e.ctx, false, impYear); len(files) != n {
+	if files, _ := e.f.files.GetFileImportsByYear(e.ctx, false, impYear); len(files) != n {
 		t.Fatalf("want %d imported files, got %d", n, len(files))
 	}
 }
