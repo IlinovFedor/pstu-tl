@@ -122,15 +122,11 @@ func (h fileImportHistory) ActionsByOperations(ctx context.Context, operationIDs
 }
 
 func (h fileImportHistory) EntityActions(ctx context.Context, _ *models.Operation, ids []uuid.UUID) (map[uuid.UUID][]models.FileImportAction, error) {
-	res := make(map[uuid.UUID][]models.FileImportAction, len(ids))
-	for _, id := range ids {
-		actions, err := h.repo.GetFileImportActions(ctx, id)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get file actions: %w", err)
-		}
-		res[id] = actions
+	actions, err := h.repo.GetFileImportActionsByIDs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get file actions: %w", err)
 	}
-	return res, nil
+	return entityLogs(actions, models.FileImportAction.FileImportID), nil
 }
 
 func (fileImportHistory) EntityID(a models.FileImportAction) uuid.UUID    { return a.FileImportID() }

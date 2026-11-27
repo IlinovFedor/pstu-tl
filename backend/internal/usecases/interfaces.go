@@ -47,8 +47,8 @@ type DisciplineRepository interface {
 	// ApplyDisciplineActions дописывает действия в лог и обновляет состояние. Сущности должны существовать
 	ApplyDisciplineActions(ctx context.Context, actions []*models.DisciplineAction) error
 
-	// Лог, отсортированный по id
-	GetDisciplineActions(ctx context.Context, id uuid.UUID) ([]models.DisciplineAction, error)
+	// Лог сущностей ids одним запросом, отсортированный по id
+	GetDisciplineActionsByIDs(ctx context.Context, ids []uuid.UUID) ([]models.DisciplineAction, error)
 	// GetDisciplineActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
 	GetDisciplineActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.DisciplineAction, error)
 }
@@ -70,8 +70,8 @@ type SpecializationRepository interface {
 	// ApplySpecializationActions дописывает действия в лог и обновляет состояние. Сущности должны существовать
 	ApplySpecializationActions(ctx context.Context, actions []*models.SpecializationAction) error
 
-	// Лог, отсортированный по id
-	GetSpecializationActions(ctx context.Context, id uuid.UUID) ([]models.SpecializationAction, error)
+	// Лог сущностей ids одним запросом, отсортированный по id
+	GetSpecializationActionsByIDs(ctx context.Context, ids []uuid.UUID) ([]models.SpecializationAction, error)
 	// GetSpecializationActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
 	GetSpecializationActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.SpecializationAction, error)
 }
@@ -91,8 +91,8 @@ type FacultyRepository interface {
 	// ApplyFacultyActions дописывает действия в лог и обновляет состояние. Сущности должны существовать
 	ApplyFacultyActions(ctx context.Context, actions []*models.FacultyAction) error
 
-	// Лог, отсортированный по id
-	GetFacultyActions(ctx context.Context, id uuid.UUID) ([]models.FacultyAction, error)
+	// Лог сущностей ids одним запросом, отсортированный по id
+	GetFacultyActionsByIDs(ctx context.Context, ids []uuid.UUID) ([]models.FacultyAction, error)
 	// GetFacultyActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
 	GetFacultyActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.FacultyAction, error)
 }
@@ -111,8 +111,8 @@ type FileExportRepository interface {
 	// Файлы должны существовать
 	ApplyFileExportActions(ctx context.Context, actions []*models.FileExportAction) error
 
-	// Лог, отсортированный по id
-	GetFileExportActions(ctx context.Context, id uuid.UUID) ([]models.FileExportAction, error)
+	// Лог сущностей ids одним запросом, отсортированный по id
+	GetFileExportActionsByIDs(ctx context.Context, ids []uuid.UUID) ([]models.FileExportAction, error)
 	// GetFileExportActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
 	GetFileExportActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.FileExportAction, error)
 }
@@ -137,8 +137,8 @@ type FileImportRepository interface {
 	// Файлы должны существовать. Восстановленный файл с занятым хешем: models.ErrDuplicateFileData
 	ApplyFileImportActions(ctx context.Context, actions []*models.FileImportAction) error
 
-	// Лог, отсортированный по id
-	GetFileImportActions(ctx context.Context, id uuid.UUID) ([]models.FileImportAction, error)
+	// Лог сущностей ids одним запросом, отсортированный по id
+	GetFileImportActionsByIDs(ctx context.Context, ids []uuid.UUID) ([]models.FileImportAction, error)
 	// GetFileImportActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
 	GetFileImportActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.FileImportAction, error)
 }
@@ -158,8 +158,8 @@ type FileReportRepository interface {
 	// Файлы должны существовать
 	ApplyFileReportActions(ctx context.Context, actions []*models.FileReportAction) error
 
-	// Лог, отсортированный по id
-	GetFileReportActions(ctx context.Context, id uuid.UUID) ([]models.FileReportAction, error)
+	// Лог сущностей ids одним запросом, отсортированный по id
+	GetFileReportActionsByIDs(ctx context.Context, ids []uuid.UUID) ([]models.FileReportAction, error)
 	// GetFileReportActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
 	GetFileReportActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.FileReportAction, error)
 }
@@ -192,8 +192,8 @@ type GroupRepository interface {
 	// ApplyGroupActions дописывает действия в лог и обновляет состояние групп. Группы должны существовать
 	ApplyGroupActions(ctx context.Context, actions []*models.GroupAction) error
 
-	// Лог, отсортированный по id
-	GetGroupActions(ctx context.Context, id uuid.UUID) ([]models.GroupAction, error)
+	// Лог сущностей ids одним запросом, отсортированный по id
+	GetGroupActionsByIDs(ctx context.Context, ids []uuid.UUID) ([]models.GroupAction, error)
 	// GetGroupActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
 	GetGroupActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.GroupAction, error)
 }
@@ -213,8 +213,8 @@ type DepartmentRepository interface {
 	// ApplyDepartmentActions дописывает действия в лог и обновляет состояние. Сущности должны существовать
 	ApplyDepartmentActions(ctx context.Context, actions []*models.DepartmentAction) error
 
-	// Лог, отсортированный по id
-	GetDepartmentActions(ctx context.Context, id uuid.UUID) ([]models.DepartmentAction, error)
+	// Лог сущностей ids одним запросом, отсортированный по id
+	GetDepartmentActionsByIDs(ctx context.Context, ids []uuid.UUID) ([]models.DepartmentAction, error)
 	// GetDepartmentActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
 	GetDepartmentActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.DepartmentAction, error)
 }
@@ -309,8 +309,8 @@ type TeacherRepository interface {
 	// ApplyTeacherActions дописывает действия в лог и обновляет состояние. Преподаватели должны существовать
 	ApplyTeacherActions(ctx context.Context, actions []*models.TeacherAction) error
 
-	// Лог, отсортированный по id
-	GetTeacherActions(ctx context.Context, id uuid.UUID) ([]models.TeacherAction, error)
+	// Лог сущностей ids одним запросом, отсортированный по id
+	GetTeacherActionsByIDs(ctx context.Context, ids []uuid.UUID) ([]models.TeacherAction, error)
 	// GetTeacherActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
 	GetTeacherActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.TeacherAction, error)
 }
@@ -333,8 +333,8 @@ type YearRepository interface {
 	// Занятый номер: models.ErrDuplicateYear
 	ApplyYearActions(ctx context.Context, actions []*models.YearAction) error
 
-	// Лог, отсортированный по id
-	GetYearActions(ctx context.Context, id uuid.UUID) ([]models.YearAction, error)
+	// Лог сущностей ids одним запросом, отсортированный по id
+	GetYearActionsByIDs(ctx context.Context, ids []uuid.UUID) ([]models.YearAction, error)
 	// GetYearActionsByOperations действия операций operationIDs одним запросом, отсортированные по id
 	GetYearActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.YearAction, error)
 }
