@@ -290,80 +290,6 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /faculties/history:
-    get:
-      summary: Получить историю изменений факультетов
-      operationId: GetFacultiesHistory
-      tags:
-        - Catalog faculties
-      parameters:
-        - name: facultyId
-          in: query
-          required: false
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/FacultyAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /faculties/{facultyId}/history:
-    parameters:
-      - name: facultyId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      summary: Получить историю изменений конкретного факультета
-      operationId: GetFacultyHistory
-      tags:
-        - Catalog faculties
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/FacultyAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
   /departments:
     get:
       summary: Получить список кафедр в системе
@@ -525,80 +451,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /departments/history:
-    get:
-      summary: Получить историю изменений кафедр
-      operationId: GetDepartmentsHistory
-      tags:
-        - Catalog departments
-      parameters:
-        - name: departmentId
-          in: query
-          required: false
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/DepartmentAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /departments/{departmentId}/history:
-    parameters:
-      - name: departmentId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      summary: Получить историю изменений конкретной кафедры
-      operationId: GetDepartmentHistory
-      tags:
-        - Catalog departments
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/DepartmentAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -766,80 +618,6 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /teachers/history:
-    get:
-      summary: Получить историю изменений преподавателей
-      operationId: GetTeachersHistory
-      tags:
-        - Catalog teachers
-      parameters:
-        - name: teacherId
-          in: query
-          required: false
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/TeacherAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /teachers/{teacherId}/history:
-    parameters:
-      - name: teacherId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      summary: Получить историю изменений конкретного преподавателя
-      operationId: GetTeacherHistory
-      tags:
-        - Catalog teachers
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/TeacherAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
   /groups:
     get:
       summary: Получить список групп в системе
@@ -1004,80 +782,6 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /groups/history:
-    get:
-      summary: Получить историю изменений групп
-      operationId: GetGroupsHistory
-      tags:
-        - Catalog groups
-      parameters:
-        - name: groupId
-          in: query
-          required: false
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/GroupAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /groups/{groupId}/history:
-    parameters:
-      - name: groupId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      summary: Получить историю изменений конкретной группы
-      operationId: GetGroupHistory
-      tags:
-        - Catalog groups
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/GroupAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
   /disciplines:
     get:
       summary: Получить список дисциплин в системе
@@ -1239,80 +943,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /disciplines/history:
-    get:
-      summary: Получить историю изменений дисциплин
-      operationId: GetDisciplinesHistory
-      tags:
-        - Catalog disciplines
-      parameters:
-        - name: disciplineId
-          in: query
-          required: false
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/DisciplineAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /disciplines/{disciplineId}/history:
-    parameters:
-      - name: disciplineId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      summary: Получить историю изменений конкретной дисциплины
-      operationId: GetDisciplineHistory
-      tags:
-        - Catalog disciplines
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/DisciplineAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -1674,113 +1304,6 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /years/history:
-    get:
-      summary: Получить историю изменений учебных годов
-      operationId: GetYearsHistory
-      tags:
-        - Years
-      parameters:
-        - name: yearName
-          in: query
-          required: false
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/YearAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /years/{yearName}/history:
-    parameters:
-      - name: yearName
-        in: path
-        required: true
-        schema:
-          type: integer
-    get:
-      summary: Получить журнал изменений года
-      operationId: GetYearHistory
-      tags:
-        - Years
-      responses:
-        '200':
-          description: История изменений всего года
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - operations
-                  - recordActions
-                  - distributionActions
-                  - records
-                  - users
-                  - teachers
-                  - groups
-                  - disciplines
-                properties:
-                  operations:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Operation'
-                  recordActions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/RecordAction'
-                  distributionActions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/DistributionAction'
-                  records:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/RecordBase'
-                  users:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/UserResponse'
-                  teachers:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/TeacherResponse'
-                  groups:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/GroupResponse'
-                  disciplines:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/DisciplineResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
   /years/{yearName}/import:
     parameters:
       - name: yearName
@@ -1876,7 +1399,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: Точный дубль файла (по хешу содержимого) среди неудалённых файлов года. Режим в хеш не входит.
+          description: Точный дубль файла (по хешу содержимого) среди неудалённых файлов года, `code = codeDuplicateFileData` (`ErrDuplicateFileData`). Режим в хеш не входит.
           content:
             application/json:
               schema:
@@ -2030,6 +1553,8 @@ paths:
       summary: Восстановить файл импорта
       description: |
         Это `Revert(операция удаления, force)`: возвращает записи файла и снимает `deletedAt`, одной новой операцией (`fileRestore`). Если после удаления те же записи менялись и `force = false`, ответ 409 со списком поздних операций.
+
+        Если хеш файла занят другим действующим файлом года, 409 `codeDuplicateFileData` (`ErrDuplicateFileData`).
       operationId: RestoreImportedFile
       tags:
         - Import
@@ -2055,94 +1580,17 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/RevertConflict'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-  /years/{yearName}/import/history:
-    parameters:
-      - name: yearName
-        in: path
-        required: true
-        schema:
-          type: integer
-    get:
-      summary: Получить историю изменений файлов импорта
-      operationId: GetImportFilesHistory
-      tags:
-        - Import
-      parameters:
-        - name: fileId
-          in: query
-          required: false
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: История изменений
+          description: |
+            `codeRevertConflict` и `codeAlreadyReverted` как у `POST /operations/{operationId}/revert`; `codeDuplicateFileData` (`ErrDuplicateFileData`), если хеш занят действующим файлом года
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/FileImportAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                oneOf:
+                  - $ref: '#/components/schemas/RevertConflictBody'
+                  - $ref: '#/components/schemas/AlreadyRevertedBody'
+                  - $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalServerError'
-
-  /years/{yearName}/import/{fileId}/history:
-    parameters:
-      - name: yearName
-        in: path
-        required: true
-        schema:
-          type: integer
-      - name: fileId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      summary: Получить историю изменений конкретного файла импорта
-      operationId: GetImportFileHistory
-      tags:
-        - Import
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/FileImportAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
   /years/{yearName}/export:
     parameters:
       - name: yearName
@@ -2341,91 +1789,6 @@ paths:
           $ref: '#/components/responses/RevertConflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /years/{yearName}/export/history:
-    parameters:
-      - name: yearName
-        in: path
-        required: true
-        schema:
-          type: integer
-    get:
-      summary: Получить историю изменений файлов экспорта
-      operationId: GetExportFilesHistory
-      tags:
-        - Export
-      parameters:
-        - name: fileId
-          in: query
-          required: false
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/FileExportAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /years/{yearName}/export/{fileId}/history:
-    parameters:
-      - name: yearName
-        in: path
-        required: true
-        schema:
-          type: integer
-      - name: fileId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      summary: Получить историю изменений конкретного файла экспорта
-      operationId: GetExportFileHistory
-      tags:
-        - Export
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/FileExportAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
   /years/{yearName}/reports:
     parameters:
       - name: yearName
@@ -2673,91 +2036,6 @@ paths:
           $ref: '#/components/responses/RevertConflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /years/{yearName}/reports/history:
-    parameters:
-      - name: yearName
-        in: path
-        required: true
-        schema:
-          type: integer
-    get:
-      summary: Получить историю изменений файлов отчетов
-      operationId: GetReportFilesHistory
-      tags:
-        - Reports
-      parameters:
-        - name: fileId
-          in: query
-          required: false
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/FileReportAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /years/{yearName}/reports/{fileId}/history:
-    parameters:
-      - name: yearName
-        in: path
-        required: true
-        schema:
-          type: integer
-      - name: fileId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      summary: Получить историю изменений конкретного файла отчета
-      operationId: GetReportFileHistory
-      tags:
-        - Reports
-      responses:
-        '200':
-          description: История изменений
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/FileReportAction'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
   /years/{yearName}/reports/download-zip:
     parameters:
       - name: yearName
@@ -3598,53 +2876,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /records/{recordId}/history:
-    parameters:
-      - name: recordId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      operationId: GetRecordHistory
-      summary: Получить историю изменений записи
-      tags:
-        - Records
-      responses:
-        '200':
-          description: История изменений записи
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                  - operations
-                  - users
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/RecordAction'
-                  operations:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Operation'
-                  users:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/UserResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
   /records/{recordId}/distribution:
     parameters:
       - name: recordId
@@ -3704,102 +2935,86 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /records/{recordId}/distribution/history:
-    parameters:
-      - name: recordId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      operationId: GetDistributionHistory
-      summary: Получить историю изменений распределения записи
-      tags:
-        - Distribution
-      responses:
-        '200':
-          description: История изменений распределения
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - actions
-                  - operations
-                  - users
-                  - teachers
-                properties:
-                  actions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/DistributionAction'
-                  operations:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Operation'
-                  users:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/UserResponse'
-                  teachers:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/TeacherResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
   /operations:
     get:
       operationId: GetOperations
-      summary: Список операций
+      summary: Лента операций
       description: |
-        Журнал операций всех доменов, по возрастанию `id` (порядок v7). Без фильтров возвращает все.
+        Журнал операций всех доменов, по `id` операции убыванием (порядок v7, новые первыми). Страницы по курсору: `cursor` = `id` последней операции предыдущей страницы, следующий курсор в `nextCursor` (`null` на последней странице).
 
-        - `yearName` - операции года; значение `null` - операции справочников (у них нет года).
+        Обязателен `domain` или `year`, без обоих ответ 400. `id` допустим только вместе с `domain`, иначе 400.
+
+        - `domain` - только операции, трогавшие этот домен; в `actions` каждой операции остаются действия этого домена.
+        - `id` - сущность домена (id записи, преподавателя, группы и т.д.); в `actions` только действия над ней.
+        - `year` - операции года. Операции справочников (без года) в выборку по году не входят, их даёт запрос с `domain`.
         - `fileId` - операции файла (импорт, удаление, восстановление).
 
-        Действия операции по доменам: `GET /operations/{operationId}/actions`.
+        У каждой операции в ленте первые 50 действий и `actionsTotal` (число действий с учётом фильтров). Остальные: `GET /operations/{operationId}` с `cursor`/`limit`.
 
         Мягкие ошибки данных (часы не сходятся с планом, удалённая запись с распределением, часы у удалённого преподавателя) операцию не блокируют и сюда не входят: их считает клиент по данным года, отдельной ручки нет.
       tags:
         - Operations
       parameters:
-        - name: yearName
+        - name: domain
           in: query
           required: false
+          description: Домен. Обязателен, если нет `year`
           schema:
-            oneOf:
-              - type: integer
-              - type: string
-                enum: [ 'null' ]
+            $ref: '#/components/schemas/ActionDomain'
+        - name: id
+          in: query
+          required: false
+          description: Сущность домена. Только вместе с `domain`
+          schema:
+            type: string
+            format: uuid
+        - name: year
+          in: query
+          required: false
+          description: Год. Обязателен, если нет `domain`
+          schema:
+            type: integer
         - name: fileId
           in: query
           required: false
           schema:
             type: string
             format: uuid
+        - name: cursor
+          in: query
+          required: false
+          description: '`id` последней операции предыдущей страницы'
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
       responses:
         '200':
-          description: Операции
+          description: Страница операций
           content:
             application/json:
               schema:
                 type: object
                 required:
                   - operations
+                  - nextCursor
                 properties:
                   operations:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Operation'
+                      $ref: '#/components/schemas/OperationWithActions'
+                  nextCursor:
+                    description: Курсор следующей страницы; `null`, если страниц больше нет
+                    type: string
+                    format: uuid
+                    nullable: true
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3820,46 +3035,40 @@ paths:
     get:
       operationId: GetOperation
       summary: Получить операцию
+      description: Операция со всеми действиями, постранично. `cursor` и `limit` листают действия; `nextCursor` - курсор следующей страницы действий.
       tags:
         - Operations
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Курсор действий из `nextCursor` предыдущей страницы
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
       responses:
         '200':
-          description: Операция
+          description: Операция и страница её действий
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Operation'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /operations/{operationId}/actions:
-    parameters:
-      - name: operationId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    get:
-      operationId: GetOperationActions
-      summary: Действия операции по доменам
-      tags:
-        - Operations
-      responses:
-        '200':
-          description: Действия операции; домены, которых операция не касалась, дают пустые массивы
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OperationActions'
+                allOf:
+                  - $ref: '#/components/schemas/OperationWithActions'
+                  - type: object
+                    required:
+                      - nextCursor
+                    properties:
+                      nextCursor:
+                        description: Курсор следующей страницы действий; `null` на последней
+                        type: string
+                        nullable: true
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3886,6 +3095,8 @@ paths:
         Единственная ручка отката для всех доменов. Возвращает каждую сущность, которую трогала операция, к состоянию до неё, во всех доменах одной транзакцией; результат это новая операция (`revert`).
 
         Если хоть одну сущность меняли после операции и `force = false`, ответ 409 с поздними операциями (`RevertConflictBody`): клиент показывает предупреждение и при согласии повторяет запрос с `force = true`. С `force` откат идёт независимо от поздних правок.
+
+        Если у операции уже есть откат, 409 `codeAlreadyReverted` с `revertedBy`. Это отличается от конфликта (`codeRevertConflict`, поле `operations`).
 
         Удаление и восстановление файла - это тоже откат (`DELETE`/`POST` файла с тем же телом `force`). Распределение откатывается только операциями, которые его трогали: импорт и удаление файла его не затрагивают.
       tags:
@@ -3937,11 +3148,21 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     RevertConflict:
-      description: Откат невозможен без `force`, так как сущности операции менялись позже. В теле поздние операции, которые клиент показывает в предупреждении
+      description: |
+        Откат, удаление или восстановление файла отклонены. Различать по `code`:
+        - `codeRevertConflict` - без `force` нельзя, сущности менялись позже; в теле поздние операции для предупреждения (`RevertConflictBody`);
+        - `codeAlreadyReverted` - у операции уже есть откат; в теле он (`AlreadyRevertedBody`), `force` не поможет.
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/RevertConflictBody'
+            oneOf:
+              - $ref: '#/components/schemas/RevertConflictBody'
+              - $ref: '#/components/schemas/AlreadyRevertedBody'
+            discriminator:
+              propertyName: code
+              mapping:
+                codeRevertConflict: '#/components/schemas/RevertConflictBody'
+                codeAlreadyReverted: '#/components/schemas/AlreadyRevertedBody'
     Conflict:
       description: Конфликт состояния
       content:
@@ -4694,77 +3915,95 @@ components:
           type: boolean
 
     RevertConflictBody:
-      description: Тело 409 при откате без `force`
+      description: Тело 409 при откате без `force`, `code = codeRevertConflict`
       type: object
       required:
+        - code
         - operations
       properties:
+        code:
+          type: string
+          enum: [ codeRevertConflict ]
         operations:
           description: Поздние операции, которые трогали те же сущности, по возрастанию `id`
           type: array
           items:
             $ref: '#/components/schemas/Operation'
 
-    OperationActions:
-      description: Действия одной операции по доменам. У действий нет `actorName`; автор в `operation` каждого действия
+    AlreadyRevertedBody:
+      description: Тело 409, если у операции уже есть откат, `code = codeAlreadyReverted`. Повторять запрос с `force` бессмысленно
       type: object
       required:
-        - recordActions
-        - distributionActions
-        - teacherActions
-        - groupActions
-        - facultyActions
-        - departmentActions
-        - disciplineActions
-        - yearActions
-        - fileImportActions
-        - fileExportActions
-        - fileReportActions
+        - code
+        - revertedBy
       properties:
-        recordActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/RecordAction'
-        distributionActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/DistributionAction'
-        teacherActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/TeacherAction'
-        groupActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/GroupAction'
-        facultyActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/FacultyAction'
-        departmentActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/DepartmentAction'
-        disciplineActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/DisciplineAction'
-        yearActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/YearAction'
-        fileImportActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/FileImportAction'
-        fileExportActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/FileExportAction'
-        fileReportActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/FileReportAction'
+        code:
+          type: string
+          enum: [ codeAlreadyReverted ]
+        revertedBy:
+          description: Операция, которая откатила эту
+          allOf:
+            - $ref: '#/components/schemas/Operation'
+
+    ActionDomain:
+      description: Домен действий и сущностей. Он же дискриминатор `actions[]` операции
+      type: string
+      enum:
+        - records
+        - distribution
+        - teachers
+        - groups
+        - disciplines
+        - departments
+        - faculties
+        - specializations
+        - years
+        - fileImports
+        - fileExports
+        - fileReports
+
+    OperationWithActions:
+      description: Операция с действиями всех затронутых доменов плоским списком. Тип действия определяет `domain`
+      allOf:
+        - $ref: '#/components/schemas/Operation'
+        - type: object
+          required:
+            - actions
+            - actionsTotal
+          properties:
+            actions:
+              description: Действия операции; в ленте первые 50, с учётом фильтров `domain`/`id`
+              type: array
+              items:
+                oneOf:
+                  - $ref: '#/components/schemas/RecordAction'
+                  - $ref: '#/components/schemas/DistributionAction'
+                  - $ref: '#/components/schemas/TeacherAction'
+                  - $ref: '#/components/schemas/GroupAction'
+                  - $ref: '#/components/schemas/FacultyAction'
+                  - $ref: '#/components/schemas/DepartmentAction'
+                  - $ref: '#/components/schemas/DisciplineAction'
+                  - $ref: '#/components/schemas/YearAction'
+                  - $ref: '#/components/schemas/FileImportAction'
+                  - $ref: '#/components/schemas/FileExportAction'
+                  - $ref: '#/components/schemas/FileReportAction'
+                discriminator:
+                  propertyName: domain
+                  mapping:
+                    records: '#/components/schemas/RecordAction'
+                    distribution: '#/components/schemas/DistributionAction'
+                    teachers: '#/components/schemas/TeacherAction'
+                    groups: '#/components/schemas/GroupAction'
+                    faculties: '#/components/schemas/FacultyAction'
+                    departments: '#/components/schemas/DepartmentAction'
+                    disciplines: '#/components/schemas/DisciplineAction'
+                    years: '#/components/schemas/YearAction'
+                    fileImports: '#/components/schemas/FileImportAction'
+                    fileExports: '#/components/schemas/FileExportAction'
+                    fileReports: '#/components/schemas/FileReportAction'
+            actionsTotal:
+              description: Всего действий у операции (с учётом фильтров), включая не вошедшие в `actions`
+              type: integer
 
     OperationKind:
       description: Вид операции, только метка для UI; поведение определяют Write и Revert. import - импорт файла, fileDelete и fileRestore - удаление и восстановление файла, edit - правка человеком, batchEdit - массовая правка, revert - откат операции человека, importCatalogs - справочники, созданные импортом файла (без года, с `fileId`)
@@ -4857,22 +4096,21 @@ components:
       type: object
       required:
         - id
+        - domain
         - operationId
-        - operation
         - recordId
         - revertsActionId
         - newData
       properties:
+        domain:
+          type: string
+          enum: [ records ]
         id:
           type: string
           format: uuid
         operationId:
           type: string
           format: uuid
-        operation:
-          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
-          allOf:
-            - $ref: '#/components/schemas/Operation'
         recordId:
           type: string
           format: uuid
@@ -4890,23 +4128,22 @@ components:
       type: object
       required:
         - id
+        - domain
         - operationId
-        - operation
         - recordId
         - revertsActionId
         - newTeachersHours
         - newIsError
       properties:
+        domain:
+          type: string
+          enum: [ distribution ]
         id:
           type: string
           format: uuid
         operationId:
           type: string
           format: uuid
-        operation:
-          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
-          allOf:
-            - $ref: '#/components/schemas/Operation'
         recordId:
           type: string
           format: uuid
@@ -4925,8 +4162,8 @@ components:
       type: object
       required:
         - id
+        - domain
         - operationId
-        - operation
         - revertsActionId
         - teacherId
         - newName
@@ -4934,6 +4171,9 @@ components:
         - newWage
         - newDeletedAt
       properties:
+        domain:
+          type: string
+          enum: [ teachers ]
         id:
           type: string
           format: uuid
@@ -4941,10 +4181,6 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
-        operation:
-          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
-          allOf:
-            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -4970,8 +4206,8 @@ components:
       type: object
       required:
         - id
+        - domain
         - operationId
-        - operation
         - revertsActionId
         - groupId
         - newSpecializationId
@@ -4979,6 +4215,9 @@ components:
         - newGroupType
         - newDeletedAt
       properties:
+        domain:
+          type: string
+          enum: [ groups ]
         id:
           type: string
           format: uuid
@@ -4986,10 +4225,6 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
-        operation:
-          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
-          allOf:
-            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5027,13 +4262,16 @@ components:
       type: object
       required:
         - id
+        - domain
         - operationId
-        - operation
         - revertsActionId
         - facultyId
         - newName
         - newDeletedAt
       properties:
+        domain:
+          type: string
+          enum: [ faculties ]
         id:
           type: string
           format: uuid
@@ -5041,10 +4279,6 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
-        operation:
-          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
-          allOf:
-            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5066,13 +4300,16 @@ components:
       type: object
       required:
         - id
+        - domain
         - operationId
-        - operation
         - revertsActionId
         - departmentId
         - newName
         - newDeletedAt
       properties:
+        domain:
+          type: string
+          enum: [ departments ]
         id:
           type: string
           format: uuid
@@ -5080,10 +4317,6 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
-        operation:
-          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
-          allOf:
-            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5104,13 +4337,16 @@ components:
       type: object
       required:
         - id
+        - domain
         - operationId
-        - operation
         - revertsActionId
         - disciplineId
         - newName
         - newDeletedAt
       properties:
+        domain:
+          type: string
+          enum: [ disciplines ]
         id:
           type: string
           format: uuid
@@ -5118,10 +4354,6 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
-        operation:
-          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
-          allOf:
-            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5142,8 +4374,8 @@ components:
       type: object
       required:
         - id
+        - domain
         - operationId
-        - operation
         - revertsActionId
         - yearName
         - newName
@@ -5154,6 +4386,9 @@ components:
         - newWageTolerance
         - newDeletedAt
       properties:
+        domain:
+          type: string
+          enum: [ years ]
         id:
           type: string
           format: uuid
@@ -5161,10 +4396,6 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
-        operation:
-          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
-          allOf:
-            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5194,12 +4425,15 @@ components:
       type: object
       required:
         - id
+        - domain
         - operationId
-        - operation
         - revertsActionId
         - fileId
         - newDeletedAt
       properties:
+        domain:
+          type: string
+          enum: [ fileImports ]
         id:
           type: string
           format: uuid
@@ -5207,10 +4441,6 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
-        operation:
-          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
-          allOf:
-            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5229,12 +4459,15 @@ components:
       type: object
       required:
         - id
+        - domain
         - operationId
-        - operation
         - revertsActionId
         - fileId
         - newDeletedAt
       properties:
+        domain:
+          type: string
+          enum: [ fileExports ]
         id:
           type: string
           format: uuid
@@ -5242,10 +4475,6 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
-        operation:
-          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
-          allOf:
-            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5264,12 +4493,15 @@ components:
       type: object
       required:
         - id
+        - domain
         - operationId
-        - operation
         - revertsActionId
         - fileId
         - newDeletedAt
       properties:
+        domain:
+          type: string
+          enum: [ fileReports ]
         id:
           type: string
           format: uuid
@@ -5277,10 +4509,6 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
-        operation:
-          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
-          allOf:
-            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5315,6 +4543,9 @@ components:
         - codeInvalidImportOptions
         - codeInvalidFileData
         - codeDuplicateRecordKey
+        - codeDuplicateFileData
+        - codeRevertConflict
+        - codeAlreadyReverted
 
     Error:
       description: Модель ошибки
