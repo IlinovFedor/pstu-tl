@@ -261,7 +261,7 @@ func TestImportFile_ReimportAfterDelete(t *testing.T) {
 	record := e.impRecordOf(t, impPractice)
 	dist := e.impDistribute(t, record.Id(), 40)
 
-	if _, err := e.svc.DeleteFile(e.ctx, fi.Id()); err != nil {
+	if _, err := e.svc.DeleteFile(e.ctx, fi.Id(), true); err != nil {
 		t.Fatal(err)
 	}
 	impCheckRecord(t, e.impRecordOf(t, impPractice), true, models.RecordTypeStudyPractice, 48)
@@ -295,7 +295,7 @@ func TestDeleteFile(t *testing.T) {
 		wantConflict(t, err, e.impImportOp(t, second.Id()))
 
 		// удаление файла идёт с force: не только последний файл года
-		op, err := e.svc.DeleteFile(e.ctx, first.Id())
+		op, err := e.svc.DeleteFile(e.ctx, first.Id(), true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -319,7 +319,7 @@ func TestDeleteFile(t *testing.T) {
 		impCheckRecord(t, e.impRecordOf(t, "Изменяемая"), false, models.RecordTypeLab, 60)
 		distApplies := e.f.distributions.applyCalls
 
-		op, err := e.svc.DeleteFile(e.ctx, second.Id())
+		op, err := e.svc.DeleteFile(e.ctx, second.Id(), true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -350,10 +350,10 @@ func TestDeleteFile(t *testing.T) {
 			}
 		}
 
-		if _, err := e.svc.DeleteFile(e.ctx, second.Id()); !errors.Is(err, models.ErrCannotRevertAction) {
+		if _, err := e.svc.DeleteFile(e.ctx, second.Id(), true); !errors.Is(err, models.ErrCannotRevertAction) {
 			t.Fatalf("deleted file cannot be deleted again, got %v", err)
 		}
-		if _, err := e.svc.DeleteFile(e.ctx, first.Id()); err != nil {
+		if _, err := e.svc.DeleteFile(e.ctx, first.Id(), true); err != nil {
 			t.Fatal(err)
 		}
 		for _, r := range e.impRecords() {
@@ -365,7 +365,7 @@ func TestDeleteFile(t *testing.T) {
 
 	t.Run("unknown file", func(t *testing.T) {
 		e, _, _ := setup(t)
-		if _, err := e.svc.DeleteFile(e.ctx, uuid.NewV7()); !errors.Is(err, models.ErrFileNotFound) {
+		if _, err := e.svc.DeleteFile(e.ctx, uuid.NewV7(), true); !errors.Is(err, models.ErrFileNotFound) {
 			t.Fatalf("want ErrFileNotFound, got %v", err)
 		}
 	})
@@ -386,7 +386,7 @@ func TestRestoreFile(t *testing.T) {
 		e, _, second := setup(t)
 		changed := e.impRecordOf(t, "Изменяемая")
 		e.impEditPlan(t, changed, models.RecordTypeLab, 60)
-		if _, err := e.svc.DeleteFile(e.ctx, second.Id()); err != nil {
+		if _, err := e.svc.DeleteFile(e.ctx, second.Id(), true); err != nil {
 			t.Fatal(err)
 		}
 		op, err := e.svc.RestoreFile(e.ctx, second.Id(), false)
@@ -407,7 +407,7 @@ func TestRestoreFile(t *testing.T) {
 		}
 
 		// повторное удаление после восстановления снова откатывает импорт
-		if _, err := e.svc.DeleteFile(e.ctx, second.Id()); err != nil {
+		if _, err := e.svc.DeleteFile(e.ctx, second.Id(), true); err != nil {
 			t.Fatal(err)
 		}
 		impCheckRecord(t, e.impRecordOf(t, "Изменяемая"), false, models.RecordTypeLab, 36)
@@ -416,7 +416,7 @@ func TestRestoreFile(t *testing.T) {
 
 	t.Run("after import of other records", func(t *testing.T) {
 		e, _, second := setup(t)
-		if _, err := e.svc.DeleteFile(e.ctx, second.Id()); err != nil {
+		if _, err := e.svc.DeleteFile(e.ctx, second.Id(), true); err != nil {
 			t.Fatal(err)
 		}
 		// другой файл не трогал записи удалённого: конфликта нет
@@ -429,7 +429,7 @@ func TestRestoreFile(t *testing.T) {
 
 	t.Run("conflict after record edit", func(t *testing.T) {
 		e, _, second := setup(t)
-		if _, err := e.svc.DeleteFile(e.ctx, second.Id()); err != nil {
+		if _, err := e.svc.DeleteFile(e.ctx, second.Id(), true); err != nil {
 			t.Fatal(err)
 		}
 		e.impEditPlan(t, e.impRecordOf(t, "Изменяемая"), models.RecordTypeLab, 40)
@@ -449,10 +449,10 @@ func TestRestoreFile(t *testing.T) {
 
 	t.Run("last deleted first", func(t *testing.T) {
 		e, first, second := setup(t)
-		if _, err := e.svc.DeleteFile(e.ctx, second.Id()); err != nil {
+		if _, err := e.svc.DeleteFile(e.ctx, second.Id(), true); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := e.svc.DeleteFile(e.ctx, first.Id()); err != nil {
+		if _, err := e.svc.DeleteFile(e.ctx, first.Id(), true); err != nil {
 			t.Fatal(err)
 		}
 		// удаление первого файла тронуло записи второго после его удаления

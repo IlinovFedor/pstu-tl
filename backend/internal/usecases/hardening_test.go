@@ -71,7 +71,7 @@ func TestRestoreFile_DuplicateHash(t *testing.T) {
 	e := newImpEnv()
 	row := impRow(1, "Дисциплина", impFullTimeGroup, [2]float64{20, 0}, models.RecordTypeLab, 36)
 	f1 := e.impMustImport(t, "F1", impReplace, row)
-	deleteOp, err := e.svc.DeleteFile(e.ctx, f1.Id())
+	deleteOp, err := e.svc.DeleteFile(e.ctx, f1.Id(), true)
 	crudNotNil(t, err)
 
 	e.files["F2"] = &rnkFile{format: rnkFormatStudentsRates, rows: []rnkRow{row}, hash: f1.Hash()}
@@ -95,7 +95,7 @@ func TestRestoreFile_DuplicateHash(t *testing.T) {
 	}
 
 	// после удаления F2 хеш свободен
-	_, err = e.svc.DeleteFile(e.ctx, f2.Id())
+	_, err = e.svc.DeleteFile(e.ctx, f2.Id(), true)
 	crudNotNil(t, err)
 	_, err = e.svc.RestoreFile(e.ctx, f1.Id(), true)
 	crudNotNil(t, err)
@@ -108,7 +108,7 @@ func TestDeleteFile_AfterRestore(t *testing.T) {
 	importOp := e.impImportOp(t, fi.Id())
 	prev := importOp
 	for i := 0; i < 2; i++ {
-		del, err := e.svc.DeleteFile(e.ctx, fi.Id())
+		del, err := e.svc.DeleteFile(e.ctx, fi.Id(), true)
 		crudNotNil(t, err)
 		if *del.RevertsOperationID() != prev {
 			t.Fatalf("delete %d must revert %v, reverts %v", i, prev, *del.RevertsOperationID())

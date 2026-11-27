@@ -109,7 +109,7 @@ func TestDeleteFile_RevertIntoTakenKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = e.svc.DeleteFile(e.ctx, second.Id())
+	_, err = e.svc.DeleteFile(e.ctx, second.Id(), true)
 	if !errors.Is(err, models.ErrDuplicateRecordKey) {
 		t.Fatalf("want ErrDuplicateRecordKey, got %v", err)
 	}
