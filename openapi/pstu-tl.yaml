@@ -16,6 +16,8 @@ tags:
     description: Управление справочником факультетов
   - name: Catalog departments
     description: Управление справочником кафедр (кафедры аспирантов)
+  - name: Catalog specializations
+    description: Управление справочником специальностей
   - name: Catalog users
     description: Управление пользователями
   - name: Years
@@ -441,6 +443,170 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DepartmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /specializations:
+    get:
+      summary: Получить список специальностей в системе
+      operationId: GetSpecializations
+      tags:
+        - Catalog specializations
+      responses:
+        '200':
+          description: Список всех специальностей в системе
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SpecializationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      summary: Создать специальность
+      operationId: CreateSpecialization
+      tags:
+        - Catalog specializations
+      requestBody:
+        description: Данные новой специальности
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpecializationRequest'
+      responses:
+        '201':
+          description: Данные новой специальности
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpecializationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /specializations/{specializationId}:
+    parameters:
+      - name: specializationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      summary: Получить данные специальности
+      operationId: GetSpecialization
+      tags:
+        - Catalog specializations
+      responses:
+        '200':
+          description: Данные специальности
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpecializationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      summary: Изменить данные специальности
+      operationId: UpdateSpecialization
+      tags:
+        - Catalog specializations
+      requestBody:
+        description: Новые данные специальности
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpecializationRequest'
+      responses:
+        '200':
+          description: Новые данные специальности
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpecializationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      summary: Удалить специальность
+      operationId: DeleteSpecialization
+      tags:
+        - Catalog specializations
+      responses:
+        '204':
+          description: Специальность удалена
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /specializations/{specializationId}/restore:
+    parameters:
+      - name: specializationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Восстановить специальность
+      operationId: RestoreSpecialization
+      tags:
+        - Catalog specializations
+      responses:
+        '200':
+          description: Специальность восстановлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpecializationResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3461,6 +3627,31 @@ components:
         - $ref: '#/components/schemas/DepartmentBase'
         - $ref: '#/components/schemas/SoftDeleted'
 
+    SpecializationBase:
+      description: Базовая модель специальности
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+    SpecializationRequest:
+      description: Модель специальности для запросов
+      allOf:
+        - $ref: '#/components/schemas/SpecializationBase'
+    SpecializationResponse:
+      description: Модель специальности для ответов
+      allOf:
+        - type: object
+          required:
+            - id
+          properties:
+            id:
+              type: string
+              format: uuid
+        - $ref: '#/components/schemas/SpecializationBase'
+        - $ref: '#/components/schemas/SoftDeleted'
+
     UserRole:
       description: Роль пользователя
       type: string
@@ -3983,6 +4174,7 @@ components:
                   - $ref: '#/components/schemas/FacultyAction'
                   - $ref: '#/components/schemas/DepartmentAction'
                   - $ref: '#/components/schemas/DisciplineAction'
+                  - $ref: '#/components/schemas/SpecializationAction'
                   - $ref: '#/components/schemas/YearAction'
                   - $ref: '#/components/schemas/FileImportAction'
                   - $ref: '#/components/schemas/FileExportAction'
@@ -3997,6 +4189,7 @@ components:
                     faculties: '#/components/schemas/FacultyAction'
                     departments: '#/components/schemas/DepartmentAction'
                     disciplines: '#/components/schemas/DisciplineAction'
+                    specializations: '#/components/schemas/SpecializationAction'
                     years: '#/components/schemas/YearAction'
                     fileImports: '#/components/schemas/FileImportAction'
                     fileExports: '#/components/schemas/FileExportAction'
@@ -4359,6 +4552,43 @@ components:
           format: uuid
           nullable: true
         disciplineId:
+          type: string
+          format: uuid
+        newName:
+          type: string
+        newDeletedAt:
+          description: Время удаления после изменения; `null`, если объект не удалён
+          type: string
+          format: date-time
+          nullable: true
+
+    SpecializationAction:
+      description: Запись журнала изменений специальности
+      type: object
+      required:
+        - id
+        - domain
+        - operationId
+        - revertsActionId
+        - specializationId
+        - newName
+        - newDeletedAt
+      properties:
+        domain:
+          type: string
+          enum: [ specializations ]
+        id:
+          type: string
+          format: uuid
+        operationId:
+          description: Операция, в которую входит действие; автор и время берутся из неё
+          type: string
+          format: uuid
+        revertsActionId:
+          type: string
+          format: uuid
+          nullable: true
+        specializationId:
           type: string
           format: uuid
         newName:
