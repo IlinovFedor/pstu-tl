@@ -1,0 +1,246 @@
+package usecases
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"sync"
+	"time"
+	"uuid"
+
+	"github.com/IlinovFedor/pstu-tl/internal/models"
+)
+
+// HistoryDomain домен в ядре отката (записи, распределение, файлы импорта, справочники...).
+// Обычно это NewHistoryDomain поверх DomainLog
+type HistoryDomain interface {
+	// PrepareRevert готовит откат действий домена в операции op. nil, если у домена нет действий в op.
+	// Ничего не пишет
+	PrepareRevert(ctx context.Context, op *models.Operation, now time.Time) (DomainRevert, error)
+}
+
+// DomainRevert подготовленный откат одного домена
+type DomainRevert interface {
+	// Later id поздних операций, которые меняли сущности op после неё. Непустой список это конфликт
+	Later() []uuid.UUID
+	// Apply пишет откатные действия под операцией revertOp через Write-точку домена
+	Apply(ctx context.Context, revertOp *models.Operation) error
+}
+
+// RevertState откат одной сущности: вернуть её в state, откатывая действие revertsActionID
+type RevertState[S any] struct {
+	EntityID        uuid.UUID
+	RevertsActionID uuid.UUID
+	State           S
+}
+
+// DomainLog лог домена для NewHistoryDomain: действия типа A, состояние сущности после действия типа S
+type DomainLog[A models.StackAction, S any] interface {
+	// ActionsByOperation действия домена в операции
+	ActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]A, error)
+	// EntityActions полный лог каждой сущности из ids (в любом порядке, ядро сортирует по id)
+	EntityActions(ctx context.Context, op *models.Operation, ids []uuid.UUID) (map[uuid.UUID][]A, error)
+	EntityID(a A) uuid.UUID
+	OperationID(a A) uuid.UUID
+	// State состояние сущности после обычного действия
+	State(a A) S
+	// Removed состояние после отката, который опустошил стек (откат создания): last это текущее
+	// состояние сущности, обычно его возвращают с deletedAt = now
+	Removed(entityID uuid.UUID, last S, now time.Time) S
+	// WriteReverts пишет откатные действия под операцией op через Write-точку домена
+	WriteReverts(ctx context.Context, op *models.Operation, reverts []RevertState[S]) error
+}
+
+// NewHistoryDomain адаптер DomainLog к ядру отката: стеки, вершины и состояние до действия считает ядро
+func NewHistoryDomain[A models.StackAction, S any](log DomainLog[A, S]) HistoryDomain {
+	return historyDomain[A, S]{log: log}
+}
+
+type historyDomain[A models.StackAction, S any] struct {
+	log DomainLog[A, S]
+}
+
+type domainRevert[S any] struct {
+	later   []uuid.UUID
+	reverts []RevertState[S]
+	write   func(ctx context.Context, op *models.Operation, reverts []RevertState[S]) error
+}
+
+func (d domainRevert[S]) Later() []uuid.UUID { return d.later }
+
+func (d domainRevert[S]) Apply(ctx context.Context, revertOp *models.Operation) error {
+	return d.write(ctx, revertOp, d.reverts)
+}
+
+// PrepareRevert на каждой сущности откатывает первое действие op (стек вернётся к состоянию до op),
+// а вершину проверяет по последнему действию op
+func (d historyDomain[A, S]) PrepareRevert(ctx context.Context, op *models.Operation, now time.Time) (DomainRevert, error) {
+	actions, err := d.log.ActionsByOperation(ctx, op.Id())
+	if err != nil {
+		return nil, err
+	}
+	if len(actions) == 0 {
+		return nil, nil
+	}
+	first := map[uuid.UUID]A{}
+	last := map[uuid.UUID]A{}
+	var ids []uuid.UUID
+	for _, a := range actions {
+		id := d.log.EntityID(a)
+		f, ok := first[id]
+		if !ok {
+			ids = append(ids, id)
+		}
+		if !ok || a.Id().Compare(f.Id()) < 0 {
+			first[id] = a
+		}
+		if l, ok := last[id]; !ok || a.Id().Compare(l.Id()) > 0 {
+			last[id] = a
+		}
+	}
+	logs, err := d.log.EntityActions(ctx, op, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	res := domainRevert[S]{write: d.log.WriteReverts}
+	later := map[uuid.UUID]bool{}
+	for _, id := range ids {
+		stack, err := models.BuildActionStack(logs[id], d.log.State)
+		if err != nil {
+			return nil, fmt.Errorf("entity %v: %w", id, err)
+		}
+		firstID, lastID := first[id].Id(), last[id].Id()
+		if !stack.Has(firstID) || !stack.Has(lastID) {
+			return nil, fmt.Errorf("%w: entity %v log misses actions of operation %v", models.ErrInvalidActionLog, id, op.Id())
+		}
+		if !stack.IsOnTop(lastID) {
+			for _, a := range logs[id] {
+				if opID := d.log.OperationID(a); a.Id().Compare(lastID) > 0 && opID != op.Id() {
+					later[opID] = true
+				}
+			}
+		}
+		state, ok, err := stack.StateBefore(firstID)
+		if err != nil {
+			return nil, fmt.Errorf("entity %v: %w", id, err)
+		}
+		if !ok {
+			current, ok := stack.State()
+			if !ok {
+				current = d.log.State(first[id])
+			}
+			state = d.log.Removed(id, current, now)
+		}
+		res.reverts = append(res.reverts, RevertState[S]{EntityID: id, RevertsActionID: firstID, State: state})
+	}
+	for opID := range later {
+		res.later = append(res.later, opID)
+	}
+	return res, nil
+}
+
+// HistoryService единственный вход отката для всех доменов: Revert(operationID, force).
+// Откат операции откатывает её действия во всех зарегистрированных доменах в одной транзакции
+// под новой операцией (revertsOperationID). Операции одного года идут под мьютексом года
+type HistoryService struct {
+	transactor    Transactor
+	operationRepo OperationRepository
+	domains       []HistoryDomain
+
+	yearLocksMu sync.Mutex
+	yearLocks   map[int]*sync.Mutex
+}
+
+// NewHistoryService domains: все домены, которые пишут действия под операциями
+func NewHistoryService(transactor Transactor, operationRepo OperationRepository, domains ...HistoryDomain) *HistoryService {
+	return &HistoryService{transactor: transactor, operationRepo: operationRepo, domains: domains}
+}
+
+// lockYear берёт мьютекс года и возвращает функцию его освобождения
+func (h *HistoryService) lockYear(yearName int) func() {
+	h.yearLocksMu.Lock()
+	if h.yearLocks == nil {
+		h.yearLocks = map[int]*sync.Mutex{}
+	}
+	mu, ok := h.yearLocks[yearName]
+	if !ok {
+		mu = &sync.Mutex{}
+		h.yearLocks[yearName] = mu
+	}
+	h.yearLocksMu.Unlock()
+
+	mu.Lock()
+	return mu.Unlock
+}
+
+// Revert возвращает каждую сущность, которую трогала операция, к состоянию до неё. Если сущность меняли
+// после операции и force == false, возвращает *models.RevertConflict (models.ErrRevertConflict) со
+// списком поздних операций и ничего не меняет. Откат отката повторяет исходную операцию (redo)
+func (h *HistoryService) Revert(ctx context.Context, operationID uuid.UUID, force bool) (*models.Operation, error) {
+	op, err := h.operationRepo.GetOperation(ctx, operationID)
+	if err != nil {
+		return nil, err
+	}
+	if year := op.YearName(); year != nil {
+		unlock := h.lockYear(*year)
+		defer unlock()
+	}
+	var res *models.Operation
+	err = h.transactor.WithTx(ctx, func(ctx context.Context) error {
+		var err error
+		res, err = h.revert(ctx, operationID, force, models.OperationKindRevert)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// revert откат внутри транзакции и под мьютексом года; kind метка новой операции
+func (h *HistoryService) revert(ctx context.Context, operationID uuid.UUID, force bool, kind models.OperationKind) (*models.Operation, error) {
+	op, err := h.operationRepo.GetOperation(ctx, operationID)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	var plans []DomainRevert
+	later := map[uuid.UUID]bool{}
+	for _, d := range h.domains {
+		plan, err := d.PrepareRevert(ctx, op, now)
+		if err != nil {
+			return nil, err
+		}
+		if plan == nil {
+			continue
+		}
+		plans = append(plans, plan)
+		for _, id := range plan.Later() {
+			later[id] = true
+		}
+	}
+	if len(plans) == 0 {
+		return nil, fmt.Errorf("%w: operation %v has no actions", models.ErrCannotRevertAction, operationID)
+	}
+	if len(later) > 0 && !force {
+		ids := make([]uuid.UUID, 0, len(later))
+		for id := range later {
+			ids = append(ids, id)
+		}
+		slices.SortFunc(ids, uuid.UUID.Compare)
+		return nil, models.NewRevertConflict(ids)
+	}
+
+	revertOp, err := h.operationRepo.InsertOperation(ctx,
+		models.NewOperation(uuid.NewV7(), op.YearName(), "", kind, op.FileID(), &operationID))
+	if err != nil {
+		return nil, fmt.Errorf("failed to insert operation: %w", err)
+	}
+	for _, plan := range plans {
+		if err := plan.Apply(ctx, revertOp); err != nil {
+			return nil, err
+		}
+	}
+	return revertOp, nil
+}

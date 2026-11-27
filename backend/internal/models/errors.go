@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"uuid"
 )
 
 var (
@@ -59,7 +60,32 @@ var (
 
 	ErrDecrementWithoutBase = errors.New("negative increment without matching record")
 	ErrPlanBelowZero        = errors.New("record hours below zero")
+
+	// ErrRevertConflict сущности операции меняли после неё; приходит обёрнутым в *RevertConflict
+	ErrRevertConflict = errors.New("revert conflict")
 )
+
+// RevertConflict откат без force отклонён: сущности операции меняли более поздние операции.
+// errors.Is(err, ErrRevertConflict) истинно, errors.As достаёт список операций
+type RevertConflict struct {
+	operations []uuid.UUID
+}
+
+// NewRevertConflict operations: id поздних операций по возрастанию
+func NewRevertConflict(operations []uuid.UUID) *RevertConflict {
+	return &RevertConflict{operations: operations}
+}
+
+// Operations id поздних операций, которые трогали те же сущности, по возрастанию
+func (c *RevertConflict) Operations() []uuid.UUID {
+	return append([]uuid.UUID(nil), c.operations...)
+}
+
+func (c *RevertConflict) Error() string {
+	return fmt.Sprintf("%v: changed later by operations %v", ErrRevertConflict, c.operations)
+}
+
+func (c *RevertConflict) Unwrap() error { return ErrRevertConflict }
 
 type CellError struct {
 	err   error
