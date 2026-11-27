@@ -1,6 +1,10 @@
 package models
 
-import "uuid"
+import (
+	"encoding/binary"
+	"fmt"
+	"uuid"
+)
 
 // OperationKind вид операции. Это только метка для UI: поведение задают Write и Revert
 type OperationKind int
@@ -61,4 +65,51 @@ func (o Operation) FileID() *uuid.UUID {
 
 func (o Operation) RevertsOperationID() *uuid.UUID {
 	return copyPtr(o.revertsOperationID)
+}
+
+// Domain имя домена истории: в ленте операций фильтр и метка каждого действия
+type Domain string
+
+const (
+	DomainRecords         Domain = "records"
+	DomainDistribution    Domain = "distribution"
+	DomainFileImports     Domain = "fileImports"
+	DomainTeachers        Domain = "teachers"
+	DomainGroups          Domain = "groups"
+	DomainDisciplines     Domain = "disciplines"
+	DomainDepartments     Domain = "departments"
+	DomainFaculties       Domain = "faculties"
+	DomainSpecializations Domain = "specializations"
+	DomainYears           Domain = "years"
+	DomainFileExports     Domain = "fileExports"
+	DomainFileReports     Domain = "fileReports"
+)
+
+// Domains все домены истории
+var Domains = []Domain{
+	DomainRecords, DomainDistribution, DomainFileImports, DomainTeachers, DomainGroups, DomainDisciplines,
+	DomainDepartments, DomainFaculties, DomainSpecializations, DomainYears, DomainFileExports, DomainFileReports,
+}
+
+// ParseDomain имя домена из запроса; неизвестное имя: ErrBadRequest
+func ParseDomain(s string) (Domain, error) {
+	for _, d := range Domains {
+		if string(d) == s {
+			return d, nil
+		}
+	}
+	return "", fmt.Errorf("%w: unknown domain %q", ErrBadRequest, s)
+}
+
+// YearEntityID id года как сущности истории: ядро и лента ведут сущности по uuid, а ключ года это
+// его номер. Номер лежит в последних 8 байтах, остальные нули (с v7 не пересекается)
+func YearEntityID(name int) uuid.UUID {
+	var id uuid.UUID
+	binary.BigEndian.PutUint64(id[8:], uint64(name))
+	return id
+}
+
+// YearNameOfEntityID номер года из YearEntityID
+func YearNameOfEntityID(id uuid.UUID) int {
+	return int(binary.BigEndian.Uint64(id[8:]))
 }

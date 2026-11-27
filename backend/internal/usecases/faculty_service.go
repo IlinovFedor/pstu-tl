@@ -14,8 +14,8 @@ type FacultyService struct {
 	repo FacultyRepository
 }
 
-func NewFacultyService(transactor Transactor, operationRepo OperationRepository, repo FacultyRepository) *FacultyService {
-	return &FacultyService{ops: catalogOps{transactor: transactor, operationRepo: operationRepo}, repo: repo}
+func NewFacultyService(transactor Transactor, locks *Locks, operationRepo OperationRepository, repo FacultyRepository) *FacultyService {
+	return &FacultyService{ops: newCatalogOps(transactor, locks, operationRepo), repo: repo}
 }
 
 func (t *FacultyService) GetFaculties(ctx context.Context, showDeleted bool) ([]models.Faculty, error) {
@@ -33,29 +33,21 @@ func (t *FacultyService) GetFaculty(ctx context.Context, id uuid.UUID) (*models.
 }
 
 func (t *FacultyService) UpdateFaculty(ctx context.Context, id uuid.UUID, name string) (*models.Faculty, error) {
-	return t.change(ctx, id, func(v *models.Faculty) { v.SetName(name) })
+	return t.change(ctx, id, update(func(v *models.Faculty) { v.SetName(name) }))
 }
 
 func (t *FacultyService) DeleteFaculty(ctx context.Context, id uuid.UUID) error {
-	_, err := t.change(ctx, id, func(v *models.Faculty) { v.SetDeletedAt(deletedNow()) })
+	_, err := t.change(ctx, id, func(v *models.Faculty) error { return setDeleted(v.DeletedAt(), true, v.SetDeletedAt) })
 	return err
 }
 
 func (t *FacultyService) RestoreFaculty(ctx context.Context, id uuid.UUID) error {
-	_, err := t.change(ctx, id, func(v *models.Faculty) { v.SetDeletedAt(nil) })
+	_, err := t.change(ctx, id, func(v *models.Faculty) error { return setDeleted(v.DeletedAt(), false, v.SetDeletedAt) })
 	return err
 }
 
-func (t *FacultyService) GetHistory(ctx context.Context) ([]models.FacultyAction, error) {
-	return t.repo.GetFacultiesActions(ctx)
-}
-
-func (t *FacultyService) GetHistoryByID(ctx context.Context, id uuid.UUID) ([]models.FacultyAction, error) {
-	return t.repo.GetFacultyActions(ctx, id)
-}
-
 // change одна операция с одним действием над сущностью
-func (t *FacultyService) change(ctx context.Context, id uuid.UUID, change func(*models.Faculty)) (*models.Faculty, error) {
+func (t *FacultyService) change(ctx context.Context, id uuid.UUID, change func(*models.Faculty) error) (*models.Faculty, error) {
 	return changeEntity(ctx, t.ops,
 		func(ctx context.Context) (*models.Faculty, error) { return t.repo.GetFaculty(ctx, id) },
 		change,

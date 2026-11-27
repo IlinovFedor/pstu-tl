@@ -2,7 +2,6 @@ package usecases
 
 import (
 	"context"
-	"encoding/binary"
 	"fmt"
 	"time"
 	"uuid"
@@ -72,7 +71,7 @@ func (l entityLog[A, S]) WriteReverts(ctx context.Context, op *models.Operation,
 
 // NewFacultyHistory домен факультетов
 func NewFacultyHistory(repo FacultyRepository) HistoryDomain {
-	return NewHistoryDomain[models.FacultyAction, models.Faculty](entityLog[models.FacultyAction, models.Faculty]{
+	return NewHistoryDomain[models.FacultyAction, models.Faculty](models.DomainFaculties, entityLog[models.FacultyAction, models.Faculty]{
 		name:        "faculty",
 		byOperation: repo.GetFacultyActionsByOperation,
 		byEntity:    repo.GetFacultyActions,
@@ -92,7 +91,7 @@ func NewFacultyHistory(repo FacultyRepository) HistoryDomain {
 
 // NewDepartmentHistory домен кафедр
 func NewDepartmentHistory(repo DepartmentRepository) HistoryDomain {
-	return NewHistoryDomain[models.DepartmentAction, models.Department](entityLog[models.DepartmentAction, models.Department]{
+	return NewHistoryDomain[models.DepartmentAction, models.Department](models.DomainDepartments, entityLog[models.DepartmentAction, models.Department]{
 		name:        "department",
 		byOperation: repo.GetDepartmentActionsByOperation,
 		byEntity:    repo.GetDepartmentActions,
@@ -112,7 +111,7 @@ func NewDepartmentHistory(repo DepartmentRepository) HistoryDomain {
 
 // NewDisciplineHistory домен дисциплин
 func NewDisciplineHistory(repo DisciplineRepository) HistoryDomain {
-	return NewHistoryDomain[models.DisciplineAction, models.Discipline](entityLog[models.DisciplineAction, models.Discipline]{
+	return NewHistoryDomain[models.DisciplineAction, models.Discipline](models.DomainDisciplines, entityLog[models.DisciplineAction, models.Discipline]{
 		name:        "discipline",
 		byOperation: repo.GetDisciplineActionsByOperation,
 		byEntity:    repo.GetDisciplineActions,
@@ -132,7 +131,7 @@ func NewDisciplineHistory(repo DisciplineRepository) HistoryDomain {
 
 // NewSpecializationHistory домен специальностей (и программ аспирантуры)
 func NewSpecializationHistory(repo SpecializationRepository) HistoryDomain {
-	return NewHistoryDomain[models.SpecializationAction, models.Specialization](entityLog[models.SpecializationAction, models.Specialization]{
+	return NewHistoryDomain[models.SpecializationAction, models.Specialization](models.DomainSpecializations, entityLog[models.SpecializationAction, models.Specialization]{
 		name:        "specialization",
 		byOperation: repo.GetSpecializationActionsByOperation,
 		byEntity:    repo.GetSpecializationActions,
@@ -154,7 +153,7 @@ func NewSpecializationHistory(repo SpecializationRepository) HistoryDomain {
 
 // NewGroupHistory домен групп: состояние это *models.StudentGroup или *models.PostgraduateGroup
 func NewGroupHistory(repo GroupRepository) HistoryDomain {
-	return NewHistoryDomain[models.GroupAction, models.Group](entityLog[models.GroupAction, models.Group]{
+	return NewHistoryDomain[models.GroupAction, models.Group](models.DomainGroups, entityLog[models.GroupAction, models.Group]{
 		name:        "group",
 		byOperation: repo.GetGroupActionsByOperation,
 		byEntity:    repo.GetGroupActions,
@@ -173,7 +172,7 @@ func NewGroupHistory(repo GroupRepository) HistoryDomain {
 
 // NewTeacherHistory домен преподавателей
 func NewTeacherHistory(repo TeacherRepository) HistoryDomain {
-	return NewHistoryDomain[models.TeacherAction, models.Teacher](entityLog[models.TeacherAction, models.Teacher]{
+	return NewHistoryDomain[models.TeacherAction, models.Teacher](models.DomainTeachers, entityLog[models.TeacherAction, models.Teacher]{
 		name:        "teacher",
 		byOperation: repo.GetTeacherActionsByOperation,
 		byEntity:    repo.GetTeacherActions,
@@ -193,27 +192,15 @@ func NewTeacherHistory(repo TeacherRepository) HistoryDomain {
 
 // --- Годы ---
 
-// yearEntityID id года для ядра отката: ядро ведёт сущности по uuid, а ключ года это его номер.
-// Номер кладётся в последние 8 байт, остальные нули (не пересекается с v7)
-func yearEntityID(name int) uuid.UUID {
-	var id uuid.UUID
-	binary.BigEndian.PutUint64(id[8:], uint64(name))
-	return id
-}
-
-func yearNameOf(id uuid.UUID) int {
-	return int(binary.BigEndian.Uint64(id[8:]))
-}
-
 // NewYearHistory домен учебных годов
 func NewYearHistory(repo YearRepository) HistoryDomain {
-	return NewHistoryDomain[models.YearAction, models.Year](entityLog[models.YearAction, models.Year]{
+	return NewHistoryDomain[models.YearAction, models.Year](models.DomainYears, entityLog[models.YearAction, models.Year]{
 		name:        "year",
 		byOperation: repo.GetYearActionsByOperation,
 		byEntity: func(ctx context.Context, id uuid.UUID) ([]models.YearAction, error) {
-			return repo.GetYearActions(ctx, yearNameOf(id))
+			return repo.GetYearActions(ctx, models.YearNameOfEntityID(id))
 		},
-		entityID:    func(a models.YearAction) uuid.UUID { return yearEntityID(a.Name()) },
+		entityID:    func(a models.YearAction) uuid.UUID { return models.YearEntityID(a.Name()) },
 		operationID: models.YearAction.OperationID,
 		state:       models.YearAction.NewYear,
 		removed: func(last models.Year, now time.Time) models.Year {
@@ -231,7 +218,7 @@ func NewYearHistory(repo YearRepository) HistoryDomain {
 
 // NewFileExportHistory домен файлов экспорта: состояние файла это deletedAt
 func NewFileExportHistory(repo FileExportRepository) HistoryDomain {
-	return NewHistoryDomain[models.FileExportAction, *time.Time](entityLog[models.FileExportAction, *time.Time]{
+	return NewHistoryDomain[models.FileExportAction, *time.Time](models.DomainFileExports, entityLog[models.FileExportAction, *time.Time]{
 		name:        "file export",
 		byOperation: repo.GetFileExportActionsByOperation,
 		byEntity:    repo.GetFileExportActions,
@@ -248,7 +235,7 @@ func NewFileExportHistory(repo FileExportRepository) HistoryDomain {
 
 // NewFileReportHistory домен файлов индивидуальной нагрузки: состояние файла это deletedAt
 func NewFileReportHistory(repo FileReportRepository) HistoryDomain {
-	return NewHistoryDomain[models.FileReportAction, *time.Time](entityLog[models.FileReportAction, *time.Time]{
+	return NewHistoryDomain[models.FileReportAction, *time.Time](models.DomainFileReports, entityLog[models.FileReportAction, *time.Time]{
 		name:        "file report",
 		byOperation: repo.GetFileReportActionsByOperation,
 		byEntity:    repo.GetFileReportActions,

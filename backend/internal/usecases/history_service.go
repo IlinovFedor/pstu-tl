@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"sync"
 	"time"
 	"uuid"
 
@@ -14,6 +13,10 @@ import (
 // HistoryDomain домен в ядре отката (записи, распределение, файлы импорта, справочники...).
 // Обычно это NewHistoryDomain поверх DomainLog
 type HistoryDomain interface {
+	// Domain имя домена в ленте операций
+	Domain() models.Domain
+	// OperationActions действия домена в операции по возрастанию id; пусто, если их нет
+	OperationActions(ctx context.Context, operationID uuid.UUID) ([]OperationAction, error)
 	// PrepareRevert готовит откат действий домена в операции op. nil, если у домена нет действий в op.
 	// Ничего не пишет
 	PrepareRevert(ctx context.Context, op *models.Operation, now time.Time) (DomainRevert, error)
@@ -51,13 +54,30 @@ type DomainLog[A models.StackAction, S any] interface {
 	WriteReverts(ctx context.Context, op *models.Operation, reverts []RevertState[S]) error
 }
 
-// NewHistoryDomain адаптер DomainLog к ядру отката: стеки, вершины и состояние до действия считает ядро
-func NewHistoryDomain[A models.StackAction, S any](log DomainLog[A, S]) HistoryDomain {
-	return historyDomain[A, S]{log: log}
+// NewHistoryDomain адаптер DomainLog к ядру отката и ленте: стеки, вершины и состояние до действия
+// считает ядро
+func NewHistoryDomain[A models.StackAction, S any](domain models.Domain, log DomainLog[A, S]) HistoryDomain {
+	return historyDomain[A, S]{domain: domain, log: log}
 }
 
 type historyDomain[A models.StackAction, S any] struct {
-	log DomainLog[A, S]
+	domain models.Domain
+	log    DomainLog[A, S]
+}
+
+func (d historyDomain[A, S]) Domain() models.Domain { return d.domain }
+
+func (d historyDomain[A, S]) OperationActions(ctx context.Context, operationID uuid.UUID) ([]OperationAction, error) {
+	actions, err := d.log.ActionsByOperation(ctx, operationID)
+	if err != nil {
+		return nil, err
+	}
+	res := make([]OperationAction, 0, len(actions))
+	for _, a := range actions {
+		res = append(res, OperationAction{Domain: d.domain, EntityID: d.log.EntityID(a), Action: a})
+	}
+	slices.SortFunc(res, func(a, b OperationAction) int { return a.Action.Id().Compare(b.Action.Id()) })
+	return res, nil
 }
 
 type domainRevert[S any] struct {
@@ -140,52 +160,34 @@ func (d historyDomain[A, S]) PrepareRevert(ctx context.Context, op *models.Opera
 	return res, nil
 }
 
-// HistoryService единственный вход отката для всех доменов: Revert(operationID, force).
-// Откат операции откатывает её действия во всех зарегистрированных доменах в одной транзакции
-// под новой операцией (revertsOperationID). Операции одного года идут под мьютексом года
+// HistoryService единственный вход отката для всех доменов: Revert(operationID, force), и лента
+// операций. Откат операции откатывает её действия во всех зарегистрированных доменах в одной
+// транзакции под новой операцией (revertsOperationID) и под блокировкой области операции (Locks)
 type HistoryService struct {
 	transactor    Transactor
 	operationRepo OperationRepository
+	locks         *Locks
 	domains       []HistoryDomain
-
-	yearLocksMu sync.Mutex
-	yearLocks   map[int]*sync.Mutex
 }
 
 // NewHistoryService domains: все домены, которые пишут действия под операциями
-func NewHistoryService(transactor Transactor, operationRepo OperationRepository, domains ...HistoryDomain) *HistoryService {
-	return &HistoryService{transactor: transactor, operationRepo: operationRepo, domains: domains}
-}
-
-// lockYear берёт мьютекс года и возвращает функцию его освобождения
-func (h *HistoryService) lockYear(yearName int) func() {
-	h.yearLocksMu.Lock()
-	if h.yearLocks == nil {
-		h.yearLocks = map[int]*sync.Mutex{}
-	}
-	mu, ok := h.yearLocks[yearName]
-	if !ok {
-		mu = &sync.Mutex{}
-		h.yearLocks[yearName] = mu
-	}
-	h.yearLocksMu.Unlock()
-
-	mu.Lock()
-	return mu.Unlock
+func NewHistoryService(transactor Transactor, operationRepo OperationRepository, locks *Locks, domains ...HistoryDomain) *HistoryService {
+	return &HistoryService{transactor: transactor, operationRepo: operationRepo, locks: locks, domains: domains}
 }
 
 // Revert возвращает каждую сущность, которую трогала операция, к состоянию до неё. Если сущность меняли
 // после операции и force == false, возвращает *models.RevertConflict (models.ErrRevertConflict) со
-// списком поздних операций и ничего не меняет. Откат отката повторяет исходную операцию (redo)
+// списком поздних операций и ничего не меняет. У операции только один откат: повторный откат даёт
+// *models.AlreadyReverted (из OperationRepository.InsertOperation), даже с force. Откат отката
+// повторяет исходную операцию (redo); снова отменить это откатить последнюю операцию цепочки
 func (h *HistoryService) Revert(ctx context.Context, operationID uuid.UUID, force bool) (*models.Operation, error) {
 	op, err := h.operationRepo.GetOperation(ctx, operationID)
 	if err != nil {
 		return nil, err
 	}
-	if year := op.YearName(); year != nil {
-		unlock := h.lockYear(*year)
-		defer unlock()
-	}
+	unlock := h.locks.Operation(op)
+	defer unlock()
+
 	var res *models.Operation
 	err = h.transactor.WithTx(ctx, func(ctx context.Context) error {
 		var err error
@@ -198,12 +200,20 @@ func (h *HistoryService) Revert(ctx context.Context, operationID uuid.UUID, forc
 	return res, nil
 }
 
-// revert откат внутри транзакции и под мьютексом года; kind метка новой операции
+// revert откат внутри транзакции и под блокировкой области операции; kind метка новой операции.
+// Операция отката вставляется первой: занятый откат отвечает репозиторий (models.ErrAlreadyReverted),
+// при любой следующей ошибке транзакция её откатывает
 func (h *HistoryService) revert(ctx context.Context, operationID uuid.UUID, force bool, kind models.OperationKind) (*models.Operation, error) {
 	op, err := h.operationRepo.GetOperation(ctx, operationID)
 	if err != nil {
 		return nil, err
 	}
+	revertOp, err := h.operationRepo.InsertOperation(ctx,
+		models.NewOperation(uuid.NewV7(), op.YearName(), "", kind, op.FileID(), &operationID))
+	if err != nil {
+		return nil, fmt.Errorf("failed to insert operation: %w", err)
+	}
+
 	now := time.Now().UTC()
 	var plans []DomainRevert
 	later := map[uuid.UUID]bool{}
@@ -232,11 +242,6 @@ func (h *HistoryService) revert(ctx context.Context, operationID uuid.UUID, forc
 		return nil, models.NewRevertConflict(ids)
 	}
 
-	revertOp, err := h.operationRepo.InsertOperation(ctx,
-		models.NewOperation(uuid.NewV7(), op.YearName(), "", kind, op.FileID(), &operationID))
-	if err != nil {
-		return nil, fmt.Errorf("failed to insert operation: %w", err)
-	}
 	for _, plan := range plans {
 		if err := plan.Apply(ctx, revertOp); err != nil {
 			return nil, err

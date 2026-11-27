@@ -14,8 +14,8 @@ type DisciplineService struct {
 	repo DisciplineRepository
 }
 
-func NewDisciplineService(transactor Transactor, operationRepo OperationRepository, repo DisciplineRepository) *DisciplineService {
-	return &DisciplineService{ops: catalogOps{transactor: transactor, operationRepo: operationRepo}, repo: repo}
+func NewDisciplineService(transactor Transactor, locks *Locks, operationRepo OperationRepository, repo DisciplineRepository) *DisciplineService {
+	return &DisciplineService{ops: newCatalogOps(transactor, locks, operationRepo), repo: repo}
 }
 
 func (t *DisciplineService) GetDisciplines(ctx context.Context, showDeleted bool) ([]models.Discipline, error) {
@@ -33,29 +33,21 @@ func (t *DisciplineService) GetDiscipline(ctx context.Context, id uuid.UUID) (*m
 }
 
 func (t *DisciplineService) UpdateDiscipline(ctx context.Context, id uuid.UUID, name string) (*models.Discipline, error) {
-	return t.change(ctx, id, func(v *models.Discipline) { v.SetName(name) })
+	return t.change(ctx, id, update(func(v *models.Discipline) { v.SetName(name) }))
 }
 
 func (t *DisciplineService) DeleteDiscipline(ctx context.Context, id uuid.UUID) error {
-	_, err := t.change(ctx, id, func(v *models.Discipline) { v.SetDeletedAt(deletedNow()) })
+	_, err := t.change(ctx, id, func(v *models.Discipline) error { return setDeleted(v.DeletedAt(), true, v.SetDeletedAt) })
 	return err
 }
 
 func (t *DisciplineService) RestoreDiscipline(ctx context.Context, id uuid.UUID) error {
-	_, err := t.change(ctx, id, func(v *models.Discipline) { v.SetDeletedAt(nil) })
+	_, err := t.change(ctx, id, func(v *models.Discipline) error { return setDeleted(v.DeletedAt(), false, v.SetDeletedAt) })
 	return err
 }
 
-func (t *DisciplineService) GetHistory(ctx context.Context) ([]models.DisciplineAction, error) {
-	return t.repo.GetDisciplinesActions(ctx)
-}
-
-func (t *DisciplineService) GetHistoryByID(ctx context.Context, id uuid.UUID) ([]models.DisciplineAction, error) {
-	return t.repo.GetDisciplineActions(ctx, id)
-}
-
 // change одна операция с одним действием над сущностью
-func (t *DisciplineService) change(ctx context.Context, id uuid.UUID, change func(*models.Discipline)) (*models.Discipline, error) {
+func (t *DisciplineService) change(ctx context.Context, id uuid.UUID, change func(*models.Discipline) error) (*models.Discipline, error) {
 	return changeEntity(ctx, t.ops,
 		func(ctx context.Context) (*models.Discipline, error) { return t.repo.GetDiscipline(ctx, id) },
 		change,
