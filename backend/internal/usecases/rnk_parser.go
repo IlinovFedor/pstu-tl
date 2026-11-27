@@ -122,11 +122,11 @@ func (c rnkColumns) format() (rnkFormat, []string) {
 
 // rnkParser состояние разбора одного листа
 type rnkParser struct {
-	sheet    *xls.Sheet
-	yearName int
-	cols     rnkColumns
-	format   rnkFormat
-	errs     *models.ParseError
+	sheet      *xls.Sheet
+	yearNumber int
+	cols       rnkColumns
+	format     rnkFormat
+	errs       *models.ParseError
 
 	term    models.Term
 	section string
@@ -134,17 +134,17 @@ type rnkParser struct {
 }
 
 // parseRNK разбирает первый лист РНК (.xls). Ошибки разбора копятся в *models.ParseError.
-// yearName нужен для года набора аспирантов
-func parseRNK(data []byte, yearName int) (*rnkFile, error) {
+// yearNumber номер учебного года, нужен для года набора аспирантов
+func parseRNK(data []byte, yearNumber int) (*rnkFile, error) {
 	sheet, err := xls.ReadFirstSheet(data)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", models.ErrCannotOpenXLS, err)
 	}
 
 	p := &rnkParser{
-		sheet:    sheet,
-		yearName: yearName,
-		errs:     models.NewParseError(nil),
+		sheet:      sheet,
+		yearNumber: yearNumber,
+		errs:       models.NewParseError(nil),
 	}
 	p.parse()
 	p.checkDuplicateKeys()
@@ -410,7 +410,7 @@ func (p *rnkParser) parseStudentGroups(r int) []rnkGroup {
 	return groups
 }
 
-// parsePostgraduateGroup программа, кафедра и СНР из колонок, год набора yearName − курс + 1
+// parsePostgraduateGroup программа, кафедра и СНР из колонок, год набора yearNumber − курс + 1
 func (p *rnkParser) parsePostgraduateGroup(r int) []rnkGroup {
 	cols := p.cols
 	g := rnkGroup{
@@ -434,7 +434,7 @@ func (p *rnkParser) parsePostgraduateGroup(r int) []rnkGroup {
 	if !ok {
 		return nil
 	}
-	g.yearOfEnrollment = p.yearName - course + 1
+	g.yearOfEnrollment = p.yearNumber - course + 1
 	return []rnkGroup{g}
 }
 

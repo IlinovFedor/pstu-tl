@@ -25,8 +25,8 @@ func NewRecordService(transactor Transactor, locks *Locks, yearRepo YearReposito
 	return &RecordService{transactor: transactor, locks: locks, yearRepo: yearRepo, recordsRepo: recordsRepo, operationRepo: operationRepo}
 }
 
-func (s *RecordService) GetRecords(ctx context.Context, yearName int, showDeleted bool) ([]models.Record, error) {
-	return s.recordsRepo.GetRecordsByYear(ctx, yearName, showDeleted)
+func (s *RecordService) GetRecords(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.Record, error) {
+	return s.recordsRepo.GetRecordsByYear(ctx, yearID, showDeleted)
 }
 
 func (s *RecordService) GetRecord(ctx context.Context, id uuid.UUID) (*models.Record, error) {
@@ -34,17 +34,17 @@ func (s *RecordService) GetRecord(ctx context.Context, id uuid.UUID) (*models.Re
 }
 
 // CreateRecord создаёт запись в году. Занятый ключ: models.ErrDuplicateRecordKey; deletedAt данных игнорируется
-func (s *RecordService) CreateRecord(ctx context.Context, yearName int, data models.RecordData) (*models.Record, error) {
+func (s *RecordService) CreateRecord(ctx context.Context, yearID uuid.UUID, data models.RecordData) (*models.Record, error) {
 	data.SetDeletedAt(nil)
-	record := models.NewRecord(uuid.NewV7(), yearName, data)
+	record := models.NewRecord(uuid.NewV7(), yearID, data)
 
-	unlock := s.locks.Year(yearName)
+	unlock := s.locks.Year(yearID)
 	defer unlock()
 	err := s.transactor.WithTx(ctx, func(ctx context.Context) error {
-		if _, err := s.yearRepo.GetYear(ctx, yearName); err != nil {
+		if _, err := s.yearRepo.GetYear(ctx, yearID); err != nil {
 			return err
 		}
-		op, err := s.insertOperation(ctx, yearName)
+		op, err := s.insertOperation(ctx, yearID)
 		if err != nil {
 			return err
 		}
@@ -93,7 +93,7 @@ func (s *RecordService) change(ctx context.Context, id uuid.UUID, apply func(mod
 	if err != nil {
 		return nil, err
 	}
-	unlock := s.locks.Year(record.YearName())
+	unlock := s.locks.Year(record.YearID())
 	defer unlock()
 
 	var res *models.Record
@@ -106,7 +106,7 @@ func (s *RecordService) change(ctx context.Context, id uuid.UUID, apply func(mod
 		if err != nil {
 			return err
 		}
-		op, err := s.insertOperation(ctx, record.YearName())
+		op, err := s.insertOperation(ctx, record.YearID())
 		if err != nil {
 			return err
 		}
@@ -114,7 +114,7 @@ func (s *RecordService) change(ctx context.Context, id uuid.UUID, apply func(mod
 		if err := (recordWriter{repo: s.recordsRepo}).write(ctx, op.Id(), nil, []*models.RecordAction{action}); err != nil {
 			return err
 		}
-		res = models.NewRecord(id, record.YearName(), data)
+		res = models.NewRecord(id, record.YearID(), data)
 		return nil
 	})
 	if err != nil {
@@ -124,6 +124,6 @@ func (s *RecordService) change(ctx context.Context, id uuid.UUID, apply func(mod
 }
 
 // insertOperation операция правки человеком в году
-func (s *RecordService) insertOperation(ctx context.Context, yearName int) (*models.Operation, error) {
-	return s.operationRepo.InsertOperation(ctx, models.NewOperation(uuid.NewV7(), &yearName, "", models.OperationKindEdit, nil, nil))
+func (s *RecordService) insertOperation(ctx context.Context, yearID uuid.UUID) (*models.Operation, error) {
+	return s.operationRepo.InsertOperation(ctx, models.NewOperation(uuid.NewV7(), &yearID, "", models.OperationKindEdit, nil, nil))
 }

@@ -7,7 +7,7 @@ import (
 
 type FileExport struct {
 	id        uuid.UUID
-	yearName  int
+	yearID    uuid.UUID
 	deletedAt *time.Time
 }
 
@@ -19,16 +19,16 @@ func (f FileExport) Id() uuid.UUID {
 	return f.id
 }
 
-func (f FileExport) YearName() int {
-	return f.yearName
+func (f FileExport) YearID() uuid.UUID {
+	return f.yearID
 }
 
 func (f FileExport) DeletedAt() *time.Time {
 	return f.deletedAt
 }
 
-func NewFileExport(id uuid.UUID, yearName int, deletedAt *time.Time) *FileExport {
-	return &FileExport{id: id, yearName: yearName, deletedAt: deletedAt}
+func NewFileExport(id uuid.UUID, yearID uuid.UUID, deletedAt *time.Time) *FileExport {
+	return &FileExport{id: id, yearID: yearID, deletedAt: deletedAt}
 }
 
 // FileExportAction изменение файла: состояние файла это deletedAt. Получается только из репозитория, append-only
