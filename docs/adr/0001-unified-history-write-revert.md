@@ -17,6 +17,6 @@ status: accepted
 
 ## Последствия
 
-- Ядро отката — `models.ActionStack[S]` (`StateBefore`, `IsOnTop`), одно на все домены.
+- Ядро отката — `models.VersionTree[S]` (`StateBefore`, `IsHead`), дерево версий сущности с указателем head, одно на все домены.
 - `actorName` переезжает из действий в операцию. `yearName` у операции необязателен: операции справочников без года.
 - `OperationKind` — метка для UI. Поведение определяют только Write и Revert.

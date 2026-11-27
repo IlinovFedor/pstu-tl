@@ -66,7 +66,7 @@ type distributionHistory struct {
 	repo DistributionRepository
 }
 
-// NewDistributionHistory домен распределения; пустой стек это пустое распределение записи
+// NewDistributionHistory домен распределения; нет версии — это пустое распределение записи
 func NewDistributionHistory(repo DistributionRepository) HistoryDomain {
 	return NewHistoryDomain[models.DistributionAction, models.Distribution](models.DomainDistribution, distributionHistory{repo: repo})
 }
