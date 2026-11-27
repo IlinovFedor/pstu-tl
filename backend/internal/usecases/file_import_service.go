@@ -11,11 +11,12 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-// FileImportService загрузка РНК, удаление и восстановление файлов.
-// Импорт, удаление и восстановление в одном году идут под мьютексом года (общим с HistoryService)
-// и в одной транзакции. Удаление и восстановление это откаты операций через HistoryService
+// FileImportService загрузка РНК, удаление и восстановление файлов. Импорт идёт под мьютексами
+// справочников и года, удаление и восстановление под мьютексом года (Locks), каждое в одной транзакции.
+// Удаление и восстановление это откаты операций через HistoryService
 type FileImportService struct {
 	transactor          Transactor
+	locks               *Locks
 	yearRepo            YearRepository
 	fileRepo            FileImportRepository
 	disciplineRepo      DisciplineRepository
@@ -34,6 +35,7 @@ type FileImportService struct {
 
 func NewFileImportService(
 	transactor Transactor,
+	locks *Locks,
 	yearRepo YearRepository,
 	fileRepo FileImportRepository,
 	disciplineRepo DisciplineRepository,
@@ -48,6 +50,7 @@ func NewFileImportService(
 ) *FileImportService {
 	return &FileImportService{
 		transactor:          transactor,
+		locks:               locks,
 		yearRepo:            yearRepo,
 		fileRepo:            fileRepo,
 		disciplineRepo:      disciplineRepo,
@@ -64,10 +67,12 @@ func NewFileImportService(
 
 // ImportFile загружает РНК в год. При любой ошибке возвращает nil.
 //
-// Разбор и проверка галочек идут до мьютекса года; поиск дубля, upsert справочников, сопоставление,
-// запись файла, операций и записей, сохранение исходника идут под мьютексом в одной транзакции.
-// Импорт пишет две операции: справочники (OperationKindImportCatalogs, без года, с fileID) и
-// импорт (файл и записи, с годом). Удаление файла откатывает только вторую, справочники остаются.
+// Разбор и проверка галочек идут до блокировок; запись файла (занятый хеш: models.ErrDuplicateFileData
+// из репозитория), upsert справочников, сопоставление, запись операций и записей, сохранение исходника
+// идут под мьютексами справочников и года в одной транзакции.
+// Импорт пишет две операции: справочники (OperationKindImportCatalogs, без года, с fileID; только если
+// какой-то справочник создан или восстановлен) и импорт (файл и записи, с годом). Удаление файла
+// откатывает только вторую, справочники остаются.
 // Если транзакция не прошла после сохранения исходника, он удаляется. Distribution не читается и не меняется
 func (f *FileImportService) ImportFile(ctx context.Context,
 	yearName int,
@@ -100,7 +105,7 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 		}
 	}
 
-	unlock := f.history.lockYear(yearName)
+	unlock := f.locks.CatalogsAndYear(yearName)
 	defer unlock()
 
 	fileID := uuid.NewV7()
@@ -110,24 +115,11 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 		if _, err := f.yearRepo.GetYear(ctx, yearName); err != nil {
 			return fmt.Errorf("failed to get year: %w", err)
 		}
-		_, errFind := f.fileRepo.GetFileImportByHash(ctx, yearName, fileImport.Hash())
-		switch {
-		case errFind == nil:
-			return models.ErrDuplicateFileData
-		case !errors.Is(errFind, models.ErrFileNotFound):
-			return fmt.Errorf("failed to find file import by hash: %w", errFind)
-		}
-
 		// файл до операций: обе ссылаются на него, а действие создания файла на операцию импорта
 		if err := f.fileRepo.InsertFileImport(ctx, *fileImport); err != nil {
 			return fmt.Errorf("failed to insert file import: %w", err)
 		}
-		catalogOp, err := f.operationRepo.InsertOperation(ctx,
-			models.NewOperation(uuid.NewV7(), nil, "", models.OperationKindImportCatalogs, &fileID, nil))
-		if err != nil {
-			return fmt.Errorf("failed to insert catalogs operation: %w", err)
-		}
-		rows, groupForms, err := f.resolveRows(ctx, file.rows, catalogOp.Id())
+		rows, groupForms, err := f.resolveRows(ctx, file.rows, f.catalogsOperation(fileID))
 		if err != nil {
 			return err
 		}
@@ -186,23 +178,41 @@ func importSelf[T any](v *T) *T {
 	return v
 }
 
-// upsertIfAny upsertBatch, пропускающий пустую пачку; созданные справочники получают действия
-// в операции operationID
-func upsertIfAny[K comparable](ctx context.Context, items map[K]*K, operationID uuid.UUID,
-	upsert func(context.Context, []*K, uuid.UUID) ([]K, error),
+// catalogsOperation операция справочников импорта файла fileID: создаётся при первом вызове, то есть
+// только когда upsert что-то пишет (пустой операции нет, как у BatchEdit)
+func (f *FileImportService) catalogsOperation(fileID uuid.UUID) LazyOperation {
+	var op *models.Operation
+	return func(ctx context.Context) (uuid.UUID, error) {
+		if op != nil {
+			return op.Id(), nil
+		}
+		saved, err := f.operationRepo.InsertOperation(ctx,
+			models.NewOperation(uuid.NewV7(), nil, "", models.OperationKindImportCatalogs, &fileID, nil))
+		if err != nil {
+			return uuid.Nil(), fmt.Errorf("failed to insert catalogs operation: %w", err)
+		}
+		op = saved
+		return op.Id(), nil
+	}
+}
+
+// upsertIfAny upsertBatch, пропускающий пустую пачку; созданные и восстановленные справочники
+// получают действия в операции operation
+func upsertIfAny[K comparable](ctx context.Context, items map[K]*K, operation LazyOperation,
+	upsert func(context.Context, []*K, LazyOperation) ([]K, error),
 ) error {
 	if len(items) == 0 {
 		return nil
 	}
 	return upsertBatch(ctx, items, importSelf[K], func(ctx context.Context, batch []*K) ([]K, error) {
-		return upsert(ctx, batch, operationID)
+		return upsert(ctx, batch, operation)
 	})
 }
 
 // resolveRows сохраняет справочники строк пачками (факультеты, специальности и программы, кафедры,
-// дисциплины, затем группы) под операцией справочников operationID и подставляет их id в строки.
+// дисциплины, затем группы) под операцией справочников operation и подставляет их id в строки.
 // Возвращает и формы обучения групп файла
-func (f *FileImportService) resolveRows(ctx context.Context, rows []rnkRow, operationID uuid.UUID) ([]resolvedRow, map[uuid.UUID]models.StudyForm, error) {
+func (f *FileImportService) resolveRows(ctx context.Context, rows []rnkRow, operation LazyOperation) ([]resolvedRow, map[uuid.UUID]models.StudyForm, error) {
 	faculties := map[models.Faculty]*models.Faculty{}
 	specializations := map[models.Specialization]*models.Specialization{}
 	departments := map[models.Department]*models.Department{}
@@ -225,16 +235,16 @@ func (f *FileImportService) resolveRows(ctx context.Context, rows []rnkRow, oper
 		}
 	}
 
-	if err := upsertIfAny(ctx, faculties, operationID, f.facultyRepo.UpsertFaculties); err != nil {
+	if err := upsertIfAny(ctx, faculties, operation, f.facultyRepo.UpsertFaculties); err != nil {
 		return nil, nil, fmt.Errorf("failed to upsert faculties: %w", err)
 	}
-	if err := upsertIfAny(ctx, specializations, operationID, f.specializationsRepo.UpsertSpecializations); err != nil {
+	if err := upsertIfAny(ctx, specializations, operation, f.specializationsRepo.UpsertSpecializations); err != nil {
 		return nil, nil, fmt.Errorf("failed to upsert specializations: %w", err)
 	}
-	if err := upsertIfAny(ctx, departments, operationID, f.departmentRepo.UpsertDepartments); err != nil {
+	if err := upsertIfAny(ctx, departments, operation, f.departmentRepo.UpsertDepartments); err != nil {
 		return nil, nil, fmt.Errorf("failed to upsert departments: %w", err)
 	}
-	if err := upsertIfAny(ctx, disciplines, operationID, f.disciplineRepo.UpsertDisciplines); err != nil {
+	if err := upsertIfAny(ctx, disciplines, operation, f.disciplineRepo.UpsertDisciplines); err != nil {
 		return nil, nil, fmt.Errorf("failed to upsert disciplines: %w", err)
 	}
 
@@ -251,10 +261,10 @@ func (f *FileImportService) resolveRows(ctx context.Context, rows []rnkRow, oper
 				uuid.Nil(), r.faculty.Id(), r.specialization.Id(), g.yearOfEnrollment, g.sequenceNumber, g.groupType, nil))
 		}
 	}
-	if err := upsertIfAny(ctx, students, operationID, f.groupRepo.UpsertStudentGroups); err != nil {
+	if err := upsertIfAny(ctx, students, operation, f.groupRepo.UpsertStudentGroups); err != nil {
 		return nil, nil, fmt.Errorf("failed to upsert student groups: %w", err)
 	}
-	if err := upsertIfAny(ctx, postgraduates, operationID, f.groupRepo.UpsertPostgraduateGroups); err != nil {
+	if err := upsertIfAny(ctx, postgraduates, operation, f.groupRepo.UpsertPostgraduateGroups); err != nil {
 		return nil, nil, fmt.Errorf("failed to upsert postgraduate groups: %w", err)
 	}
 
@@ -319,7 +329,7 @@ func (f *FileImportService) applyImportPlan(ctx context.Context, plan *importPla
 	for _, c := range plan.changes {
 		actions = append(actions, models.NewRecordAction(uuid.NewV7(), operationID, c.recordID, nil, c.data))
 	}
-	return recordWriter{repo: f.recordsRepo}.write(ctx, yearName, operationID, records, actions)
+	return recordWriter{repo: f.recordsRepo}.write(ctx, operationID, records, actions)
 }
 
 func (f *FileImportService) GetFiles(ctx context.Context, year int, showDeleted bool) ([]models.FileImport, error) {
@@ -342,22 +352,21 @@ func (f *FileImportService) GetFileData(ctx context.Context, id uuid.UUID) ([]by
 	return data, fileImport.Name(), nil
 }
 
-// DeleteFile удаляет файл: Revert операции импорта с force. Каждая запись, которую трогал импорт,
-// возвращается к состоянию до импорта вместе с более поздними правками; записи, созданные импортом,
-// удаляются (deletedAt); файл получает deletedAt в той же операции. Distribution не меняется.
+// DeleteFile удаляет файл: Revert с force операции последнего действия файла. Это операция импорта
+// или последняя операция цепочки откатов, оставившая файл живым (у операции только один откат, поэтому
+// повторное удаление после восстановления откатывает восстановление). Каждая запись, которую трогал
+// импорт, возвращается к состоянию до импорта вместе с более поздними правками; записи, созданные
+// импортом, удаляются (deletedAt); файл получает deletedAt в той же операции. Distribution не меняется.
 // Клиент предупреждает о поздних правках заранее, сервер не блокирует
 func (f *FileImportService) DeleteFile(ctx context.Context, id uuid.UUID) (*models.Operation, error) {
 	return f.inFileYear(ctx, id, func(ctx context.Context, file *models.FileImport, actions []models.FileImportAction) (*models.Operation, error) {
 		if file.DeletedAt() != nil {
 			return nil, fmt.Errorf("%w: file is already deleted", models.ErrCannotRevertAction)
 		}
-		// действие создания файла пишет операция импорта
-		for _, a := range actions {
-			if a.RevertsActionID() == nil {
-				return f.history.revert(ctx, a.OperationID(), true, models.OperationKindFileDelete)
-			}
+		if len(actions) == 0 {
+			return nil, fmt.Errorf("%w: file %v has no import action", models.ErrInvalidActionLog, id)
 		}
-		return nil, fmt.Errorf("%w: file %v has no import action", models.ErrInvalidActionLog, id)
+		return f.history.revert(ctx, actions[len(actions)-1].OperationID(), true, models.OperationKindFileDelete)
 	})
 }
 
@@ -376,16 +385,8 @@ func (f *FileImportService) RestoreFile(ctx context.Context, id uuid.UUID, force
 	})
 }
 
-func (f *FileImportService) GetHistoryByYear(ctx context.Context, year int) ([]models.FileImportAction, error) {
-	return f.fileRepo.GetFilesImportsActionsByYearName(ctx, year)
-}
-
-func (f *FileImportService) GetHistoryByID(ctx context.Context, id uuid.UUID) ([]models.FileImportAction, error) {
-	return f.fileRepo.GetFileImportActions(ctx, id)
-}
-
-// inFileYear выполняет fn под мьютексом года файла в одной транзакции; файл и его лог (по id)
-// перечитываются под мьютексом
+// inFileYear выполняет fn под мьютексом года файла в одной транзакции; файл и его лог (по id, по
+// возрастанию) перечитываются под мьютексом
 func (f *FileImportService) inFileYear(ctx context.Context, id uuid.UUID,
 	fn func(ctx context.Context, file *models.FileImport, actions []models.FileImportAction) (*models.Operation, error),
 ) (*models.Operation, error) {
@@ -393,7 +394,7 @@ func (f *FileImportService) inFileYear(ctx context.Context, id uuid.UUID,
 	if err != nil {
 		return nil, err
 	}
-	unlock := f.history.lockYear(file.YearName())
+	unlock := f.locks.Year(file.YearName())
 	defer unlock()
 
 	var res *models.Operation

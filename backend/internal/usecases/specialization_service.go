@@ -14,8 +14,8 @@ type SpecializationService struct {
 	repo SpecializationRepository
 }
 
-func NewSpecializationService(transactor Transactor, operationRepo OperationRepository, repo SpecializationRepository) *SpecializationService {
-	return &SpecializationService{ops: catalogOps{transactor: transactor, operationRepo: operationRepo}, repo: repo}
+func NewSpecializationService(transactor Transactor, locks *Locks, operationRepo OperationRepository, repo SpecializationRepository) *SpecializationService {
+	return &SpecializationService{ops: newCatalogOps(transactor, locks, operationRepo), repo: repo}
 }
 
 func (t *SpecializationService) GetSpecializations(ctx context.Context, showDeleted bool) ([]models.Specialization, error) {
@@ -33,29 +33,21 @@ func (t *SpecializationService) GetSpecialization(ctx context.Context, id uuid.U
 }
 
 func (t *SpecializationService) UpdateSpecialization(ctx context.Context, id uuid.UUID, name string) (*models.Specialization, error) {
-	return t.change(ctx, id, func(v *models.Specialization) { v.SetName(name) })
+	return t.change(ctx, id, update(func(v *models.Specialization) { v.SetName(name) }))
 }
 
 func (t *SpecializationService) DeleteSpecialization(ctx context.Context, id uuid.UUID) error {
-	_, err := t.change(ctx, id, func(v *models.Specialization) { v.SetDeletedAt(deletedNow()) })
+	_, err := t.change(ctx, id, func(v *models.Specialization) error { return setDeleted(v.DeletedAt(), true, v.SetDeletedAt) })
 	return err
 }
 
 func (t *SpecializationService) RestoreSpecialization(ctx context.Context, id uuid.UUID) error {
-	_, err := t.change(ctx, id, func(v *models.Specialization) { v.SetDeletedAt(nil) })
+	_, err := t.change(ctx, id, func(v *models.Specialization) error { return setDeleted(v.DeletedAt(), false, v.SetDeletedAt) })
 	return err
 }
 
-func (t *SpecializationService) GetHistory(ctx context.Context) ([]models.SpecializationAction, error) {
-	return t.repo.GetSpecializationsActions(ctx)
-}
-
-func (t *SpecializationService) GetHistoryByID(ctx context.Context, id uuid.UUID) ([]models.SpecializationAction, error) {
-	return t.repo.GetSpecializationActions(ctx, id)
-}
-
 // change одна операция с одним действием над сущностью
-func (t *SpecializationService) change(ctx context.Context, id uuid.UUID, change func(*models.Specialization)) (*models.Specialization, error) {
+func (t *SpecializationService) change(ctx context.Context, id uuid.UUID, change func(*models.Specialization) error) (*models.Specialization, error) {
 	return changeEntity(ctx, t.ops,
 		func(ctx context.Context) (*models.Specialization, error) { return t.repo.GetSpecialization(ctx, id) },
 		change,

@@ -13,8 +13,8 @@ import (
 // же id) → восстановление F1 даёт конфликт
 func TestHistory_ADRScenario(t *testing.T) {
 	e := newImpEnv()
-	records := NewRecordService(e.f.tx, e.f.years, e.f.records, e.f.operations)
-	dist := NewDistributionService(e.f.tx, e.f.records, e.f.distributions, e.f.operations)
+	records := NewRecordService(e.f.tx, e.f.locks, e.f.years, e.f.records, e.f.operations)
+	dist := NewDistributionService(e.f.tx, e.f.locks, e.f.records, e.f.distributions, e.f.operations)
 	row := impRow(1, impPractice, impFullTimeGroup, [2]float64{10, 0}, models.RecordTypeStudyPractice, 48)
 	other := impRow(2, "Лабораторные", impFullTimeGroup, [2]float64{10, 0}, models.RecordTypeLab, 36)
 
@@ -32,7 +32,7 @@ func TestHistory_ADRScenario(t *testing.T) {
 	data.SetPlan(models.NewPlan(p.Students(), map[models.RecordType]int{models.RecordTypeStudyPractice: 60}, p.Rates(), p.HourlyHours(), p.CostRub()))
 	_, err = records.UpdateRecord(e.ctx, record.Id(), data)
 	crudNotNil(t, err)
-	history, _ := records.GetHistory(e.ctx, record.Id())
+	history, _ := e.f.records.GetRecordActions(e.ctx, record.Id())
 	editOp := history[len(history)-1].OperationID()
 
 	// без force: конфликт с правкой; распределение в другом домене и импорт его не трогал
