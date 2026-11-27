@@ -71,10 +71,6 @@ func (f *fakeGroupRepo) filterActions(keep func(models.GroupAction) bool) []mode
 	return sortByID(res)
 }
 
-func (f *fakeGroupRepo) GetGroupsActions(context.Context) ([]models.GroupAction, error) {
-	return f.filterActions(func(models.GroupAction) bool { return true }), nil
-}
-
 func (f *fakeGroupRepo) GetGroupActions(_ context.Context, id uuid.UUID) ([]models.GroupAction, error) {
 	return f.filterActions(func(a models.GroupAction) bool { return a.GroupID() == id }), nil
 }

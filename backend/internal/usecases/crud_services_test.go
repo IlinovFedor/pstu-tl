@@ -23,8 +23,8 @@ func newCrudEnv() *crudEnv {
 	f := newFakes(crudYear)
 	return &crudEnv{
 		f:       f,
-		records: NewRecordService(f.tx, f.years, f.records, f.operations),
-		dist:    NewDistributionService(f.tx, f.records, f.distributions, f.operations),
+		records: NewRecordService(f.tx, f.locks, f.years, f.records, f.operations),
+		dist:    NewDistributionService(f.tx, f.locks, f.records, f.distributions, f.operations),
 		history: f.historyService(),
 	}
 }
@@ -52,7 +52,7 @@ func crudNotNil(t *testing.T, err error) {
 }
 
 func crudOps(t *testing.T, e *crudEnv) int {
-	ops, err := e.records.GetOperations(context.Background(), crudYear)
+	ops, err := e.f.operations.GetOperationsByYear(context.Background(), crudYear)
 	crudNotNil(t, err)
 	return len(ops)
 }
@@ -88,7 +88,7 @@ func TestCrudRecord_OneOperationPerCall(t *testing.T) {
 	if crudOps(t, e) != 5 {
 		t.Fatalf("want 5 operations, got %d", crudOps(t, e))
 	}
-	h, _ := e.records.GetHistory(ctx, r.Id())
+	h, _ := e.f.records.GetRecordActions(ctx, r.Id())
 	if len(h) != 5 {
 		t.Fatalf("want 5 actions, got %d", len(h))
 	}
@@ -101,14 +101,14 @@ func TestCrudRecord_RevertLIFOAndRedo(t *testing.T) {
 	ctx := context.Background()
 	e := newCrudEnv()
 	r := crudCreate(t, e, "a", 10)
-	opsBefore, _ := e.records.GetOperations(ctx, crudYear)
+	opsBefore, _ := e.f.operations.GetOperationsByYear(ctx, crudYear)
 	createOp := opsBefore[0].Id()
 
 	_, err := e.records.UpdateRecord(ctx, r.Id(), crudRecordData("b", 20))
 	crudNotNil(t, err)
 	_, err = e.records.UpdateRecord(ctx, r.Id(), crudRecordData("c", 30))
 	crudNotNil(t, err)
-	ops, _ := e.records.GetOperations(ctx, crudYear)
+	ops, _ := e.f.operations.GetOperationsByYear(ctx, crudYear)
 	op1, op2 := ops[1].Id(), ops[2].Id()
 
 	_, err = e.history.Revert(ctx, op1, false)
@@ -125,9 +125,14 @@ func TestCrudRecord_RevertLIFOAndRedo(t *testing.T) {
 	if revOp.Kind() != models.OperationKindRevert || *revOp.RevertsOperationID() != op2 || *revOp.YearName() != crudYear {
 		t.Fatalf("unexpected revert operation %+v", revOp)
 	}
-	// повторный откат того же: уже не на вершине
-	_, err = e.history.Revert(ctx, op2, false)
-	wantConflict(t, err, revOp.Id())
+	// повторный откат того же: у операции уже есть откат (даже с force)
+	for _, force := range []bool{false, true} {
+		_, err = e.history.Revert(ctx, op2, force)
+		var already *models.AlreadyReverted
+		if !errors.As(err, &already) || !errors.Is(err, models.ErrAlreadyReverted) || already.RevertedBy() != revOp.Id() {
+			t.Fatalf("want AlreadyReverted by %v, got %v", revOp.Id(), err)
+		}
+	}
 	// откат отката: redo
 	_, err = e.history.Revert(ctx, revOp.Id(), false)
 	crudNotNil(t, err)
@@ -152,7 +157,7 @@ func TestCrudRecord_RevertCreationDeletesRecord(t *testing.T) {
 	ctx := context.Background()
 	e := newCrudEnv()
 	r := crudCreate(t, e, "a", 10)
-	ops, _ := e.records.GetOperations(ctx, crudYear)
+	ops, _ := e.f.operations.GetOperationsByYear(ctx, crudYear)
 	rev, err := e.history.Revert(ctx, ops[0].Id(), false)
 	crudNotNil(t, err)
 	got, _ := e.records.GetRecord(ctx, r.Id())
@@ -327,7 +332,7 @@ func TestCrudRecord_RevertIntoTakenKey(t *testing.T) {
 	moved := models.NewRecordData(k1.Term(), "Дисциплины", k1.DisciplineID(), k1.Groups(), k1.WorkType(), k1.LaborHours(), k1.Plan(), nil)
 	_, err = e.records.UpdateRecord(ctx, a.Id(), moved)
 	crudNotNil(t, err)
-	history, _ := e.records.GetHistory(ctx, a.Id())
+	history, _ := e.f.records.GetRecordActions(ctx, a.Id())
 	moveOp := history[len(history)-1].OperationID()
 	b, err := e.records.CreateRecord(ctx, crudYear, k1)
 	crudNotNil(t, err)

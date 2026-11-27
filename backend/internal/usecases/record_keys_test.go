@@ -14,7 +14,9 @@ func keysData(section string, discipline uuid.UUID) models.RecordData {
 	return models.NewRecordData(models.TermFirst, section, discipline, nil, models.WorkTypeP, 144, plan, nil)
 }
 
-func TestEnsureUniqueKeys(t *testing.T) {
+// Уникальность ключа держит репозиторий (фейк эмулирует индекс по итоговому состоянию вызова),
+// recordWriter её не дублирует: сначала правки, потом вставки
+func TestRecordKeyIndex(t *testing.T) {
 	ctx := context.Background()
 	f := newFakes(2023)
 	disc := uuid.NewV7()
@@ -52,7 +54,25 @@ func TestEnsureUniqueKeys(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ensureUniqueKeys(ctx, f.records, 2023, tt.changed)
+			errRollback := errors.New("rollback")
+			err := f.tx.WithTx(ctx, func(ctx context.Context) error {
+				var created []*models.Record
+				var actions []*models.RecordAction
+				for _, r := range tt.changed {
+					if _, ok := f.records.records[r.Id()]; ok {
+						actions = append(actions, models.NewRecordAction(uuid.NewV7(), uuid.NewV7(), r.Id(), nil, r.Data()))
+					} else {
+						created = append(created, &r)
+					}
+				}
+				if err := (recordWriter{repo: f.records}).write(ctx, uuid.NewV7(), created, actions); err != nil {
+					return err
+				}
+				return errRollback
+			})
+			if errors.Is(err, errRollback) {
+				err = nil
+			}
 			if tt.ok && err != nil {
 				t.Fatalf("want ok, got %v", err)
 			}

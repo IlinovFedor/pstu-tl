@@ -14,8 +14,8 @@ type YearService struct {
 	repo YearRepository
 }
 
-func NewYearService(transactor Transactor, operationRepo OperationRepository, repo YearRepository) *YearService {
-	return &YearService{ops: catalogOps{transactor: transactor, operationRepo: operationRepo}, repo: repo}
+func NewYearService(transactor Transactor, locks *Locks, operationRepo OperationRepository, repo YearRepository) *YearService {
+	return &YearService{ops: newCatalogOps(transactor, locks, operationRepo), repo: repo}
 }
 
 func (t *YearService) GetYears(ctx context.Context, showDeleted bool) ([]models.Year, error) {
@@ -38,35 +38,27 @@ func (t *YearService) GetYear(ctx context.Context, name int) (*models.Year, erro
 func (t *YearService) UpdateYear(ctx context.Context,
 	name int, wageNormalHours int, extHourlyWageTier1 int, extHourlyWageTier2 int, extHourlyWageTier3 int, wageTolerance int,
 ) (*models.Year, error) {
-	return t.change(ctx, name, func(y *models.Year) {
+	return t.change(ctx, name, update(func(y *models.Year) {
 		y.SetWageNormalHours(wageNormalHours)
 		y.SetExtHourlyWageTier1(extHourlyWageTier1)
 		y.SetExtHourlyWageTier2(extHourlyWageTier2)
 		y.SetExtHourlyWageTier3(extHourlyWageTier3)
 		y.SetWageTolerance(wageTolerance)
-	})
+	}))
 }
 
 func (t *YearService) DeleteYear(ctx context.Context, name int) error {
-	_, err := t.change(ctx, name, func(y *models.Year) { y.SetDeletedAt(deletedNow()) })
+	_, err := t.change(ctx, name, func(y *models.Year) error { return setDeleted(y.DeletedAt(), true, y.SetDeletedAt) })
 	return err
 }
 
 func (t *YearService) RestoreYear(ctx context.Context, name int) error {
-	_, err := t.change(ctx, name, func(y *models.Year) { y.SetDeletedAt(nil) })
+	_, err := t.change(ctx, name, func(y *models.Year) error { return setDeleted(y.DeletedAt(), false, y.SetDeletedAt) })
 	return err
 }
 
-func (t *YearService) GetHistory(ctx context.Context) ([]models.YearAction, error) {
-	return t.repo.GetYearsActions(ctx)
-}
-
-func (t *YearService) GetHistoryByName(ctx context.Context, name int) ([]models.YearAction, error) {
-	return t.repo.GetYearActions(ctx, name)
-}
-
 // change одна операция с одним действием над годом
-func (t *YearService) change(ctx context.Context, name int, change func(*models.Year)) (*models.Year, error) {
+func (t *YearService) change(ctx context.Context, name int, change func(*models.Year) error) (*models.Year, error) {
 	return changeEntity(ctx, t.ops,
 		func(ctx context.Context) (*models.Year, error) { return t.repo.GetYear(ctx, name) },
 		change,
