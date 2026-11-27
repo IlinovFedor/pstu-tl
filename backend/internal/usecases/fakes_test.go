@@ -60,9 +60,11 @@ func (f *fakeTransactor) WithTx(ctx context.Context, fn func(ctx context.Context
 
 type fakeYearRepo struct {
 	YearRepository
-	years map[int]*models.Year
+	years   map[int]*models.Year
+	actions []models.YearAction
 }
 
+// newFakeYearRepo годы yearNames заводятся без лога (как будто созданы до начала истории)
 func newFakeYearRepo(yearNames ...int) *fakeYearRepo {
 	f := &fakeYearRepo{years: map[int]*models.Year{}}
 	for _, y := range yearNames {
@@ -71,12 +73,67 @@ func newFakeYearRepo(yearNames ...int) *fakeYearRepo {
 	return f
 }
 
+func (f *fakeYearRepo) snapshot() func() {
+	years, actions := map[int]*models.Year{}, slices.Clone(f.actions)
+	for name, y := range f.years {
+		c := *y
+		years[name] = &c
+	}
+	return func() { f.years, f.actions = years, actions }
+}
+
 func (f *fakeYearRepo) GetYear(_ context.Context, yearName int) (*models.Year, error) {
 	y, ok := f.years[yearName]
 	if !ok {
 		return nil, models.ErrUnknownYear
 	}
-	return y, nil
+	c := *y
+	return &c, nil
+}
+
+func (f *fakeYearRepo) InsertYear(_ context.Context, y *models.Year, operationID uuid.UUID) (*models.Year, error) {
+	if _, ok := f.years[y.Name()]; ok {
+		return nil, fmt.Errorf("fake: year %d already exists", y.Name())
+	}
+	a := models.NewYearActionOf(uuid.NewV7(), operationID, nil, *y)
+	state := a.NewYear()
+	f.years[y.Name()] = &state
+	f.actions = append(f.actions, *a)
+	return &state, nil
+}
+
+func (f *fakeYearRepo) ApplyYearActions(_ context.Context, actions []*models.YearAction) error {
+	for _, a := range actions {
+		if _, ok := f.years[a.Name()]; !ok {
+			return models.ErrUnknownYear
+		}
+		state := a.NewYear()
+		f.years[a.Name()] = &state
+		f.actions = append(f.actions, *a)
+	}
+	return nil
+}
+
+func (f *fakeYearRepo) filterActions(keep func(models.YearAction) bool) []models.YearAction {
+	var res []models.YearAction
+	for _, a := range f.actions {
+		if keep(a) {
+			res = append(res, a)
+		}
+	}
+	return sortByID(res)
+}
+
+func (f *fakeYearRepo) GetYearsActions(context.Context) ([]models.YearAction, error) {
+	return f.filterActions(func(models.YearAction) bool { return true }), nil
+}
+
+func (f *fakeYearRepo) GetYearActions(_ context.Context, yearName int) ([]models.YearAction, error) {
+	return f.filterActions(func(a models.YearAction) bool { return a.Name() == yearName }), nil
+}
+
+func (f *fakeYearRepo) GetYearActionsByOperation(_ context.Context, operationID uuid.UUID) ([]models.YearAction, error) {
+	return f.filterActions(func(a models.YearAction) bool { return a.OperationID() == operationID }), nil
 }
 
 // --- Справочники по имени ---
@@ -103,62 +160,6 @@ func (n *nameIDs) snapshot() func() {
 	return func() { *n = saved }
 }
 
-type fakeDisciplineRepo struct {
-	DisciplineRepository
-	nameIDs
-}
-
-func (f *fakeDisciplineRepo) UpsertDisciplines(_ context.Context, ds []*models.Discipline) ([]models.Discipline, error) {
-	f.calls++
-	res := make([]models.Discipline, 0, len(ds))
-	for _, d := range ds {
-		res = append(res, *models.NewDiscipline(f.id(d.Name()), d.Name(), nil))
-	}
-	return res, nil
-}
-
-type fakeFacultyRepo struct {
-	FacultyRepository
-	nameIDs
-}
-
-func (f *fakeFacultyRepo) UpsertFaculties(_ context.Context, fs []*models.Faculty) ([]models.Faculty, error) {
-	f.calls++
-	res := make([]models.Faculty, 0, len(fs))
-	for _, fc := range fs {
-		res = append(res, *models.NewFaculty(f.id(fc.Name()), fc.Name(), nil))
-	}
-	return res, nil
-}
-
-type fakeSpecializationRepo struct {
-	SpecializationRepository
-	nameIDs
-}
-
-func (f *fakeSpecializationRepo) UpsertSpecializations(_ context.Context, ss []*models.Specialization) ([]models.Specialization, error) {
-	f.calls++
-	res := make([]models.Specialization, 0, len(ss))
-	for _, s := range ss {
-		res = append(res, *models.NewSpecialization(f.id(s.Name()), s.Name(), nil))
-	}
-	return res, nil
-}
-
-type fakeDepartmentRepo struct {
-	DepartmentRepository
-	nameIDs
-}
-
-func (f *fakeDepartmentRepo) UpsertDepartments(_ context.Context, ds []*models.Department) ([]models.Department, error) {
-	f.calls++
-	res := make([]models.Department, 0, len(ds))
-	for _, d := range ds {
-		res = append(res, *models.NewDepartment(f.id(d.Name()), d.Name(), nil))
-	}
-	return res, nil
-}
-
 // --- Группы ---
 
 type studentGroupKey struct {
@@ -180,6 +181,7 @@ type fakeGroupRepo struct {
 	studentIDs        map[studentGroupKey]uuid.UUID
 	postgraduateIDs   map[postgraduateGroupKey]uuid.UUID
 	groups            map[uuid.UUID]models.Group
+	actions           []models.GroupAction
 }
 
 func newFakeGroupRepo() *fakeGroupRepo {
@@ -194,15 +196,16 @@ func (f *fakeGroupRepo) snapshot() func() {
 	saved := fakeGroupRepo{
 		studentCalls: f.studentCalls, postgraduateCalls: f.postgraduateCalls,
 		studentIDs: maps.Clone(f.studentIDs), postgraduateIDs: maps.Clone(f.postgraduateIDs),
-		groups: maps.Clone(f.groups),
+		groups: maps.Clone(f.groups), actions: slices.Clone(f.actions),
 	}
 	return func() {
 		f.studentCalls, f.postgraduateCalls = saved.studentCalls, saved.postgraduateCalls
 		f.studentIDs, f.postgraduateIDs, f.groups = saved.studentIDs, saved.postgraduateIDs, saved.groups
+		f.actions = saved.actions
 	}
 }
 
-func (f *fakeGroupRepo) UpsertStudentGroups(_ context.Context, gs []*models.StudentGroup) ([]models.StudentGroup, error) {
+func (f *fakeGroupRepo) UpsertStudentGroups(_ context.Context, gs []*models.StudentGroup, operationID uuid.UUID) ([]models.StudentGroup, error) {
 	f.studentCalls++
 	res := make([]models.StudentGroup, 0, len(gs))
 	for _, g := range gs {
@@ -214,15 +217,14 @@ func (f *fakeGroupRepo) UpsertStudentGroups(_ context.Context, gs []*models.Stud
 		if !ok {
 			id = uuid.NewV7()
 			f.studentIDs[k] = id
+			f.create(models.NewStudentGroup(id, k.facultyID, k.specializationID, k.year, k.seq, k.groupType, nil), operationID)
 		}
-		saved := models.NewStudentGroup(id, k.facultyID, k.specializationID, k.year, k.seq, k.groupType, nil)
-		f.groups[id] = saved
-		res = append(res, *saved)
+		res = append(res, *f.groups[id].(*models.StudentGroup))
 	}
 	return res, nil
 }
 
-func (f *fakeGroupRepo) UpsertPostgraduateGroups(_ context.Context, gs []*models.PostgraduateGroup) ([]models.PostgraduateGroup, error) {
+func (f *fakeGroupRepo) UpsertPostgraduateGroups(_ context.Context, gs []*models.PostgraduateGroup, operationID uuid.UUID) ([]models.PostgraduateGroup, error) {
 	f.postgraduateCalls++
 	res := make([]models.PostgraduateGroup, 0, len(gs))
 	for _, g := range gs {
@@ -234,10 +236,9 @@ func (f *fakeGroupRepo) UpsertPostgraduateGroups(_ context.Context, gs []*models
 		if !ok {
 			id = uuid.NewV7()
 			f.postgraduateIDs[k] = id
+			f.create(models.NewPostgraduateGroup(id, k.specializationID, k.departmentID, k.snr, k.year, nil), operationID)
 		}
-		saved := models.NewPostgraduateGroup(id, k.specializationID, k.departmentID, k.snr, k.year, nil)
-		f.groups[id] = saved
-		res = append(res, *saved)
+		res = append(res, *f.groups[id].(*models.PostgraduateGroup))
 	}
 	return res, nil
 }
@@ -629,6 +630,9 @@ type fakes struct {
 	tx              *fakeTransactor
 	years           *fakeYearRepo
 	files           *fakeFileImportRepo
+	exports         *fakeFileExportRepo
+	reports         *fakeFileReportRepo
+	teachers        *fakeTeacherRepo
 	disciplines     *fakeDisciplineRepo
 	faculties       *fakeFacultyRepo
 	specializations *fakeSpecializationRepo
@@ -645,10 +649,13 @@ func newFakes(yearNames ...int) *fakes {
 	f := &fakes{
 		years:           newFakeYearRepo(yearNames...),
 		files:           newFakeFileImportRepo(),
-		disciplines:     &fakeDisciplineRepo{nameIDs: newNameIDs()},
-		faculties:       &fakeFacultyRepo{nameIDs: newNameIDs()},
-		specializations: &fakeSpecializationRepo{nameIDs: newNameIDs()},
-		departments:     &fakeDepartmentRepo{nameIDs: newNameIDs()},
+		exports:         newFakeFileExportRepo(),
+		reports:         newFakeFileReportRepo(),
+		teachers:        newFakeTeacherRepo(),
+		disciplines:     newFakeDisciplineRepo(),
+		faculties:       newFakeFacultyRepo(),
+		specializations: newFakeSpecializationRepo(),
+		departments:     newFakeDepartmentRepo(),
 		groups:          newFakeGroupRepo(),
 		records:         records,
 		distributions:   newFakeDistributionRepo(records),
@@ -656,16 +663,19 @@ func newFakes(yearNames ...int) *fakes {
 		storage:         newFakeStorage(),
 	}
 	f.tx = &fakeTransactor{repos: []txRepo{
-		f.files, &f.disciplines.nameIDs, &f.faculties.nameIDs, &f.specializations.nameIDs, &f.departments.nameIDs,
+		f.years, f.files, f.exports, f.reports, f.teachers, f.disciplines, f.faculties, f.specializations, f.departments,
 		f.groups, f.records, f.distributions, f.operations,
 	}}
 	return f
 }
 
-// historyService ядро отката поверх фейков с доменами записей, распределения и файлов импорта
+// historyService ядро отката поверх фейков со всеми доменами
 func (f *fakes) historyService() *HistoryService {
 	return NewHistoryService(f.tx, f.operations,
-		NewRecordHistory(f.records), NewDistributionHistory(f.distributions), NewFileImportHistory(f.files))
+		NewRecordHistory(f.records), NewDistributionHistory(f.distributions), NewFileImportHistory(f.files),
+		NewFacultyHistory(f.faculties), NewDepartmentHistory(f.departments), NewDisciplineHistory(f.disciplines),
+		NewSpecializationHistory(f.specializations), NewGroupHistory(f.groups), NewTeacherHistory(f.teachers),
+		NewYearHistory(f.years), NewFileExportHistory(f.exports), NewFileReportHistory(f.reports))
 }
 
 // fileImportService сервис импорта поверх фейков

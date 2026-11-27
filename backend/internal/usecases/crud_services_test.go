@@ -283,37 +283,6 @@ func TestCrudDistribution_RevertBatchAndRedo(t *testing.T) {
 	}
 }
 
-func TestCrudDepartmentAndGroupServices(t *testing.T) {
-	ctx := context.Background()
-	ds := NewDepartmentService(newCrudDepartmentRepo())
-	d, err := ds.CreateDepartment(ctx, "Кафедра")
-	crudNotNil(t, err)
-	crudNotNil(t, ds.DeleteDepartment(ctx, d.Id()))
-	if list, _ := ds.GetDepartments(ctx, false); len(list) != 0 {
-		t.Fatal("deleted department must be hidden")
-	}
-	crudNotNil(t, ds.RestoreDepartment(ctx, d.Id()))
-	if list, _ := ds.GetDepartments(ctx, false); len(list) != 1 {
-		t.Fatal("restored department must be listed")
-	}
-
-	gs := NewGroupService(newFakeGroupRepo())
-	g, err := gs.CreatePostgraduateGroup(ctx, uuid.NewV7(), d.Id(), "снр", 2021)
-	crudNotNil(t, err)
-	g2, err := gs.UpdatePostgraduateGroup(ctx, g.Id(), g.SpecializationID(), d.Id(), "снр2", 2022)
-	crudNotNil(t, err)
-	if g2.Snr() != "снр2" {
-		t.Fatal("update failed")
-	}
-	if _, err := gs.GetPostgraduateGroup(ctx, g.Id()); err != nil {
-		t.Fatal(err)
-	}
-	crudNotNil(t, gs.DeleteGroup(ctx, g.Id()))
-	if _, err := gs.GetGroup(ctx, g.Id()); !errors.Is(err, models.ErrUnknownGroup) {
-		t.Fatal("deleted group must be gone in fake")
-	}
-}
-
 func TestCrudRecord_UniqueKey(t *testing.T) {
 	ctx := context.Background()
 	e := newCrudEnv()

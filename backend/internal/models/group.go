@@ -252,11 +252,32 @@ func (g *PostgraduateGroup) SetSnr(snr string) {
 	g.snr = strings.TrimSpace(snr)
 }
 
+// GroupWithDeletedAt копия группы с другим deletedAt; исходная группа не меняется
+func GroupWithDeletedAt(g Group, deletedAt *time.Time) Group {
+	switch g := g.(type) {
+	case *StudentGroup:
+		c := *g
+		c.SetDeletedAt(deletedAt)
+		return &c
+	case StudentGroup:
+		g.SetDeletedAt(deletedAt)
+		return &g
+	case *PostgraduateGroup:
+		c := *g
+		c.SetDeletedAt(deletedAt)
+		return &c
+	case PostgraduateGroup:
+		g.SetDeletedAt(deletedAt)
+		return &g
+	}
+	return g
+}
+
 // GroupAction модель изменения группы, состояние после изменения целиком.
 // Получается только из репозитория, append-only
 type GroupAction struct {
 	id                  uuid.UUID
-	actorName           string
+	operationID         uuid.UUID
 	revertsActionID     *uuid.UUID
 	groupID             uuid.UUID
 	newSpecializationID uuid.UUID
@@ -271,7 +292,7 @@ type GroupAction struct {
 
 func NewGroupAction(
 	id uuid.UUID,
-	actorName string,
+	operationID uuid.UUID,
 	revertsActionID *uuid.UUID,
 	groupID uuid.UUID,
 	newSpecializationID uuid.UUID,
@@ -285,7 +306,7 @@ func NewGroupAction(
 ) *GroupAction {
 	return &GroupAction{
 		id:                  id,
-		actorName:           actorName,
+		operationID:         operationID,
 		revertsActionID:     revertsActionID,
 		groupID:             groupID,
 		newSpecializationID: newSpecializationID,
@@ -299,12 +320,35 @@ func NewGroupAction(
 	}
 }
 
+// NewGroupActionOf действие, которое приводит группу в состояние g (*StudentGroup или *PostgraduateGroup)
+func NewGroupActionOf(id uuid.UUID, operationID uuid.UUID, revertsActionID *uuid.UUID, g Group) *GroupAction {
+	var facultyID, departmentID *uuid.UUID
+	var sequenceNumber int
+	var snr string
+	switch g := g.(type) {
+	case *StudentGroup:
+		f := g.FacultyID()
+		facultyID, sequenceNumber = &f, g.SequenceNumber()
+	case StudentGroup:
+		f := g.FacultyID()
+		facultyID, sequenceNumber = &f, g.SequenceNumber()
+	case *PostgraduateGroup:
+		d := g.DepartmentID()
+		departmentID, snr = &d, g.Snr()
+	case PostgraduateGroup:
+		d := g.DepartmentID()
+		departmentID, snr = &d, g.Snr()
+	}
+	return NewGroupAction(id, operationID, revertsActionID, g.Id(), g.SpecializationID(), g.YearOfEnrollment(),
+		g.GroupType(), facultyID, sequenceNumber, departmentID, snr, g.DeletedAt())
+}
+
 func (g GroupAction) Id() uuid.UUID {
 	return g.id
 }
 
-func (g GroupAction) ActorName() string {
-	return g.actorName
+func (g GroupAction) OperationID() uuid.UUID {
+	return g.operationID
 }
 
 func (g GroupAction) RevertsActionID() *uuid.UUID {
@@ -345,4 +389,20 @@ func (g GroupAction) NewSnr() string {
 
 func (g GroupAction) NewDeletedAt() *time.Time {
 	return g.newDeletedAt
+}
+
+// NewGroup состояние после изменения: *PostgraduateGroup для аспирантов, иначе *StudentGroup
+func (g GroupAction) NewGroup() Group {
+	if g.newGroupType == GroupTypePostgraduate {
+		var departmentID uuid.UUID
+		if g.newDepartmentID != nil {
+			departmentID = *g.newDepartmentID
+		}
+		return NewPostgraduateGroup(g.groupID, g.newSpecializationID, departmentID, g.newSnr, g.newYearOfEnrollment, g.newDeletedAt)
+	}
+	var facultyID uuid.UUID
+	if g.newFacultyID != nil {
+		facultyID = *g.newFacultyID
+	}
+	return NewStudentGroup(g.groupID, facultyID, g.newSpecializationID, g.newYearOfEnrollment, g.newSequenceNumber, g.newGroupType, g.newDeletedAt)
 }

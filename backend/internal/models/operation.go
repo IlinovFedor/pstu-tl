@@ -6,12 +6,13 @@ import "uuid"
 type OperationKind int
 
 const (
-	OperationKindImport      OperationKind = iota // импорт файла
-	OperationKindFileDelete                       // удаление файла (откат импорта)
-	OperationKindFileRestore                      // восстановление файла (откат удаления)
-	OperationKindEdit                             // правка человеком
-	OperationKindBatchEdit                        // массовая правка
-	OperationKindRevert                           // откат операции
+	OperationKindImport         OperationKind = iota // импорт файла
+	OperationKindFileDelete                          // удаление файла (откат импорта)
+	OperationKindFileRestore                         // восстановление файла (откат удаления)
+	OperationKindEdit                                // правка человеком
+	OperationKindBatchEdit                           // массовая правка
+	OperationKindRevert                              // откат операции
+	OperationKindImportCatalogs                      // справочники из импорта файла (без года, с fileID)
 )
 
 // Operation одно изменение любого домена. Действия всех доменов ссылаются на неё и хранят полное

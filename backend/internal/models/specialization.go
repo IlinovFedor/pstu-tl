@@ -43,26 +43,27 @@ func (d Specialization) Name() string {
 	return d.name
 }
 
-// SpecializationAction модель изменения дисциплины. Получается только из репозитория, append-only
+// SpecializationAction модель изменения специальности: состояние после изменения целиком. Получается только
+// из репозитория, append-only
 type SpecializationAction struct {
 	id               uuid.UUID
-	actorName        string
+	operationID      uuid.UUID
 	revertsActionID  *uuid.UUID
 	specializationID uuid.UUID
 	newName          string
 	newDeletedAt     *time.Time
 }
 
-func NewSpecializationAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID, SpecializationID uuid.UUID, newName string, newDeletedAt *time.Time) *SpecializationAction {
-	return &SpecializationAction{id: id, actorName: actorName, revertsActionID: revertsActionID, specializationID: SpecializationID, newName: newName, newDeletedAt: newDeletedAt}
+func NewSpecializationAction(id uuid.UUID, operationID uuid.UUID, revertsActionID *uuid.UUID, specializationID uuid.UUID, newName string, newDeletedAt *time.Time) *SpecializationAction {
+	return &SpecializationAction{id: id, operationID: operationID, revertsActionID: revertsActionID, specializationID: specializationID, newName: newName, newDeletedAt: newDeletedAt}
 }
 
 func (d SpecializationAction) Id() uuid.UUID {
 	return d.id
 }
 
-func (d SpecializationAction) ActorName() string {
-	return d.actorName
+func (d SpecializationAction) OperationID() uuid.UUID {
+	return d.operationID
 }
 
 func (d SpecializationAction) RevertsActionID() *uuid.UUID {
@@ -79,4 +80,9 @@ func (d SpecializationAction) NewName() string {
 
 func (d SpecializationAction) NewDeletedAt() *time.Time {
 	return d.newDeletedAt
+}
+
+// NewSpecialization состояние после изменения
+func (d SpecializationAction) NewSpecialization() Specialization {
+	return Specialization{id: d.specializationID, name: d.newName, deletedAt: d.newDeletedAt}
 }
