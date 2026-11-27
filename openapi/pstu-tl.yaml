@@ -4706,7 +4706,7 @@ components:
             $ref: '#/components/schemas/Operation'
 
     OperationActions:
-      description: Действия одной операции по доменам. У действий нет `actorName`, есть `operationId`; автор в самой операции
+      description: Действия одной операции по доменам. У действий нет `actorName`; автор в `operation` каждого действия
       type: object
       required:
         - recordActions
@@ -4858,6 +4858,7 @@ components:
       required:
         - id
         - operationId
+        - operation
         - recordId
         - revertsActionId
         - newData
@@ -4868,6 +4869,10 @@ components:
         operationId:
           type: string
           format: uuid
+        operation:
+          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
+          allOf:
+            - $ref: '#/components/schemas/Operation'
         recordId:
           type: string
           format: uuid
@@ -4886,6 +4891,7 @@ components:
       required:
         - id
         - operationId
+        - operation
         - recordId
         - revertsActionId
         - newTeachersHours
@@ -4897,6 +4903,10 @@ components:
         operationId:
           type: string
           format: uuid
+        operation:
+          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
+          allOf:
+            - $ref: '#/components/schemas/Operation'
         recordId:
           type: string
           format: uuid
@@ -4916,6 +4926,7 @@ components:
       required:
         - id
         - operationId
+        - operation
         - revertsActionId
         - teacherId
         - newName
@@ -4930,6 +4941,10 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
+        operation:
+          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
+          allOf:
+            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -4956,6 +4971,7 @@ components:
       required:
         - id
         - operationId
+        - operation
         - revertsActionId
         - groupId
         - newSpecializationId
@@ -4970,6 +4986,10 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
+        operation:
+          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
+          allOf:
+            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5008,6 +5028,7 @@ components:
       required:
         - id
         - operationId
+        - operation
         - revertsActionId
         - facultyId
         - newName
@@ -5020,6 +5041,10 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
+        operation:
+          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
+          allOf:
+            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5042,6 +5067,7 @@ components:
       required:
         - id
         - operationId
+        - operation
         - revertsActionId
         - departmentId
         - newName
@@ -5054,6 +5080,10 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
+        operation:
+          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
+          allOf:
+            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5075,6 +5105,7 @@ components:
       required:
         - id
         - operationId
+        - operation
         - revertsActionId
         - disciplineId
         - newName
@@ -5087,6 +5118,10 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
+        operation:
+          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
+          allOf:
+            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5108,6 +5143,7 @@ components:
       required:
         - id
         - operationId
+        - operation
         - revertsActionId
         - yearName
         - newName
@@ -5125,6 +5161,10 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
+        operation:
+          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
+          allOf:
+            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5155,6 +5195,7 @@ components:
       required:
         - id
         - operationId
+        - operation
         - revertsActionId
         - fileId
         - newDeletedAt
@@ -5166,6 +5207,10 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
+        operation:
+          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
+          allOf:
+            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5185,6 +5230,7 @@ components:
       required:
         - id
         - operationId
+        - operation
         - revertsActionId
         - fileId
         - newDeletedAt
@@ -5196,6 +5242,10 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
+        operation:
+          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
+          allOf:
+            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
@@ -5215,6 +5265,7 @@ components:
       required:
         - id
         - operationId
+        - operation
         - revertsActionId
         - fileId
         - newDeletedAt
@@ -5226,6 +5277,10 @@ components:
           description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
           format: uuid
+        operation:
+          description: Операция действия (автор, вид, год, файл), чтобы клиенту не сопоставлять действия с `GET /operations`
+          allOf:
+            - $ref: '#/components/schemas/Operation'
         revertsActionId:
           type: string
           format: uuid
