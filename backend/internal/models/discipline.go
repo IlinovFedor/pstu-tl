@@ -43,26 +43,27 @@ func (d Discipline) Name() string {
 	return d.name
 }
 
-// DisciplineAction модель изменения дисциплины. Получается только из репозитория, append-only
+// DisciplineAction модель изменения дисциплины: состояние после изменения целиком. Получается только
+// из репозитория, append-only
 type DisciplineAction struct {
 	id              uuid.UUID
-	actorName       string
+	operationID     uuid.UUID
 	revertsActionID *uuid.UUID
 	disciplineID    uuid.UUID
 	newName         string
 	newDeletedAt    *time.Time
 }
 
-func NewDisciplineAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID, disciplineID uuid.UUID, newName string, newDeletedAt *time.Time) *DisciplineAction {
-	return &DisciplineAction{id: id, actorName: actorName, revertsActionID: revertsActionID, disciplineID: disciplineID, newName: newName, newDeletedAt: newDeletedAt}
+func NewDisciplineAction(id uuid.UUID, operationID uuid.UUID, revertsActionID *uuid.UUID, disciplineID uuid.UUID, newName string, newDeletedAt *time.Time) *DisciplineAction {
+	return &DisciplineAction{id: id, operationID: operationID, revertsActionID: revertsActionID, disciplineID: disciplineID, newName: newName, newDeletedAt: newDeletedAt}
 }
 
 func (d DisciplineAction) Id() uuid.UUID {
 	return d.id
 }
 
-func (d DisciplineAction) ActorName() string {
-	return d.actorName
+func (d DisciplineAction) OperationID() uuid.UUID {
+	return d.operationID
 }
 
 func (d DisciplineAction) RevertsActionID() *uuid.UUID {
@@ -79,4 +80,9 @@ func (d DisciplineAction) NewName() string {
 
 func (d DisciplineAction) NewDeletedAt() *time.Time {
 	return d.newDeletedAt
+}
+
+// NewDiscipline состояние после изменения
+func (d DisciplineAction) NewDiscipline() Discipline {
+	return Discipline{id: d.disciplineID, name: d.newName, deletedAt: d.newDeletedAt}
 }

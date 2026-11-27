@@ -7,6 +7,7 @@ import (
 
 type FileReport struct {
 	id        uuid.UUID
+	yearName  int
 	deletedAt *time.Time
 	teacherID uuid.UUID
 }
@@ -23,42 +24,47 @@ func (f FileReport) DeletedAt() *time.Time {
 	return f.deletedAt
 }
 
+func (f FileReport) YearName() int {
+	return f.yearName
+}
+
 func (f FileReport) Id() uuid.UUID {
 	return f.id
 }
 
-func NewFileReport(id uuid.UUID, deletedAt *time.Time, teacherID uuid.UUID) *FileReport {
-	return &FileReport{id: id, deletedAt: deletedAt, teacherID: teacherID}
+func NewFileReport(id uuid.UUID, yearName int, deletedAt *time.Time, teacherID uuid.UUID) *FileReport {
+	return &FileReport{id: id, yearName: yearName, deletedAt: deletedAt, teacherID: teacherID}
 }
 
+// FileReportAction изменение файла: состояние файла это deletedAt. Получается только из репозитория, append-only
 type FileReportAction struct {
 	id              uuid.UUID
-	actorName       string
+	operationID     uuid.UUID
 	revertsActionID *uuid.UUID
 	fileID          uuid.UUID
 	newDeletedAt    *time.Time
 }
 
-func (f FileReportAction) NewDeletedAt() *time.Time {
-	return f.newDeletedAt
-}
-
-func (f FileReportAction) FileID() uuid.UUID {
-	return f.fileID
-}
-
-func (f FileReportAction) RevertsActionID() *uuid.UUID {
-	return f.revertsActionID
-}
-
-func (f FileReportAction) ActorName() string {
-	return f.actorName
+func NewFileReportAction(id uuid.UUID, operationID uuid.UUID, fileID uuid.UUID, revertsActionID *uuid.UUID, newDeletedAt *time.Time) *FileReportAction {
+	return &FileReportAction{id: id, operationID: operationID, revertsActionID: revertsActionID, fileID: fileID, newDeletedAt: newDeletedAt}
 }
 
 func (f FileReportAction) Id() uuid.UUID {
 	return f.id
 }
 
-func NewFileReportAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID, fileID uuid.UUID, newDeletedAt *time.Time) *FileReportAction {
-	return &FileReportAction{id: id, actorName: actorName, revertsActionID: revertsActionID, fileID: fileID, newDeletedAt: newDeletedAt}
+func (f FileReportAction) OperationID() uuid.UUID {
+	return f.operationID
+}
+
+func (f FileReportAction) RevertsActionID() *uuid.UUID {
+	return f.revertsActionID
+}
+
+func (f FileReportAction) FileReportID() uuid.UUID {
+	return f.fileID
+}
+
+func (f FileReportAction) NewDeletedAt() *time.Time {
+	return f.newDeletedAt
 }

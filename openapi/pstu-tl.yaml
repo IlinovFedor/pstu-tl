@@ -4767,9 +4767,9 @@ components:
             $ref: '#/components/schemas/FileReportAction'
 
     OperationKind:
-      description: Вид операции, только метка для UI; поведение определяют Write и Revert. import - импорт файла, fileDelete и fileRestore - удаление и восстановление файла, edit - правка человеком, batchEdit - массовая правка, revert - откат операции человека
+      description: Вид операции, только метка для UI; поведение определяют Write и Revert. import - импорт файла, fileDelete и fileRestore - удаление и восстановление файла, edit - правка человеком, batchEdit - массовая правка, revert - откат операции человека, importCatalogs - справочники, созданные импортом файла (без года, с `fileId`)
       type: string
-      enum: [ import, fileDelete, fileRestore, edit, batchEdit, revert ]
+      enum: [ import, fileDelete, fileRestore, edit, batchEdit, revert, importCatalogs ]
 
     Operation:
       description: |

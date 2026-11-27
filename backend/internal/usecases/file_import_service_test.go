@@ -72,6 +72,28 @@ func (e *impEnv) impMustImport(t *testing.T, name string, opts models.ImportOpti
 	return fi
 }
 
+// impFileOp единственная операция файла fileID с меткой kind
+func (e *impEnv) impFileOp(t *testing.T, fileID uuid.UUID, kind models.OperationKind) uuid.UUID {
+	t.Helper()
+	ops, _ := e.f.operations.GetOperationsByFile(e.ctx, fileID)
+	var found []uuid.UUID
+	for _, op := range ops {
+		if op.Kind() == kind {
+			found = append(found, op.Id())
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("want one operation of kind %v for file %v, got %d", kind, fileID, len(found))
+	}
+	return found[0]
+}
+
+// impImportOp операция импорта файла (файл и записи)
+func (e *impEnv) impImportOp(t *testing.T, fileID uuid.UUID) uuid.UUID {
+	t.Helper()
+	return e.impFileOp(t, fileID, models.OperationKindImport)
+}
+
 // impRecords все записи года, в том числе удалённые
 func (e *impEnv) impRecords() []models.Record {
 	records, _ := e.f.records.GetRecordsByYear(e.ctx, impYear, true)
@@ -267,17 +289,16 @@ func TestDeleteFile(t *testing.T) {
 	t.Run("not last", func(t *testing.T) {
 		e, first, second := setup(t)
 		// без force откат импорта первого файла конфликтует с импортом второго
-		importOps, _ := e.f.operations.GetOperationsByFile(e.ctx, first.Id())
-		secondOps, _ := e.f.operations.GetOperationsByFile(e.ctx, second.Id())
-		_, err := e.history.Revert(e.ctx, importOps[0].Id(), false)
-		wantConflict(t, err, secondOps[0].Id())
+		importOp := e.impImportOp(t, first.Id())
+		_, err := e.history.Revert(e.ctx, importOp, false)
+		wantConflict(t, err, e.impImportOp(t, second.Id()))
 
 		// удаление файла идёт с force: не только последний файл года
 		op, err := e.svc.DeleteFile(e.ctx, first.Id())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if op.Kind() != models.OperationKindFileDelete || *op.RevertsOperationID() != importOps[0].Id() {
+		if op.Kind() != models.OperationKindFileDelete || *op.RevertsOperationID() != importOp {
 			t.Fatalf("unexpected operation %+v", op)
 		}
 		impCheckRecord(t, e.impRecordOf(t, "Изменяемая"), true, models.RecordTypeLab, 54)
@@ -578,7 +599,8 @@ func TestImportFile_Errors(t *testing.T) {
 			t.Fatalf("want ErrPlanBelowZero, got %v, %v", fi, err)
 		}
 		impCheckRecord(t, e.impRecordOf(t, "Дисциплина"), false, models.RecordTypeLab, 36)
-		if len(e.f.files.files) != 1 || len(e.f.operations.operations) != 1 {
+		// две операции первого импорта: справочники и импорт
+		if len(e.f.files.files) != 1 || len(e.f.operations.operations) != 2 {
 			t.Fatalf("failed increment must not be written")
 		}
 	})

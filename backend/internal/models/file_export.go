@@ -31,34 +31,35 @@ func NewFileExport(id uuid.UUID, yearName int, deletedAt *time.Time) *FileExport
 	return &FileExport{id: id, yearName: yearName, deletedAt: deletedAt}
 }
 
+// FileExportAction изменение файла: состояние файла это deletedAt. Получается только из репозитория, append-only
 type FileExportAction struct {
 	id              uuid.UUID
-	actorName       string
+	operationID     uuid.UUID
 	revertsActionID *uuid.UUID
-	fileID          *uuid.UUID
+	fileID          uuid.UUID
 	newDeletedAt    *time.Time
 }
 
-func (f FileExportAction) NewDeletedAt() *time.Time {
-	return f.newDeletedAt
-}
-
-func (f FileExportAction) FileExportID() *uuid.UUID {
-	return f.fileID
-}
-
-func (f FileExportAction) RevertsActionID() *uuid.UUID {
-	return f.revertsActionID
-}
-
-func (f FileExportAction) ActorName() string {
-	return f.actorName
+func NewFileExportAction(id uuid.UUID, operationID uuid.UUID, fileID uuid.UUID, revertsActionID *uuid.UUID, newDeletedAt *time.Time) *FileExportAction {
+	return &FileExportAction{id: id, operationID: operationID, revertsActionID: revertsActionID, fileID: fileID, newDeletedAt: newDeletedAt}
 }
 
 func (f FileExportAction) Id() uuid.UUID {
 	return f.id
 }
 
-func NewFileExportAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID, fileID *uuid.UUID, newDeletedAt *time.Time) *FileExportAction {
-	return &FileExportAction{id: id, actorName: actorName, revertsActionID: revertsActionID, fileID: fileID, newDeletedAt: newDeletedAt}
+func (f FileExportAction) OperationID() uuid.UUID {
+	return f.operationID
+}
+
+func (f FileExportAction) RevertsActionID() *uuid.UUID {
+	return f.revertsActionID
+}
+
+func (f FileExportAction) FileExportID() uuid.UUID {
+	return f.fileID
+}
+
+func (f FileExportAction) NewDeletedAt() *time.Time {
+	return f.newDeletedAt
 }

@@ -74,16 +74,21 @@ func (t Teacher) Wage() TeacherWage {
 	return t.wage
 }
 
-// TeacherAction модель изменения преподавателя. Получается только из репозитория, append-only
+// TeacherAction модель изменения преподавателя: состояние после изменения целиком. Получается только
+// из репозитория, append-only
 type TeacherAction struct {
 	id              uuid.UUID
-	actorName       string
+	operationID     uuid.UUID
 	revertsActionID *uuid.UUID
 	teacherID       uuid.UUID
 	newName         string
 	newJob          TeacherJob
 	newWage         TeacherWage
 	newDeletedAt    *time.Time
+}
+
+func NewTeacherAction(id uuid.UUID, operationID uuid.UUID, revertsActionID *uuid.UUID, teacherID uuid.UUID, newName string, newJob TeacherJob, newWage TeacherWage, newDeletedAt *time.Time) *TeacherAction {
+	return &TeacherAction{id: id, operationID: operationID, revertsActionID: revertsActionID, teacherID: teacherID, newName: newName, newJob: newJob, newWage: newWage, newDeletedAt: newDeletedAt}
 }
 
 func (t TeacherAction) NewDeletedAt() *time.Time {
@@ -110,14 +115,15 @@ func (t TeacherAction) RevertsActionID() *uuid.UUID {
 	return t.revertsActionID
 }
 
-func (t TeacherAction) ActorName() string {
-	return t.actorName
+func (t TeacherAction) OperationID() uuid.UUID {
+	return t.operationID
 }
 
 func (t TeacherAction) Id() uuid.UUID {
 	return t.id
 }
 
-func NewTeacherAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID, teacherID uuid.UUID, newName string, newJob TeacherJob, newWage TeacherWage, newDeletedAt *time.Time) *TeacherAction {
-	return &TeacherAction{id: id, actorName: actorName, revertsActionID: revertsActionID, teacherID: teacherID, newName: newName, newJob: newJob, newWage: newWage, newDeletedAt: newDeletedAt}
+// NewTeacher состояние после изменения
+func (t TeacherAction) NewTeacher() Teacher {
+	return Teacher{id: t.teacherID, name: t.newName, job: t.newJob, wage: t.newWage, deletedAt: t.newDeletedAt}
 }
