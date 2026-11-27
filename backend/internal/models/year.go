@@ -75,10 +75,11 @@ func (y *Year) SetWageTolerance(wageTolerance int) {
 	y.wageTolerance = wageTolerance
 }
 
-// YearAction модель изменения года. Получается только из репозитория, append-only
+// YearAction модель изменения года: состояние после изменения целиком. Получается только
+// из репозитория, append-only
 type YearAction struct {
 	id                    uuid.UUID
-	actorName             string
+	operationID           uuid.UUID
 	revertsActionID       *uuid.UUID
 	name                  int
 	newWageNormalHours    int
@@ -89,8 +90,14 @@ type YearAction struct {
 	newDeletedAt          *time.Time
 }
 
-func NewYearAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID, newWageNormalHours int, newExtHourlyWageTier1 int, newExtHourlyWageTier2 int, newExtHourlyWageTier3 int, newWageTolerance int, newDeletedAt *time.Time) *YearAction {
-	return &YearAction{id: id, actorName: actorName, revertsActionID: revertsActionID, newWageNormalHours: newWageNormalHours, newExtHourlyWageTier1: newExtHourlyWageTier1, newExtHourlyWageTier2: newExtHourlyWageTier2, newExtHourlyWageTier3: newExtHourlyWageTier3, newWageTolerance: newWageTolerance, newDeletedAt: newDeletedAt}
+func NewYearAction(id uuid.UUID, operationID uuid.UUID, revertsActionID *uuid.UUID, name int, newWageNormalHours int, newExtHourlyWageTier1 int, newExtHourlyWageTier2 int, newExtHourlyWageTier3 int, newWageTolerance int, newDeletedAt *time.Time) *YearAction {
+	return &YearAction{id: id, operationID: operationID, revertsActionID: revertsActionID, name: name, newWageNormalHours: newWageNormalHours, newExtHourlyWageTier1: newExtHourlyWageTier1, newExtHourlyWageTier2: newExtHourlyWageTier2, newExtHourlyWageTier3: newExtHourlyWageTier3, newWageTolerance: newWageTolerance, newDeletedAt: newDeletedAt}
+}
+
+// NewYearActionOf действие, которое приводит год в состояние y
+func NewYearActionOf(id uuid.UUID, operationID uuid.UUID, revertsActionID *uuid.UUID, y Year) *YearAction {
+	return NewYearAction(id, operationID, revertsActionID, y.name, y.wageNormalHours, y.extHourlyWageTier1,
+		y.extHourlyWageTier2, y.extHourlyWageTier3, y.wageTolerance, y.deletedAt)
 }
 
 func (y YearAction) NewDeletedAt() *time.Time {
@@ -125,10 +132,17 @@ func (y YearAction) RevertsActionID() *uuid.UUID {
 	return y.revertsActionID
 }
 
-func (y YearAction) ActorName() string {
-	return y.actorName
+func (y YearAction) OperationID() uuid.UUID {
+	return y.operationID
 }
 
 func (y YearAction) Id() uuid.UUID {
 	return y.id
+}
+
+// NewYear состояние после изменения
+func (y YearAction) NewYear() Year {
+	return Year{name: y.name, wageNormalHours: y.newWageNormalHours, extHourlyWageTier1: y.newExtHourlyWageTier1,
+		extHourlyWageTier2: y.newExtHourlyWageTier2, extHourlyWageTier3: y.newExtHourlyWageTier3,
+		wageTolerance: y.newWageTolerance, deletedAt: y.newDeletedAt}
 }

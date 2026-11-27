@@ -19,8 +19,7 @@ func TestHistory_ADRScenario(t *testing.T) {
 	other := impRow(2, "Лабораторные", impFullTimeGroup, [2]float64{10, 0}, models.RecordTypeLab, 36)
 
 	f1 := e.impMustImport(t, "F1", impReplace, row, other)
-	importOps, _ := e.f.operations.GetOperationsByFile(e.ctx, f1.Id())
-	importOp := importOps[0].Id()
+	importOp := e.impImportOp(t, f1.Id())
 	record := e.impRecordOf(t, impPractice)
 
 	d, err := dist.SetDistribution(e.ctx, record.Id(), map[models.RecordType][]models.TeacherHours{
@@ -63,9 +62,8 @@ func TestHistory_ADRScenario(t *testing.T) {
 	e.impCheckDistribution(t, record.Id(), *d)
 
 	// восстановление F1: запись после удаления меняла F2
-	f2Ops, _ := e.f.operations.GetOperationsByFile(e.ctx, f2.Id())
 	_, err = e.svc.RestoreFile(e.ctx, f1.Id(), false)
-	wantConflict(t, err, f2Ops[0].Id())
+	wantConflict(t, err, e.impImportOp(t, f2.Id()))
 	impCheckRecord(t, e.impRecordOf(t, impPractice), false, models.RecordTypeStudyPractice, 50)
 	if fi, _ := e.f.files.GetFileImport(e.ctx, f1.Id()); fi.DeletedAt() == nil {
 		t.Fatal("refused restore must keep F1 deleted")
