@@ -449,7 +449,7 @@ func TestImportFile_CatalogsOperation(t *testing.T) {
 	allDeleted(false)
 
 	// удаление файла не трогает справочники
-	_, err = e.svc.DeleteFile(e.ctx, fi.Id())
+	_, err = e.svc.DeleteFile(e.ctx, fi.Id(), true)
 	crudNotNil(t, err)
 	impCheckRecord(t, e.impRecordOf(t, "Дисциплина"), true, models.RecordTypeLab, 36)
 	allDeleted(false)
@@ -475,7 +475,7 @@ func TestImportFile_RestoresDeletedCatalogs(t *testing.T) {
 	disc := disciplines[0]
 	services := newCatEnvOn(e.f)
 	crudNotNil(t, services.disciplines.DeleteDiscipline(e.ctx, disc.Id()))
-	_, err := e.svc.DeleteFile(e.ctx, first.Id())
+	_, err := e.svc.DeleteFile(e.ctx, first.Id(), true)
 	crudNotNil(t, err)
 
 	second := e.impMustImport(t, "второй", impReplace,
