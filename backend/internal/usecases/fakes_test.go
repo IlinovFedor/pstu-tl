@@ -69,6 +69,7 @@ type fakeYearRepo struct {
 	actions []models.YearAction
 	// byOperationsCalls число вызовов GetYearActionsByOperations
 	byOperationsCalls int
+	byIDsCalls        int
 }
 
 // newFakeYearRepo годы ids с номерами 2023, 2024... заводятся без лога (как будто созданы до начала истории)
@@ -147,8 +148,9 @@ func (f *fakeYearRepo) filterActions(keep func(models.YearAction) bool) []models
 	return sortByID(res)
 }
 
-func (f *fakeYearRepo) GetYearActions(_ context.Context, id uuid.UUID) ([]models.YearAction, error) {
-	return f.filterActions(func(a models.YearAction) bool { return a.YearID() == id }), nil
+func (f *fakeYearRepo) GetYearActionsByIDs(_ context.Context, ids []uuid.UUID) ([]models.YearAction, error) {
+	f.byIDsCalls++
+	return f.filterActions(func(a models.YearAction) bool { return slices.Contains(ids, a.YearID()) }), nil
 }
 
 func (f *fakeYearRepo) GetYearActionsByOperations(_ context.Context, operationIDs []uuid.UUID) ([]models.YearAction, error) {
@@ -196,6 +198,7 @@ type postgraduateGroupKey struct {
 
 type fakeGroupRepo struct {
 	GroupRepository
+	byIDsCalls        int
 	studentCalls      int
 	postgraduateCalls int
 	studentIDs        map[studentGroupKey]uuid.UUID
@@ -319,8 +322,9 @@ func (f *fakeGroupRepo) GetGroups(_ context.Context, showDeleted bool) ([]models
 
 type fakeFileImportRepo struct {
 	FileImportRepository
-	files   map[uuid.UUID]models.FileImport
-	actions []models.FileImportAction
+	files      map[uuid.UUID]models.FileImport
+	actions    []models.FileImportAction
+	byIDsCalls int
 }
 
 func newFakeFileImportRepo() *fakeFileImportRepo {
@@ -403,10 +407,11 @@ func (f *fakeFileImportRepo) GetFileImportsByYear(_ context.Context, showDeleted
 	return sortByID(res), nil
 }
 
-func (f *fakeFileImportRepo) GetFileImportActions(_ context.Context, id uuid.UUID) ([]models.FileImportAction, error) {
+func (f *fakeFileImportRepo) GetFileImportActionsByIDs(_ context.Context, ids []uuid.UUID) ([]models.FileImportAction, error) {
+	f.byIDsCalls++
 	var res []models.FileImportAction
 	for _, a := range f.actions {
-		if a.FileImportID() == id {
+		if slices.Contains(ids, a.FileImportID()) {
 			res = append(res, a)
 		}
 	}

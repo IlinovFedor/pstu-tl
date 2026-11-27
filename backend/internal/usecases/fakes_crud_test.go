@@ -72,8 +72,9 @@ func (f *fakeGroupRepo) filterActions(keep func(models.GroupAction) bool) []mode
 	return sortByID(res)
 }
 
-func (f *fakeGroupRepo) GetGroupActions(_ context.Context, id uuid.UUID) ([]models.GroupAction, error) {
-	return f.filterActions(func(a models.GroupAction) bool { return a.GroupID() == id }), nil
+func (f *fakeGroupRepo) GetGroupActionsByIDs(_ context.Context, ids []uuid.UUID) ([]models.GroupAction, error) {
+	f.byIDsCalls++
+	return f.filterActions(func(a models.GroupAction) bool { return slices.Contains(ids, a.GroupID()) }), nil
 }
 
 func (f *fakeGroupRepo) GetGroupActionsByOperations(_ context.Context, operationIDs []uuid.UUID) ([]models.GroupAction, error) {

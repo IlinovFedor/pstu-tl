@@ -409,7 +409,7 @@ func (f *FileImportService) inFileYear(ctx context.Context, id uuid.UUID,
 		if err != nil {
 			return err
 		}
-		actions, err := f.fileRepo.GetFileImportActions(ctx, id)
+		actions, err := f.fileRepo.GetFileImportActionsByIDs(ctx, []uuid.UUID{id})
 		if err != nil {
 			return fmt.Errorf("failed to get file actions: %w", err)
 		}

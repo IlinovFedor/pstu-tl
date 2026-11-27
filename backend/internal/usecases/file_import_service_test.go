@@ -473,7 +473,7 @@ func TestRestoreFile(t *testing.T) {
 func TestRevert_FileImportOperation(t *testing.T) {
 	e := newImpEnv()
 	fi := e.impMustImport(t, "общий", impReplace, impRow(1, "Дисциплина", impFullTimeGroup, [2]float64{1, 0}, models.RecordTypeLab, 36))
-	created, _ := e.f.files.GetFileImportActions(e.ctx, fi.Id())
+	created, _ := e.f.files.GetFileImportActionsByIDs(e.ctx, []uuid.UUID{fi.Id()})
 	if len(created) != 1 || created[0].NewDeletedAt() != nil {
 		t.Fatalf("want creation action, got %+v", created)
 	}
@@ -496,7 +496,7 @@ func TestRevert_FileImportOperation(t *testing.T) {
 	if got, _ := e.f.files.GetFileImport(e.ctx, fi.Id()); got.DeletedAt() != nil {
 		t.Fatal("file must be restored")
 	}
-	if history, _ := e.f.files.GetFileImportActions(e.ctx, fi.Id()); len(history) != 3 {
+	if history, _ := e.f.files.GetFileImportActionsByIDs(e.ctx, []uuid.UUID{fi.Id()}); len(history) != 3 {
 		t.Fatalf("want 3 file actions, got %d", len(history))
 	}
 }
