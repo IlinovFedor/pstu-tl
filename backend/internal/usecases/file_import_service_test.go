@@ -36,15 +36,17 @@ func impRow(rowNum int, discipline string, group rnkGroup, students [2]float64, 
 
 // impEnv сервис импорта поверх фейков; разбор подменён: содержимое файла это имя заготовки в files
 type impEnv struct {
-	f     *fakes
-	svc   *FileImportService
-	files map[string]*rnkFile
-	ctx   context.Context
+	f       *fakes
+	svc     *FileImportService
+	history *HistoryService
+	files   map[string]*rnkFile
+	ctx     context.Context
 }
 
 func newImpEnv() *impEnv {
 	e := &impEnv{f: newFakes(impYear), files: map[string]*rnkFile{}, ctx: context.Background()}
-	e.svc = e.f.fileImportService()
+	e.history = e.f.historyService()
+	e.svc = e.f.fileImportService(e.history)
 	e.svc.parse = func(data []byte, yearName int) (*rnkFile, error) {
 		file, ok := e.files[string(data)]
 		if !ok {
@@ -108,7 +110,7 @@ func impCheckRecord(t *testing.T, r models.Record, deleted bool, recordType mode
 // impDistribute распределение записи от имени человека
 func (e *impEnv) impDistribute(t *testing.T, recordID uuid.UUID, hours int) models.Distribution {
 	t.Helper()
-	op, err := e.f.operations.InsertOperation(e.ctx, models.NewOperation(uuid.NewV7(), impYear, "", models.OperationKindEdit, nil, nil))
+	op, err := e.f.operations.InsertOperation(e.ctx, models.NewOperation(uuid.NewV7(), testYear(impYear), "", models.OperationKindEdit, nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +127,7 @@ func (e *impEnv) impDistribute(t *testing.T, recordID uuid.UUID, hours int) mode
 // impEditPlan правка плана записи человеком
 func (e *impEnv) impEditPlan(t *testing.T, record models.Record, recordType models.RecordType, hours int) {
 	t.Helper()
-	op, err := e.f.operations.InsertOperation(e.ctx, models.NewOperation(uuid.NewV7(), impYear, "", models.OperationKindEdit, nil, nil))
+	op, err := e.f.operations.InsertOperation(e.ctx, models.NewOperation(uuid.NewV7(), testYear(impYear), "", models.OperationKindEdit, nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,12 +265,27 @@ func TestDeleteFile(t *testing.T) {
 	}
 
 	t.Run("not last", func(t *testing.T) {
-		e, first, _ := setup(t)
+		e, first, second := setup(t)
+		// без force откат импорта первого файла конфликтует с импортом второго
+		importOps, _ := e.f.operations.GetOperationsByFile(e.ctx, first.Id())
+		secondOps, _ := e.f.operations.GetOperationsByFile(e.ctx, second.Id())
+		_, err := e.history.Revert(e.ctx, importOps[0].Id(), false)
+		wantConflict(t, err, secondOps[0].Id())
+
+		// удаление файла идёт с force: не только последний файл года
 		op, err := e.svc.DeleteFile(e.ctx, first.Id())
-		if !errors.Is(err, models.ErrCannotRevertAction) || op != nil {
-			t.Fatalf("want ErrCannotRevertAction, got %v", err)
+		if err != nil {
+			t.Fatal(err)
 		}
-		impCheckRecord(t, e.impRecordOf(t, "Изменяемая"), false, models.RecordTypeLab, 54)
+		if op.Kind() != models.OperationKindFileDelete || *op.RevertsOperationID() != importOps[0].Id() {
+			t.Fatalf("unexpected operation %+v", op)
+		}
+		impCheckRecord(t, e.impRecordOf(t, "Изменяемая"), true, models.RecordTypeLab, 54)
+		impCheckRecord(t, e.impRecordOf(t, "Постоянная"), true, models.RecordTypeLab, 10)
+		impCheckRecord(t, e.impRecordOf(t, "Новая"), false, models.RecordTypeLab, 4)
+		if fi, _ := e.f.files.GetFileImport(e.ctx, second.Id()); fi.DeletedAt() != nil {
+			t.Fatalf("second file must stay active")
+		}
 	})
 
 	t.Run("last, with later edit", func(t *testing.T) {
@@ -300,6 +317,10 @@ func TestDeleteFile(t *testing.T) {
 		actions, _ := e.f.records.GetRecordActionsByOperation(e.ctx, op.Id())
 		if len(actions) != 2 {
 			t.Fatalf("want 2 delete actions, got %d", len(actions))
+		}
+		if fileActions, _ := e.f.files.GetFileImportActionsByOperation(e.ctx, op.Id()); len(fileActions) != 1 ||
+			fileActions[0].NewDeletedAt() == nil || fileActions[0].RevertsActionID() == nil {
+			t.Fatalf("file deletion must be an action of the same operation, got %+v", fileActions)
 		}
 		for _, a := range actions {
 			if a.RevertsActionID() == nil {
@@ -346,7 +367,7 @@ func TestRestoreFile(t *testing.T) {
 		if _, err := e.svc.DeleteFile(e.ctx, second.Id()); err != nil {
 			t.Fatal(err)
 		}
-		op, err := e.svc.RestoreFile(e.ctx, second.Id())
+		op, err := e.svc.RestoreFile(e.ctx, second.Id(), false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -359,7 +380,7 @@ func TestRestoreFile(t *testing.T) {
 		if fi, _ := e.f.files.GetFileImport(e.ctx, second.Id()); fi.DeletedAt() != nil {
 			t.Fatalf("file must be restored")
 		}
-		if _, err := e.svc.RestoreFile(e.ctx, second.Id()); !errors.Is(err, models.ErrCannotRevertAction) {
+		if _, err := e.svc.RestoreFile(e.ctx, second.Id(), false); !errors.Is(err, models.ErrCannotRevertAction) {
 			t.Fatalf("active file cannot be restored, got %v", err)
 		}
 
@@ -371,27 +392,37 @@ func TestRestoreFile(t *testing.T) {
 		impCheckRecord(t, e.impRecordOf(t, "Новая"), true, models.RecordTypeLab, 4)
 	})
 
-	t.Run("refused after import", func(t *testing.T) {
+	t.Run("after import of other records", func(t *testing.T) {
 		e, _, second := setup(t)
 		if _, err := e.svc.DeleteFile(e.ctx, second.Id()); err != nil {
 			t.Fatal(err)
 		}
+		// другой файл не трогал записи удалённого: конфликта нет
 		e.impMustImport(t, "другой", impIncrement, impRow(5, "Третья", impFullTimeGroup, [2]float64{1, 0}, models.RecordTypeLab, 2))
-		if _, err := e.svc.RestoreFile(e.ctx, second.Id()); !errors.Is(err, models.ErrCannotRevertAction) {
-			t.Fatalf("want ErrCannotRevertAction, got %v", err)
+		if _, err := e.svc.RestoreFile(e.ctx, second.Id(), false); err != nil {
+			t.Fatal(err)
 		}
+		impCheckRecord(t, e.impRecordOf(t, "Изменяемая"), false, models.RecordTypeLab, 54)
 	})
 
-	t.Run("refused after record edit", func(t *testing.T) {
+	t.Run("conflict after record edit", func(t *testing.T) {
 		e, _, second := setup(t)
 		if _, err := e.svc.DeleteFile(e.ctx, second.Id()); err != nil {
 			t.Fatal(err)
 		}
 		e.impEditPlan(t, e.impRecordOf(t, "Изменяемая"), models.RecordTypeLab, 40)
-		if _, err := e.svc.RestoreFile(e.ctx, second.Id()); !errors.Is(err, models.ErrCannotRevertAction) {
-			t.Fatalf("want ErrCannotRevertAction, got %v", err)
-		}
+		_, err := e.svc.RestoreFile(e.ctx, second.Id(), false)
+		wantConflict(t, err)
 		impCheckRecord(t, e.impRecordOf(t, "Изменяемая"), false, models.RecordTypeLab, 40)
+
+		// force: redo удаления возвращает состояние на момент удаления, правка затирается
+		if _, err := e.svc.RestoreFile(e.ctx, second.Id(), true); err != nil {
+			t.Fatal(err)
+		}
+		impCheckRecord(t, e.impRecordOf(t, "Изменяемая"), false, models.RecordTypeLab, 54)
+		if fi, _ := e.f.files.GetFileImport(e.ctx, second.Id()); fi.DeletedAt() != nil {
+			t.Fatalf("file must be restored")
+		}
 	})
 
 	t.Run("last deleted first", func(t *testing.T) {
@@ -402,14 +433,14 @@ func TestRestoreFile(t *testing.T) {
 		if _, err := e.svc.DeleteFile(e.ctx, first.Id()); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := e.svc.RestoreFile(e.ctx, second.Id()); !errors.Is(err, models.ErrCannotRevertAction) {
-			t.Fatalf("only the last deleted file can be restored, got %v", err)
-		}
-		if _, err := e.svc.RestoreFile(e.ctx, first.Id()); err != nil {
+		// удаление первого файла тронуло записи второго после его удаления
+		_, err := e.svc.RestoreFile(e.ctx, second.Id(), false)
+		wantConflict(t, err)
+		if _, err := e.svc.RestoreFile(e.ctx, first.Id(), false); err != nil {
 			t.Fatal(err)
 		}
 		impCheckRecord(t, e.impRecordOf(t, "Изменяемая"), false, models.RecordTypeLab, 36)
-		if _, err := e.svc.RestoreFile(e.ctx, second.Id()); err != nil {
+		if _, err := e.svc.RestoreFile(e.ctx, second.Id(), false); err != nil {
 			t.Fatal(err)
 		}
 		impCheckRecord(t, e.impRecordOf(t, "Изменяемая"), false, models.RecordTypeLab, 54)
@@ -417,32 +448,34 @@ func TestRestoreFile(t *testing.T) {
 	})
 }
 
-func TestRevertAction_File(t *testing.T) {
+func TestRevert_FileImportOperation(t *testing.T) {
 	e := newImpEnv()
 	fi := e.impMustImport(t, "общий", impReplace, impRow(1, "Дисциплина", impFullTimeGroup, [2]float64{1, 0}, models.RecordTypeLab, 36))
 	created, _ := e.svc.GetHistoryByID(e.ctx, fi.Id())
-	if len(created) != 1 {
-		t.Fatalf("want creation action, got %d", len(created))
+	if len(created) != 1 || created[0].NewDeletedAt() != nil {
+		t.Fatalf("want creation action, got %+v", created)
 	}
 
-	op, err := e.svc.RevertAction(e.ctx, created[0].Id())
-	if err != nil || op.Kind() != models.OperationKindFileDelete {
-		t.Fatalf("revert of creation must delete the file: %+v, %v", op, err)
+	// Revert операции импорта общим входом удаляет файл и его записи
+	op, err := e.history.Revert(e.ctx, created[0].OperationID(), false)
+	if err != nil || op.Kind() != models.OperationKindRevert || *op.FileID() != fi.Id() {
+		t.Fatalf("revert of import: %+v, %v", op, err)
 	}
 	impCheckRecord(t, e.impRecordOf(t, "Дисциплина"), true, models.RecordTypeLab, 36)
-
-	if _, err := e.svc.RevertAction(e.ctx, created[0].Id()); !errors.Is(err, models.ErrCannotRevertAction) {
-		t.Fatalf("only the last file action can be reverted, got %v", err)
+	if got, _ := e.f.files.GetFileImport(e.ctx, fi.Id()); got.DeletedAt() == nil {
+		t.Fatal("file must be deleted")
 	}
-	history, _ := e.svc.GetHistoryByID(e.ctx, fi.Id())
-	op, err = e.svc.RevertAction(e.ctx, history[len(history)-1].Id())
-	if err != nil || op.Kind() != models.OperationKindFileRestore {
-		t.Fatalf("revert of deletion must restore the file: %+v, %v", op, err)
+
+	// откат отката восстанавливает (redo)
+	if _, err := e.history.Revert(e.ctx, op.Id(), false); err != nil {
+		t.Fatal(err)
 	}
 	impCheckRecord(t, e.impRecordOf(t, "Дисциплина"), false, models.RecordTypeLab, 36)
-
-	if _, err := e.svc.RevertAction(e.ctx, uuid.NewV7()); !errors.Is(err, models.ErrUnknownAction) {
-		t.Fatalf("want ErrUnknownAction, got %v", err)
+	if got, _ := e.f.files.GetFileImport(e.ctx, fi.Id()); got.DeletedAt() != nil {
+		t.Fatal("file must be restored")
+	}
+	if history, _ := e.svc.GetHistoryByID(e.ctx, fi.Id()); len(history) != 3 {
+		t.Fatalf("want 3 file actions, got %d", len(history))
 	}
 }
 

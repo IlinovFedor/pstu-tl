@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sync"
 	"time"
 	"uuid"
 
@@ -13,7 +12,8 @@ import (
 )
 
 // FileImportService загрузка РНК, удаление и восстановление файлов.
-// Импорт, удаление и восстановление в одном году идут под мьютексом года и в одной транзакции
+// Импорт, удаление и восстановление в одном году идут под мьютексом года (общим с HistoryService)
+// и в одной транзакции. Удаление и восстановление это откаты операций через HistoryService
 type FileImportService struct {
 	transactor          Transactor
 	yearRepo            YearRepository
@@ -26,29 +26,40 @@ type FileImportService struct {
 	recordsRepo         RecordsRepository
 	operationRepo       OperationRepository
 	storage             FileStorage
+	history             *HistoryService
 
 	// parse разбор файла; nil означает parseRNK. Подменяется в тестах
 	parse func(data []byte, yearName int) (*rnkFile, error)
-
-	yearLocksMu sync.Mutex
-	yearLocks   map[int]*sync.Mutex
 }
 
-// lockYear берёт мьютекс года и возвращает функцию его освобождения
-func (f *FileImportService) lockYear(yearName int) func() {
-	f.yearLocksMu.Lock()
-	if f.yearLocks == nil {
-		f.yearLocks = map[int]*sync.Mutex{}
+func NewFileImportService(
+	transactor Transactor,
+	yearRepo YearRepository,
+	fileRepo FileImportRepository,
+	disciplineRepo DisciplineRepository,
+	facultyRepo FacultyRepository,
+	specializationsRepo SpecializationRepository,
+	departmentRepo DepartmentRepository,
+	groupRepo GroupRepository,
+	recordsRepo RecordsRepository,
+	operationRepo OperationRepository,
+	storage FileStorage,
+	history *HistoryService,
+) *FileImportService {
+	return &FileImportService{
+		transactor:          transactor,
+		yearRepo:            yearRepo,
+		fileRepo:            fileRepo,
+		disciplineRepo:      disciplineRepo,
+		facultyRepo:         facultyRepo,
+		specializationsRepo: specializationsRepo,
+		departmentRepo:      departmentRepo,
+		groupRepo:           groupRepo,
+		recordsRepo:         recordsRepo,
+		operationRepo:       operationRepo,
+		storage:             storage,
+		history:             history,
 	}
-	mu, ok := f.yearLocks[yearName]
-	if !ok {
-		mu = &sync.Mutex{}
-		f.yearLocks[yearName] = mu
-	}
-	f.yearLocksMu.Unlock()
-
-	mu.Lock()
-	return mu.Unlock
 }
 
 // ImportFile загружает РНК в год. При любой ошибке возвращает nil.
@@ -87,7 +98,7 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 		}
 	}
 
-	unlock := f.lockYear(yearName)
+	unlock := f.history.lockYear(yearName)
 	defer unlock()
 
 	fileID := uuid.NewV7()
@@ -123,14 +134,18 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 			return err
 		}
 
-		// файл до операции: операция ссылается на него
+		// файл до операции: операция ссылается на него, а действие создания файла на операцию
 		if err := f.fileRepo.InsertFileImport(ctx, *fileImport); err != nil {
 			return fmt.Errorf("failed to insert file import: %w", err)
 		}
 		op, err := f.operationRepo.InsertOperation(ctx,
-			models.NewOperation(uuid.NewV7(), yearName, "", models.OperationKindImport, &fileID, nil))
+			models.NewOperation(uuid.NewV7(), &yearName, "", models.OperationKindImport, &fileID, nil))
 		if err != nil {
 			return fmt.Errorf("failed to insert operation: %w", err)
+		}
+		created := models.NewFileImportAction(uuid.NewV7(), op.Id(), fileID, nil, nil)
+		if err := f.fileRepo.ApplyFileImportActions(ctx, []*models.FileImportAction{created}); err != nil {
+			return fmt.Errorf("failed to apply file actions: %w", err)
 		}
 		if err := f.applyImportPlan(ctx, plan, yearName, op.Id()); err != nil {
 			return err
@@ -281,27 +296,17 @@ func (f *FileImportService) addRecordGroupForms(ctx context.Context, records []m
 	return nil
 }
 
-// applyImportPlan создаёт новые записи и пишет действия изменений в операции operationID
+// applyImportPlan создаёт новые записи и пишет действия изменений в операции operationID через recordWriter
 func (f *FileImportService) applyImportPlan(ctx context.Context, plan *importPlan, yearName int, operationID uuid.UUID) error {
-	if len(plan.create) > 0 {
-		records := make([]*models.Record, 0, len(plan.create))
-		for _, data := range plan.create {
-			records = append(records, models.NewRecord(uuid.NewV7(), yearName, data))
-		}
-		if err := f.recordsRepo.InsertRecords(ctx, records, operationID); err != nil {
-			return fmt.Errorf("failed to insert records: %w", err)
-		}
+	records := make([]*models.Record, 0, len(plan.create))
+	for _, data := range plan.create {
+		records = append(records, models.NewRecord(uuid.NewV7(), yearName, data))
 	}
-	if len(plan.changes) > 0 {
-		actions := make([]*models.RecordAction, 0, len(plan.changes))
-		for _, c := range plan.changes {
-			actions = append(actions, models.NewRecordAction(uuid.NewV7(), operationID, c.recordID, nil, c.data))
-		}
-		if err := f.recordsRepo.ApplyRecordActions(ctx, actions); err != nil {
-			return fmt.Errorf("failed to apply record actions: %w", err)
-		}
+	actions := make([]*models.RecordAction, 0, len(plan.changes))
+	for _, c := range plan.changes {
+		actions = append(actions, models.NewRecordAction(uuid.NewV7(), operationID, c.recordID, nil, c.data))
 	}
-	return nil
+	return recordWriter{repo: f.recordsRepo}.write(ctx, yearName, operationID, records, actions)
 }
 
 func (f *FileImportService) GetFiles(ctx context.Context, year int, showDeleted bool) ([]models.FileImport, error) {
@@ -324,149 +329,38 @@ func (f *FileImportService) GetFileData(ctx context.Context, id uuid.UUID) ([]by
 	return data, fileImport.Name(), nil
 }
 
-// DeleteFile удаляет последний действующий файл года (по id v7), иначе models.ErrCannotRevertAction.
-// Операция «удаление файла» на каждой записи, которую трогал импорт, откатывает действие импорта:
-// стек возвращается к состоянию до импорта вместе с более поздними правками Record. Если до импорта
-// записи не было, она удаляется (deletedAt). Distribution не меняется
+// DeleteFile удаляет файл: Revert операции импорта с force. Каждая запись, которую трогал импорт,
+// возвращается к состоянию до импорта вместе с более поздними правками; записи, созданные импортом,
+// удаляются (deletedAt); файл получает deletedAt в той же операции. Distribution не меняется.
+// Клиент предупреждает о поздних правках заранее, сервер не блокирует
 func (f *FileImportService) DeleteFile(ctx context.Context, id uuid.UUID) (*models.Operation, error) {
-	var op *models.Operation
-	err := f.inFileYear(ctx, id, func(ctx context.Context, file *models.FileImport) error {
+	return f.inFileYear(ctx, id, func(ctx context.Context, file *models.FileImport, actions []models.FileImportAction) (*models.Operation, error) {
 		if file.DeletedAt() != nil {
-			return fmt.Errorf("%w: file is already deleted", models.ErrCannotRevertAction)
+			return nil, fmt.Errorf("%w: file is already deleted", models.ErrCannotRevertAction)
 		}
-		active, err := f.fileRepo.GetFilesImportsByYearName(ctx, false, file.YearName())
-		if err != nil {
-			return fmt.Errorf("failed to get files: %w", err)
-		}
-		for _, other := range active {
-			if other.Id().Compare(id) > 0 {
-				return fmt.Errorf("%w: only the last active file of the year can be deleted", models.ErrCannotRevertAction)
+		// действие создания файла пишет операция импорта
+		for _, a := range actions {
+			if a.RevertsActionID() == nil {
+				return f.history.revert(ctx, a.OperationID(), true, models.OperationKindFileDelete)
 			}
 		}
-
-		importOp, err := f.lastFileOperation(ctx, id, models.OperationKindImport)
-		if err != nil {
-			return err
-		}
-		reverted, err := f.recordsRepo.GetRecordActionsByOperation(ctx, importOp.Id())
-		if err != nil {
-			return fmt.Errorf("failed to get import actions: %w", err)
-		}
-		stacks, err := f.recordStacks(ctx, file.YearName(), reverted)
-		if err != nil {
-			return err
-		}
-
-		importOpID := importOp.Id()
-		op, err = f.operationRepo.InsertOperation(ctx,
-			models.NewOperation(uuid.NewV7(), file.YearName(), "", models.OperationKindFileDelete, &id, &importOpID))
-		if err != nil {
-			return fmt.Errorf("failed to insert operation: %w", err)
-		}
-		if err := f.applyReverts(ctx, file.YearName(), op.Id(), reverted, stacks); err != nil {
-			return err
-		}
-		if err := f.fileRepo.SoftDeleteFileImport(ctx, id); err != nil {
-			return fmt.Errorf("failed to delete file import: %w", err)
-		}
-		return nil
+		return nil, fmt.Errorf("%w: file %v has no import action", models.ErrInvalidActionLog, id)
 	})
-	if err != nil {
-		return nil, err
-	}
-	return op, nil
 }
 
-// RestoreFile восстанавливает последний удалённый файл года, если после его удаления не загружали
-// файлов и его записи не менялись, иначе models.ErrCannotRevertAction. Операция «восстановление»
-// откатывает операцию удаления (redo)
-func (f *FileImportService) RestoreFile(ctx context.Context, id uuid.UUID) (*models.Operation, error) {
-	var op *models.Operation
-	err := f.inFileYear(ctx, id, func(ctx context.Context, file *models.FileImport) error {
-		if file.DeletedAt() == nil {
-			return fmt.Errorf("%w: file is not deleted", models.ErrCannotRevertAction)
+// RestoreFile восстанавливает удалённый файл: Revert операции, которая его удалила (redo удаления).
+// Без force возвращает *models.RevertConflict, если записи файла меняли после удаления
+func (f *FileImportService) RestoreFile(ctx context.Context, id uuid.UUID, force bool) (*models.Operation, error) {
+	return f.inFileYear(ctx, id, func(ctx context.Context, file *models.FileImport, actions []models.FileImportAction) (*models.Operation, error) {
+		if file.DeletedAt() == nil || len(actions) == 0 {
+			return nil, fmt.Errorf("%w: file is not deleted", models.ErrCannotRevertAction)
 		}
-		deleteOp, err := f.lastDeleteOperation(ctx, file)
-		if err != nil {
-			return err
+		last := actions[len(actions)-1]
+		if last.NewDeletedAt() == nil {
+			return nil, fmt.Errorf("%w: last action of file %v does not delete it", models.ErrInvalidActionLog, id)
 		}
-
-		reverted, err := f.recordsRepo.GetRecordActionsByOperation(ctx, deleteOp.Id())
-		if err != nil {
-			return fmt.Errorf("failed to get delete actions: %w", err)
-		}
-		stacks, err := f.recordStacks(ctx, file.YearName(), reverted)
-		if err != nil {
-			return err
-		}
-		for _, a := range reverted {
-			if !stacks[a.RecordID()].IsOnTop(a.Id()) {
-				return fmt.Errorf("%w: record %v changed after the deletion", models.ErrCannotRevertAction, a.RecordID())
-			}
-		}
-
-		deleteOpID := deleteOp.Id()
-		op, err = f.operationRepo.InsertOperation(ctx,
-			models.NewOperation(uuid.NewV7(), file.YearName(), "", models.OperationKindFileRestore, &id, &deleteOpID))
-		if err != nil {
-			return fmt.Errorf("failed to insert operation: %w", err)
-		}
-		if err := f.applyReverts(ctx, file.YearName(), op.Id(), reverted, stacks); err != nil {
-			return err
-		}
-		if err := f.fileRepo.RestoreFileImport(ctx, id); err != nil {
-			return fmt.Errorf("failed to restore file import: %w", err)
-		}
-		return nil
+		return f.history.revert(ctx, last.OperationID(), force, models.OperationKindFileRestore)
 	})
-	if err != nil {
-		return nil, err
-	}
-	return op, nil
-}
-
-// lastDeleteOperation операция удаления файла, если её можно откатить: она последняя среди удалений
-// ещё удалённых файлов года и после неё не было импортов
-func (f *FileImportService) lastDeleteOperation(ctx context.Context, file *models.FileImport) (*models.Operation, error) {
-	files, err := f.fileRepo.GetFilesImportsByYearName(ctx, true, file.YearName())
-	if err != nil {
-		return nil, fmt.Errorf("failed to get files: %w", err)
-	}
-	deleted := map[uuid.UUID]bool{}
-	for _, fi := range files {
-		if fi.DeletedAt() != nil {
-			deleted[fi.Id()] = true
-		}
-	}
-	ops, err := f.operationRepo.GetOperationsByYear(ctx, file.YearName())
-	if err != nil {
-		return nil, fmt.Errorf("failed to get operations: %w", err)
-	}
-	slices.SortFunc(ops, func(a, b models.Operation) int { return a.Id().Compare(b.Id()) })
-
-	var deleteOp, lastDelete *models.Operation
-	for i := range ops {
-		fileID := ops[i].FileID()
-		if ops[i].Kind() != models.OperationKindFileDelete || fileID == nil || !deleted[*fileID] {
-			continue
-		}
-		lastDelete = &ops[i]
-		if *fileID == file.Id() {
-			deleteOp = &ops[i]
-		}
-	}
-	if deleteOp == nil {
-		return nil, fmt.Errorf("%w: no delete operation for file %v", models.ErrInvalidActionLog, file.Id())
-	}
-	if lastDelete.Id() != deleteOp.Id() {
-		return nil, fmt.Errorf("%w: only the last deleted file of the year can be restored", models.ErrCannotRevertAction)
-	}
-	for _, o := range ops {
-		if o.Kind() == models.OperationKindImport && o.Id().Compare(deleteOp.Id()) > 0 {
-			return nil, fmt.Errorf("%w: files were imported after the deletion", models.ErrCannotRevertAction)
-		}
-	}
-	return deleteOp, nil
 }
 
 func (f *FileImportService) GetHistoryByYear(ctx context.Context, year int) ([]models.FileImportAction, error) {
@@ -477,152 +371,36 @@ func (f *FileImportService) GetHistoryByID(ctx context.Context, id uuid.UUID) ([
 	return f.fileRepo.GetFileImportActions(ctx, id)
 }
 
-// RevertAction откатывает последнее действие файла. Откат сводится к удалению (действие сделало файл
-// действующим) или восстановлению (действие удалило файл), чтобы не обходить их правила
-func (f *FileImportService) RevertAction(ctx context.Context, actionID uuid.UUID) (*models.Operation, error) {
-	action, err := f.fileRepo.GetFileImportAction(ctx, actionID)
+// inFileYear выполняет fn под мьютексом года файла в одной транзакции; файл и его лог (по id)
+// перечитываются под мьютексом
+func (f *FileImportService) inFileYear(ctx context.Context, id uuid.UUID,
+	fn func(ctx context.Context, file *models.FileImport, actions []models.FileImportAction) (*models.Operation, error),
+) (*models.Operation, error) {
+	file, err := f.fileRepo.GetFileImport(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	actions, err := f.fileRepo.GetFileImportActions(ctx, action.FileImportID())
-	if err != nil {
-		return nil, fmt.Errorf("failed to get file actions: %w", err)
-	}
-	for _, a := range actions {
-		if a.Id().Compare(actionID) > 0 {
-			return nil, fmt.Errorf("%w: only the last action of the file can be reverted", models.ErrCannotRevertAction)
-		}
-	}
-	if action.NewDeletedAt() == nil {
-		return f.DeleteFile(ctx, action.FileImportID())
-	}
-	return f.RestoreFile(ctx, action.FileImportID())
-}
-
-// inFileYear выполняет fn под мьютексом года файла в одной транзакции; файл перечитывается под мьютексом
-func (f *FileImportService) inFileYear(ctx context.Context, id uuid.UUID, fn func(ctx context.Context, file *models.FileImport) error) error {
-	file, err := f.fileRepo.GetFileImport(ctx, id)
-	if err != nil {
-		return err
-	}
-	unlock := f.lockYear(file.YearName())
+	unlock := f.history.lockYear(file.YearName())
 	defer unlock()
 
-	return f.transactor.WithTx(ctx, func(ctx context.Context) error {
+	var res *models.Operation
+	err = f.transactor.WithTx(ctx, func(ctx context.Context) error {
 		file, err := f.fileRepo.GetFileImport(ctx, id)
 		if err != nil {
 			return err
 		}
-		return fn(ctx, file)
+		actions, err := f.fileRepo.GetFileImportActions(ctx, id)
+		if err != nil {
+			return fmt.Errorf("failed to get file actions: %w", err)
+		}
+		slices.SortFunc(actions, func(a, b models.FileImportAction) int { return a.Id().Compare(b.Id()) })
+		res, err = fn(ctx, file, actions)
+		return err
 	})
-}
-
-// lastFileOperation последняя операция вида kind над файлом
-func (f *FileImportService) lastFileOperation(ctx context.Context, fileID uuid.UUID, kind models.OperationKind) (*models.Operation, error) {
-	ops, err := f.operationRepo.GetOperationsByFile(ctx, fileID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get file operations: %w", err)
+		return nil, err
 	}
-	var found *models.Operation
-	for i := range ops {
-		if ops[i].Kind() == kind && (found == nil || ops[i].Id().Compare(found.Id()) > 0) {
-			found = &ops[i]
-		}
-	}
-	if found == nil {
-		return nil, fmt.Errorf("%w: file %v has no operation of kind %d", models.ErrUnknownOperation, fileID, kind)
-	}
-	return found, nil
-}
-
-// importRecordStack стек записи и её текущее состояние
-type importRecordStack struct {
-	*models.ActionStack[models.RecordData]
-	current models.RecordData
-}
-
-// recordStacks стеки записей, которых касаются actions (не больше одного действия на запись)
-func (f *FileImportService) recordStacks(ctx context.Context, yearName int, actions []models.RecordAction) (map[uuid.UUID]importRecordStack, error) {
-	needed := map[uuid.UUID]bool{}
-	for _, a := range actions {
-		if needed[a.RecordID()] {
-			return nil, fmt.Errorf("%w: record %v has several actions in operation %v",
-				models.ErrInvalidActionLog, a.RecordID(), a.OperationID())
-		}
-		needed[a.RecordID()] = true
-	}
-	stacks := make(map[uuid.UUID]importRecordStack, len(needed))
-	if len(needed) == 0 {
-		return stacks, nil
-	}
-
-	yearActions, err := f.recordsRepo.GetRecordsActionsByYear(ctx, yearName)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get record actions: %w", err)
-	}
-	byRecord := map[uuid.UUID][]models.RecordAction{}
-	for _, a := range yearActions {
-		if needed[a.RecordID()] {
-			byRecord[a.RecordID()] = append(byRecord[a.RecordID()], a)
-		}
-	}
-	records, err := f.recordsRepo.GetRecordsByYear(ctx, yearName, true)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get records: %w", err)
-	}
-
-	for _, r := range records {
-		if !needed[r.Id()] {
-			continue
-		}
-		stack, err := models.NewRecordStack(byRecord[r.Id()])
-		if err != nil {
-			return nil, fmt.Errorf("record %v: %w", r.Id(), err)
-		}
-		stacks[r.Id()] = importRecordStack{ActionStack: stack, current: r.Data()}
-	}
-	for id := range needed {
-		if _, ok := stacks[id]; !ok {
-			return nil, fmt.Errorf("%w: %v", models.ErrUnknownRecord, id)
-		}
-	}
-	return stacks, nil
-}
-
-// applyReverts на каждой записи откатывает её действие из reverted в операции operationID.
-// Если стек опустеет, новое состояние это прежние данные записи с deletedAt. Откат, который
-// возвращает записи ключ, занятый другой записью года, отклоняется целиком (ErrCannotRevertAction
-// и ErrDuplicateRecordKey)
-func (f *FileImportService) applyReverts(ctx context.Context, yearName int, operationID uuid.UUID, reverted []models.RecordAction, stacks map[uuid.UUID]importRecordStack) error {
-	if len(reverted) == 0 {
-		return nil
-	}
-	now := time.Now().UTC()
-	actions := make([]*models.RecordAction, 0, len(reverted))
-	var rekeyed []models.Record
-	for _, a := range reverted {
-		stack := stacks[a.RecordID()]
-		data, ok, err := stack.StateBefore(a.Id())
-		if err != nil {
-			return fmt.Errorf("record %v: %w", a.RecordID(), err)
-		}
-		if !ok {
-			data = stack.current
-			data.SetDeletedAt(&now)
-		}
-		if data.Key() != stack.current.Key() {
-			rekeyed = append(rekeyed, *models.NewRecord(a.RecordID(), yearName, data))
-		}
-		revertedID := a.Id()
-		actions = append(actions, models.NewRecordAction(uuid.NewV7(), operationID, a.RecordID(), &revertedID, data))
-	}
-	if err := ensureUniqueKeys(ctx, f.recordsRepo, yearName, rekeyed); err != nil {
-		return fmt.Errorf("%w: %w", models.ErrCannotRevertAction, err)
-	}
-	if err := f.recordsRepo.ApplyRecordActions(ctx, actions); err != nil {
-		return fmt.Errorf("failed to apply record actions: %w", err)
-	}
-	return nil
+	return res, nil
 }
 
 // intern возвращает уже известный объект с тем же значением или запоминает новый

@@ -123,34 +123,37 @@ func NewFileImport(id uuid.UUID, yearName int, name string, hash string, options
 	return &FileImport{id: id, yearName: yearName, name: name, hash: hash, options: options, deletedAt: deletedAt}
 }
 
+// FileImportAction изменение состояния файла (deletedAt) в операции operationID, состояние после
+// изменения целиком. Append-only. Действие создания пишет импорт, удаление и восстановление файла
+// это откаты (revertsActionID задан) в той же операции, что и откат записей
 type FileImportAction struct {
 	id              uuid.UUID
-	actorName       string
-	revertsActionID *uuid.UUID
+	operationID     uuid.UUID
 	fileID          uuid.UUID
+	revertsActionID *uuid.UUID
 	newDeletedAt    *time.Time
+}
+
+func NewFileImportAction(id uuid.UUID, operationID uuid.UUID, fileID uuid.UUID, revertsActionID *uuid.UUID, newDeletedAt *time.Time) *FileImportAction {
+	return &FileImportAction{id: id, operationID: operationID, fileID: fileID, revertsActionID: copyPtr(revertsActionID), newDeletedAt: copyPtr(newDeletedAt)}
 }
 
 func (f FileImportAction) Id() uuid.UUID {
 	return f.id
 }
 
-func (f FileImportAction) ActorName() string {
-	return f.actorName
-}
-
-func (f FileImportAction) RevertsActionID() *uuid.UUID {
-	return f.revertsActionID
+func (f FileImportAction) OperationID() uuid.UUID {
+	return f.operationID
 }
 
 func (f FileImportAction) FileImportID() uuid.UUID {
 	return f.fileID
 }
 
-func (f FileImportAction) NewDeletedAt() *time.Time {
-	return f.newDeletedAt
+func (f FileImportAction) RevertsActionID() *uuid.UUID {
+	return copyPtr(f.revertsActionID)
 }
 
-func NewFileImportAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID, fileID uuid.UUID, newDeletedAt *time.Time) *FileImportAction {
-	return &FileImportAction{id: id, actorName: actorName, revertsActionID: revertsActionID, fileID: fileID, newDeletedAt: newDeletedAt}
+func (f FileImportAction) NewDeletedAt() *time.Time {
+	return copyPtr(f.newDeletedAt)
 }

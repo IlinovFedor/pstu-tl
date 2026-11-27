@@ -1,8 +1,6 @@
 package usecases
 
-// In-memory фейки репозиториев для тестов 02 и 03. Этот файл не меняется параллельными задачами:
-// недостающие методы фейков объявляйте в своих _test.go файлах (методы типа можно объявлять
-// в любом файле пакета), новые фейки там же.
+// In-memory фейки репозиториев. Недостающие методы фейков можно объявлять в любом _test.go файле пакета.
 
 import (
 	"bytes"
@@ -295,7 +293,6 @@ func (f *fakeFileImportRepo) InsertFileImport(_ context.Context, fi models.FileI
 		return fmt.Errorf("fake: file %v already exists", fi.Id())
 	}
 	f.files[fi.Id()] = fi
-	f.actions = append(f.actions, *models.NewFileImportAction(uuid.NewV7(), fakeActorName, nil, fi.Id(), nil))
 	return nil
 }
 
@@ -317,24 +314,19 @@ func (f *fakeFileImportRepo) GetFileImportByHash(_ context.Context, yearName int
 	return nil, models.ErrFileNotFound
 }
 
-func (f *fakeFileImportRepo) setDeleted(id uuid.UUID, deletedAt *time.Time) error {
-	fi, ok := f.files[id]
-	if !ok {
-		return models.ErrFileNotFound
+func (f *fakeFileImportRepo) ApplyFileImportActions(_ context.Context, actions []*models.FileImportAction) error {
+	for _, a := range actions {
+		if _, ok := f.files[a.FileImportID()]; !ok {
+			return fmt.Errorf("fake: %w: %v", models.ErrFileNotFound, a.FileImportID())
+		}
 	}
-	fi.SetDeletedAt(deletedAt)
-	f.files[id] = fi
-	f.actions = append(f.actions, *models.NewFileImportAction(uuid.NewV7(), fakeActorName, nil, id, deletedAt))
+	for _, a := range actions {
+		fi := f.files[a.FileImportID()]
+		fi.SetDeletedAt(a.NewDeletedAt())
+		f.files[a.FileImportID()] = fi
+		f.actions = append(f.actions, *a)
+	}
 	return nil
-}
-
-func (f *fakeFileImportRepo) SoftDeleteFileImport(_ context.Context, id uuid.UUID) error {
-	now := fakeNow
-	return f.setDeleted(id, &now)
-}
-
-func (f *fakeFileImportRepo) RestoreFileImport(_ context.Context, id uuid.UUID) error {
-	return f.setDeleted(id, nil)
 }
 
 func (f *fakeFileImportRepo) GetFilesImportsByYearName(_ context.Context, showDeleted bool, yearName int) ([]models.FileImport, error) {
@@ -367,13 +359,14 @@ func (f *fakeFileImportRepo) GetFileImportActions(_ context.Context, id uuid.UUI
 	return sortByID(res), nil
 }
 
-func (f *fakeFileImportRepo) GetFileImportAction(_ context.Context, id uuid.UUID) (*models.FileImportAction, error) {
+func (f *fakeFileImportRepo) GetFileImportActionsByOperation(_ context.Context, operationID uuid.UUID) ([]models.FileImportAction, error) {
+	var res []models.FileImportAction
 	for _, a := range f.actions {
-		if a.Id() == id {
-			return &a, nil
+		if a.OperationID() == operationID {
+			res = append(res, a)
 		}
 	}
-	return nil, models.ErrUnknownAction
+	return sortByID(res), nil
 }
 
 // --- Операции ---
@@ -412,7 +405,7 @@ func (f *fakeOperationRepo) GetOperation(_ context.Context, id uuid.UUID) (*mode
 func (f *fakeOperationRepo) GetOperationsByYear(_ context.Context, yearName int) ([]models.Operation, error) {
 	var res []models.Operation
 	for _, op := range f.operations {
-		if op.YearName() == yearName {
+		if y := op.YearName(); y != nil && *y == yearName {
 			res = append(res, op)
 		}
 	}
@@ -669,21 +662,16 @@ func newFakes(yearNames ...int) *fakes {
 	return f
 }
 
+// historyService ядро отката поверх фейков с доменами записей, распределения и файлов импорта
+func (f *fakes) historyService() *HistoryService {
+	return NewHistoryService(f.tx, f.operations,
+		NewRecordHistory(f.records), NewDistributionHistory(f.distributions), NewFileImportHistory(f.files))
+}
+
 // fileImportService сервис импорта поверх фейков
-func (f *fakes) fileImportService() *FileImportService {
-	return &FileImportService{
-		transactor:          f.tx,
-		yearRepo:            f.years,
-		fileRepo:            f.files,
-		disciplineRepo:      f.disciplines,
-		facultyRepo:         f.faculties,
-		specializationsRepo: f.specializations,
-		departmentRepo:      f.departments,
-		groupRepo:           f.groups,
-		recordsRepo:         f.records,
-		operationRepo:       f.operations,
-		storage:             f.storage,
-	}
+func (f *fakes) fileImportService(history *HistoryService) *FileImportService {
+	return NewFileImportService(f.tx, f.years, f.files, f.disciplines, f.faculties, f.specializations,
+		f.departments, f.groups, f.records, f.operations, f.storage, history)
 }
 
 // --- Проверка самих фейков ---
