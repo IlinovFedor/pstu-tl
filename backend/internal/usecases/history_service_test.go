@@ -39,8 +39,16 @@ func TestHistory_ADRScenario(t *testing.T) {
 	_, err = e.history.Revert(e.ctx, importOp, false)
 	wantConflict(t, err, editOp)
 
+	// удаление файла без force: тот же конфликт, ничего не меняется
+	_, err = e.svc.DeleteFile(e.ctx, f1.Id(), false)
+	wantConflict(t, err, editOp)
+	if fi, _ := e.f.files.GetFileImport(e.ctx, f1.Id()); fi.DeletedAt() != nil {
+		t.Fatal("refused deletion must keep F1 alive")
+	}
+	impCheckRecord(t, e.impRecordOf(t, impPractice), false, models.RecordTypeStudyPractice, 60)
+
 	distApplies := e.f.distributions.applyCalls
-	deleteOp, err := e.svc.DeleteFile(e.ctx, f1.Id())
+	deleteOp, err := e.svc.DeleteFile(e.ctx, f1.Id(), true)
 	crudNotNil(t, err)
 	impCheckRecord(t, e.impRecordOf(t, impPractice), true, models.RecordTypeStudyPractice, 60)
 	impCheckRecord(t, e.impRecordOf(t, "Лабораторные"), true, models.RecordTypeLab, 36)

@@ -363,8 +363,9 @@ func (f *FileImportService) GetFileData(ctx context.Context, id uuid.UUID) ([]by
 // повторное удаление после восстановления откатывает восстановление). Каждая запись, которую трогал
 // импорт, возвращается к состоянию до импорта вместе с более поздними правками; записи, созданные
 // импортом, удаляются (deletedAt); файл получает deletedAt в той же операции. Distribution не меняется.
-// Клиент предупреждает о поздних правках заранее, сервер не блокирует
-func (f *FileImportService) DeleteFile(ctx context.Context, id uuid.UUID) (*models.Operation, error) {
+// Без force возвращает *models.RevertConflict, если записи файла меняли после импорта: клиент
+// показывает предупреждение о затираемых правках и повторяет запрос с force
+func (f *FileImportService) DeleteFile(ctx context.Context, id uuid.UUID, force bool) (*models.Operation, error) {
 	return f.inFileYear(ctx, id, func(ctx context.Context, file *models.FileImport, actions []models.FileImportAction) (*models.Operation, error) {
 		if file.DeletedAt() != nil {
 			return nil, fmt.Errorf("%w: file is already deleted", models.ErrCannotRevertAction)
@@ -372,7 +373,7 @@ func (f *FileImportService) DeleteFile(ctx context.Context, id uuid.UUID) (*mode
 		if len(actions) == 0 {
 			return nil, fmt.Errorf("%w: file %v has no import action", models.ErrInvalidActionLog, id)
 		}
-		return f.history.revert(ctx, actions[len(actions)-1].OperationID(), true, models.OperationKindFileDelete)
+		return f.history.revert(ctx, actions[len(actions)-1].OperationID(), force, models.OperationKindFileDelete)
 	})
 }
 
