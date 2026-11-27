@@ -39,7 +39,7 @@ type RevertState[S any] struct {
 }
 
 // DomainLog лог домена для NewHistoryDomain: действия типа A, состояние сущности после действия типа S
-type DomainLog[A models.StackAction, S any] interface {
+type DomainLog[A models.VersionedAction, S any] interface {
 	// ActionsByOperations действия домена в операциях operationIDs одним запросом
 	ActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]A, error)
 	// EntityActions полный лог каждой сущности из ids (в любом порядке, ядро сортирует по id)
@@ -48,20 +48,20 @@ type DomainLog[A models.StackAction, S any] interface {
 	OperationID(a A) uuid.UUID
 	// State состояние сущности после обычного действия
 	State(a A) S
-	// Removed состояние после отката, который опустошил стек (откат создания): last это текущее
+	// Removed состояние после отката, после которого версии нет (откат создания): last это текущее
 	// состояние сущности, обычно его возвращают с deletedAt = now
 	Removed(entityID uuid.UUID, last S, now time.Time) S
 	// WriteReverts пишет откатные действия под операцией op через Write-точку домена
 	WriteReverts(ctx context.Context, op *models.Operation, reverts []RevertState[S]) error
 }
 
-// NewHistoryDomain адаптер DomainLog к ядру отката и ленте: стеки, вершины и состояние до действия
+// NewHistoryDomain адаптер DomainLog к ядру отката и ленте: деревья версий, head и состояние до действия
 // считает ядро
-func NewHistoryDomain[A models.StackAction, S any](domain models.Domain, log DomainLog[A, S]) HistoryDomain {
+func NewHistoryDomain[A models.VersionedAction, S any](domain models.Domain, log DomainLog[A, S]) HistoryDomain {
 	return historyDomain[A, S]{domain: domain, log: log}
 }
 
-type historyDomain[A models.StackAction, S any] struct {
+type historyDomain[A models.VersionedAction, S any] struct {
 	domain models.Domain
 	log    DomainLog[A, S]
 }
@@ -99,8 +99,8 @@ func (d domainRevert[S]) Apply(ctx context.Context, revertOp *models.Operation) 
 	return d.write(ctx, revertOp, d.reverts)
 }
 
-// PrepareRevert на каждой сущности откатывает первое действие op (стек вернётся к состоянию до op),
-// а вершину проверяет по последнему действию op
+// PrepareRevert на каждой сущности откатывает первое действие op (head вернётся на версию до op),
+// а head проверяет по последнему действию op
 func (d historyDomain[A, S]) PrepareRevert(ctx context.Context, op *models.Operation, now time.Time) (DomainRevert, error) {
 	actions, err := d.log.ActionsByOperations(ctx, []uuid.UUID{op.Id()})
 	if err != nil {
@@ -133,27 +133,27 @@ func (d historyDomain[A, S]) PrepareRevert(ctx context.Context, op *models.Opera
 	res := domainRevert[S]{write: d.log.WriteReverts}
 	later := map[uuid.UUID]bool{}
 	for _, id := range ids {
-		stack, err := models.BuildActionStack(logs[id], d.log.State)
+		tree, err := models.BuildVersionTree(logs[id], d.log.State)
 		if err != nil {
 			return nil, fmt.Errorf("entity %v: %w", id, err)
 		}
 		firstID, lastID := first[id].Id(), last[id].Id()
-		if !stack.Has(firstID) || !stack.Has(lastID) {
+		if !tree.Has(firstID) || !tree.Has(lastID) {
 			return nil, fmt.Errorf("%w: entity %v log misses actions of operation %v", models.ErrInvalidActionLog, id, op.Id())
 		}
-		if !stack.IsOnTop(lastID) {
+		if !tree.IsHead(lastID) {
 			for _, a := range logs[id] {
 				if opID := d.log.OperationID(a); a.Id().Compare(lastID) > 0 && opID != op.Id() {
 					later[opID] = true
 				}
 			}
 		}
-		state, ok, err := stack.StateBefore(firstID)
+		state, ok, err := tree.StateBefore(firstID)
 		if err != nil {
 			return nil, fmt.Errorf("entity %v: %w", id, err)
 		}
 		if !ok {
-			current, ok := stack.State()
+			current, ok := tree.State()
 			if !ok {
 				current = d.log.State(first[id])
 			}

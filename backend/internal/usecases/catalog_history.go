@@ -14,7 +14,7 @@ import (
 // это просто Apply*Actions репозитория
 
 // entityLog DomainLog поверх функций репозитория: лог по id сущности, откат через apply
-type entityLog[A models.StackAction, S any] struct {
+type entityLog[A models.VersionedAction, S any] struct {
 	name        string
 	byOperation func(ctx context.Context, operationIDs []uuid.UUID) ([]A, error)
 	byEntities  func(ctx context.Context, ids []uuid.UUID) ([]A, error)

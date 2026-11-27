@@ -27,16 +27,16 @@ func newIDs(n int) []uuid.UUID {
 func push(id uuid.UUID, state string) testAction { return testAction{id: id, state: state} }
 func revert(id, reverted uuid.UUID) testAction   { return testAction{id: id, reverts: &reverted} }
 
-func build(t *testing.T, actions ...testAction) *ActionStack[string] {
+func build(t *testing.T, actions ...testAction) *VersionTree[string] {
 	t.Helper()
-	s, err := BuildActionStack(actions, func(a testAction) string { return a.state })
+	s, err := BuildVersionTree(actions, func(a testAction) string { return a.state })
 	if err != nil {
-		t.Fatalf("BuildActionStack: %v", err)
+		t.Fatalf("BuildVersionTree: %v", err)
 	}
 	return s
 }
 
-func assertState(t *testing.T, s *ActionStack[string], want string, wantOK bool) {
+func assertState(t *testing.T, s *VersionTree[string], want string, wantOK bool) {
 	t.Helper()
 	got, ok := s.State()
 	if got != want || ok != wantOK {
@@ -44,7 +44,7 @@ func assertState(t *testing.T, s *ActionStack[string], want string, wantOK bool)
 	}
 }
 
-func TestActionStack(t *testing.T) {
+func TestVersionTree(t *testing.T) {
 	id := newIDs(6)
 
 	tests := []struct {
@@ -67,10 +67,10 @@ func TestActionStack(t *testing.T) {
 			onTop: []int{1}, notTop: []int{0},
 		},
 		{
-			name:    "откат с вершины",
+			name:    "откат действия на head",
 			actions: []testAction{push(id[0], "a"), push(id[1], "b"), revert(id[2], id[1])},
 			state:   "a", ok: true,
-			// после отката B на вершине и сам откат (redo), и A
+			// после отката B head указывает и на сам откат (redo), и на A
 			onTop: []int{0, 2}, notTop: []int{1},
 		},
 		{
@@ -80,13 +80,13 @@ func TestActionStack(t *testing.T) {
 			onTop: []int{1, 3}, notTop: []int{0, 2},
 		},
 		{
-			name:    "откат единственного действия: пустой стек",
+			name:    "откат единственного действия: версии нет",
 			actions: []testAction{push(id[0], "a"), revert(id[1], id[0])},
 			state:   "", ok: false,
 			onTop: []int{1}, notTop: []int{0},
 		},
 		{
-			name: "откат не с вершины снимает и более поздние действия",
+			name: "откат не с head отменяет и более поздние действия",
 			// импорт A, правка B, правка C; удаление файла откатывает A вместе с B и C
 			actions: []testAction{push(id[0], "a"), push(id[1], "b"), push(id[2], "c"), revert(id[3], id[0])},
 			state:   "", ok: false,
@@ -101,7 +101,7 @@ func TestActionStack(t *testing.T) {
 			onTop: []int{1, 3}, notTop: []int{0, 2},
 		},
 		{
-			name: "правка после отката: откат больше не на вершине",
+			name: "правка после отката: откат больше не на head",
 			actions: []testAction{
 				push(id[0], "a"), push(id[1], "b"), revert(id[2], id[1]), push(id[3], "c"),
 			},
@@ -114,12 +114,12 @@ func TestActionStack(t *testing.T) {
 			s := build(t, tt.actions...)
 			assertState(t, s, tt.state, tt.ok)
 			for _, i := range tt.onTop {
-				if !s.IsOnTop(id[i]) {
+				if !s.IsHead(id[i]) {
 					t.Errorf("action %d must be on top", i)
 				}
 			}
 			for _, i := range tt.notTop {
-				if s.IsOnTop(id[i]) {
+				if s.IsHead(id[i]) {
 					t.Errorf("action %d must not be on top", i)
 				}
 			}
@@ -127,13 +127,13 @@ func TestActionStack(t *testing.T) {
 	}
 }
 
-func TestActionStack_BuildSortsByID(t *testing.T) {
+func TestVersionTree_BuildSortsByID(t *testing.T) {
 	id := newIDs(3)
 	s := build(t, revert(id[2], id[1]), push(id[1], "b"), push(id[0], "a"))
 	assertState(t, s, "a", true)
 }
 
-func TestActionStack_StateBefore(t *testing.T) {
+func TestVersionTree_StateBefore(t *testing.T) {
 	id := newIDs(3)
 	s := build(t, push(id[0], "a"), push(id[1], "b"), push(id[2], "c"))
 
@@ -148,15 +148,15 @@ func TestActionStack_StateBefore(t *testing.T) {
 	}
 }
 
-func TestActionStack_Errors(t *testing.T) {
+func TestVersionTree_Errors(t *testing.T) {
 	id := newIDs(3)
 
-	s := NewActionStack[string]()
+	s := NewVersionTree[string]()
 	if err := s.Revert(id[1], id[0]); !errors.Is(err, ErrUnknownAction) {
 		t.Errorf("revert of unknown action: want ErrUnknownAction, got %v", err)
 	}
 
-	s = NewActionStack[string]()
+	s = NewVersionTree[string]()
 	if err := s.Push(id[1], "b"); err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestActionStack_Errors(t *testing.T) {
 	}
 }
 
-func TestRecordStack(t *testing.T) {
+func TestRecordTree(t *testing.T) {
 	ops := newIDs(2)
 	recordID := uuid.NewV7()
 	data := NewRecordData(TermFirst, "Дисциплины", uuid.NewV7(), nil, WorkTypeP, 144,
@@ -181,21 +181,21 @@ func TestRecordStack(t *testing.T) {
 	createID := create.Id()
 	undo := *NewRecordAction(uuid.NewV7(), ops[1], recordID, &createID, data)
 
-	s, err := NewRecordStack([]RecordAction{create, undo})
+	s, err := NewRecordTree([]RecordAction{create, undo})
 	if err != nil {
 		t.Fatal(err)
 	}
 	deletedAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	got := RecordState(s, create.NewData(), deletedAt)
 	if got.DeletedAt() == nil || !got.DeletedAt().Equal(deletedAt) {
-		t.Fatalf("empty stack must mean deleted record, got deletedAt %v", got.DeletedAt())
+		t.Fatalf("no version must mean deleted record, got deletedAt %v", got.DeletedAt())
 	}
 	if got.Plan().HoursOf(RecordTypeLab) != 48 {
 		t.Errorf("deleted record keeps its last data")
 	}
 }
 
-func TestDistributionStack(t *testing.T) {
+func TestDistributionTree(t *testing.T) {
 	recordID := uuid.NewV7()
 	teacher := uuid.NewV7()
 	hours := map[RecordType][]TeacherHours{RecordTypeLab: {NewTeacherHours(teacher, 48, false)}}
@@ -205,7 +205,7 @@ func TestDistributionStack(t *testing.T) {
 	secondID := second.Id()
 	undo := *NewDistributionAction(uuid.NewV7(), uuid.NewV7(), recordID, &secondID, nil, false)
 
-	s, err := NewDistributionStack([]DistributionAction{first, second, undo})
+	s, err := NewDistributionTree([]DistributionAction{first, second, undo})
 	if err != nil {
 		t.Fatal(err)
 	}
