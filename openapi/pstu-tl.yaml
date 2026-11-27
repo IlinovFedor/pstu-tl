@@ -34,6 +34,8 @@ tags:
     description: Просмотр нагрузки по дисциплинам
   - name: Year's teachers
     description: Просмотр нагрузки по преподавателям
+  - name: Operations
+    description: Единая история изменений всех доменов, откат операций
   - name: Records
     description: Управление записями (строками РНК) и операциями над ними
   - name: Distribution
@@ -362,35 +364,6 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /faculties/history/{actionId}:
-    parameters:
-      - name: actionId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    delete:
-      summary: Откатить действие изменения факультета
-      operationId: RevertFacultyAction
-      tags:
-        - Catalog faculties
-      responses:
-        '204':
-          description: Действие откачено
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
   /departments:
     get:
       summary: Получить список кафедр в системе
@@ -626,35 +599,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /departments/history/{actionId}:
-    parameters:
-      - name: actionId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    delete:
-      summary: Откатить действие изменения кафедры
-      operationId: RevertDepartmentAction
-      tags:
-        - Catalog departments
-      responses:
-        '204':
-          description: Действие откачено
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -896,35 +840,6 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /teachers/history/{actionId}:
-    parameters:
-      - name: actionId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    delete:
-      summary: Откатить действие изменения преподавателя
-      operationId: RevertTeacherAction
-      tags:
-        - Catalog teachers
-      responses:
-        '204':
-          description: Действие откачено
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
   /groups:
     get:
       summary: Получить список групп в системе
@@ -1163,35 +1078,6 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /groups/history/{actionId}:
-    parameters:
-      - name: actionId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    delete:
-      summary: Откатить действие изменения группы
-      operationId: RevertGroupAction
-      tags:
-        - Catalog groups
-      responses:
-        '204':
-          description: Действие откачено
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
   /disciplines:
     get:
       summary: Получить список дисциплин в системе
@@ -1427,35 +1313,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /disciplines/history/{actionId}:
-    parameters:
-      - name: actionId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    delete:
-      summary: Откатить действие изменения дисциплины
-      operationId: RevertDisciplineAction
-      tags:
-        - Catalog disciplines
-      responses:
-        '204':
-          description: Действие откачено
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -1924,35 +1781,6 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /years/history/{actionId}:
-    parameters:
-      - name: actionId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    delete:
-      summary: Откатить действие изменения учебного года
-      operationId: RevertYearAction
-      tags:
-        - Years
-      responses:
-        '204':
-          description: Действие откачено
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
   /years/{yearName}/import:
     parameters:
       - name: yearName
@@ -2118,14 +1946,24 @@ paths:
       operationId: DeleteImportedFile
       summary: Удалить файл импорта
       description: |
-        Одна операция: откатывает действия файла на записях года (вместе с более поздними правками этих записей, сделанными людьми). Распределение преподавателей остаётся в БД, но пока запись удалена, в нагрузку не считается.
+        Это `Revert(операция импорта, force)` плюс `deletedAt` у файла, одной новой операцией (`fileDelete`). Откатываются записи файла; справочники (операция импорта без года) и распределение не трогаются.
 
-        В году один стек файлов: удалить можно только последний действующий (неудалённый) файл.
+        Если записи файла менялись после импорта (людьми или более поздним файлом) и `force = false`, ответ 409 со списком поздних операций: клиент показывает предупреждение и при согласии повторяет запрос с `force = true`.
       tags:
         - Import
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevertRequest'
       responses:
-        '204':
-          description: Файл удален
+        '201':
+          description: Файл удалён, возвращена новая операция
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2135,14 +1973,9 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Файл не последний действующий файл года
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/RevertConflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-
   /years/{yearName}/import/{fileId}/download:
     parameters:
       - name: yearName
@@ -2195,17 +2028,24 @@ paths:
           format: uuid
     post:
       summary: Восстановить файл импорта
-      description: Восстановить можно только последний удалённый файл года, если после его удаления ничего не загружали и его записи не менялись; иначе 409.
+      description: |
+        Это `Revert(операция удаления, force)`: возвращает записи файла и снимает `deletedAt`, одной новой операцией (`fileRestore`). Если после удаления те же записи менялись и `force = false`, ответ 409 со списком поздних операций.
       operationId: RestoreImportedFile
       tags:
         - Import
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevertRequest'
       responses:
-        '200':
-          description: Файл импорта восстановлен
+        '201':
+          description: Файл восстановлен, возвращена новая операция
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/FileImportBase'
+                $ref: '#/components/schemas/Operation'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2215,10 +2055,9 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          $ref: '#/components/responses/RevertConflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-
   /years/{yearName}/import/history:
     parameters:
       - name: yearName
@@ -2301,41 +2140,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /years/{yearName}/import/history/{actionId}:
-    parameters:
-      - name: yearName
-        in: path
-        required: true
-        schema:
-          type: integer
-      - name: actionId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    delete:
-      summary: Откатить действие изменения файла импорта
-      description: Откат удаления файла равен восстановлению, откат восстановления равен удалению; те же условия, что у удаления и восстановления файла (иначе 409).
-      operationId: RevertImportFileAction
-      tags:
-        - Import
-      responses:
-        '204':
-          description: Действие откачено
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -2432,9 +2236,19 @@ paths:
       summary: Удалить файл экспорта
       tags:
         - Export
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevertRequest'
       responses:
-        '204':
-          description: Файл удален
+        '201':
+          description: Файл удалён, возвращена новая операция
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2443,9 +2257,10 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RevertConflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-
   /years/{yearName}/export/{fileId}/download:
     parameters:
       - name: yearName
@@ -2501,13 +2316,19 @@ paths:
       operationId: RestoreExportedFile
       tags:
         - Export
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevertRequest'
       responses:
-        '200':
-          description: Файл экспорта восстановлен
+        '201':
+          description: Файл восстановлен, возвращена новая операция
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/FileExportBase'
+                $ref: '#/components/schemas/Operation'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2517,10 +2338,9 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          $ref: '#/components/responses/RevertConflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-
   /years/{yearName}/export/history:
     parameters:
       - name: yearName
@@ -2603,40 +2423,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /years/{yearName}/export/history/{actionId}:
-    parameters:
-      - name: yearName
-        in: path
-        required: true
-        schema:
-          type: integer
-      - name: actionId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    delete:
-      summary: Откатить действие изменения файла экспорта
-      operationId: RevertExportFileAction
-      tags:
-        - Export
-      responses:
-        '204':
-          description: Действие откачено
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -2782,9 +2568,19 @@ paths:
       summary: Удалить файл отчета
       tags:
         - Reports
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevertRequest'
       responses:
-        '204':
-          description: Файл удален
+        '201':
+          description: Файл удалён, возвращена новая операция
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2793,9 +2589,10 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RevertConflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-
   /years/{yearName}/reports/{fileId}/download:
     parameters:
       - name: yearName
@@ -2851,13 +2648,19 @@ paths:
       operationId: RestoreReport
       tags:
         - Reports
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevertRequest'
       responses:
-        '200':
-          description: Файл отчета восстановлен
+        '201':
+          description: Файл восстановлен, возвращена новая операция
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/FileReportResponse'
+                $ref: '#/components/schemas/Operation'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2867,10 +2670,9 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          $ref: '#/components/responses/RevertConflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
-
   /years/{yearName}/reports/history:
     parameters:
       - name: yearName
@@ -2953,40 +2755,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
-  /years/{yearName}/reports/history/{actionId}:
-    parameters:
-      - name: yearName
-        in: path
-        required: true
-        schema:
-          type: integer
-      - name: actionId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    delete:
-      summary: Откатить действие изменения файла отчета
-      operationId: RevertReportFileAction
-      tags:
-        - Reports
-      responses:
-        '204':
-          description: Действие откачено
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -3877,43 +3645,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /records/history/{actionId}:
-    parameters:
-      - name: actionId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-    delete:
-      operationId: RevertRecordAction
-      tags:
-        - Records
-      summary: Откатить действие записи
-      description: |
-        Откатывается вся операция действия (все её записи и распределения), одна операция `revert`. Откат человека допустим, только если операция на вершине стека всех своих записей. Импорт из истории записи не откатывается, только удалением файла.
-
-        Откат действия возвращает стек записи к состоянию до этого действия; действие может быть откатом (redo).
-      responses:
-        '204':
-          description: Действие откачено
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          description: Операцию нельзя откатить (codeCannotRevertAction), так как она не на вершине стека всех своих записей или это импорт
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
   /records/{recordId}/distribution:
     parameters:
       - name: recordId
@@ -4025,23 +3756,153 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /records/distribution/history/{actionId}:
+  /operations:
+    get:
+      operationId: GetOperations
+      summary: Список операций
+      description: |
+        Журнал операций всех доменов, по возрастанию `id` (порядок v7). Без фильтров возвращает все.
+
+        - `yearName` - операции года; значение `null` - операции справочников (у них нет года).
+        - `fileId` - операции файла (импорт, удаление, восстановление).
+
+        Действия операции по доменам: `GET /operations/{operationId}/actions`.
+
+        Мягкие ошибки данных (часы не сходятся с планом, удалённая запись с распределением, часы у удалённого преподавателя) операцию не блокируют и сюда не входят: их считает клиент по данным года, отдельной ручки нет.
+      tags:
+        - Operations
+      parameters:
+        - name: yearName
+          in: query
+          required: false
+          schema:
+            oneOf:
+              - type: integer
+              - type: string
+                enum: [ 'null' ]
+        - name: fileId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Операции
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - operations
+                properties:
+                  operations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Operation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /operations/{operationId}:
     parameters:
-      - name: actionId
+      - name: operationId
         in: path
         required: true
         schema:
           type: string
           format: uuid
-    delete:
-      operationId: RevertDistributionAction
+    get:
+      operationId: GetOperation
+      summary: Получить операцию
       tags:
-        - Distribution
-      summary: Откатить действие распределения
-      description: Откатывается вся операция действия, одна операция `revert`; правила те же, что у `RevertRecordAction`.
+        - Operations
       responses:
-        '204':
-          description: Действие откачено
+        '200':
+          description: Операция
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /operations/{operationId}/actions:
+    parameters:
+      - name: operationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: GetOperationActions
+      summary: Действия операции по доменам
+      tags:
+        - Operations
+      responses:
+        '200':
+          description: Действия операции; домены, которых операция не касалась, дают пустые массивы
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationActions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /operations/{operationId}/revert:
+    parameters:
+      - name: operationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: RevertOperation
+      summary: Откатить операцию
+      description: |
+        Единственная ручка отката для всех доменов. Возвращает каждую сущность, которую трогала операция, к состоянию до неё, во всех доменах одной транзакцией; результат это новая операция (`revert`).
+
+        Если хоть одну сущность меняли после операции и `force = false`, ответ 409 с поздними операциями (`RevertConflictBody`): клиент показывает предупреждение и при согласии повторяет запрос с `force = true`. С `force` откат идёт независимо от поздних правок.
+
+        Удаление и восстановление файла - это тоже откат (`DELETE`/`POST` файла с тем же телом `force`). Распределение откатывается только операциями, которые его трогали: импорт и удаление файла его не затрагивают.
+      tags:
+        - Operations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevertRequest'
+      responses:
+        '201':
+          description: Операция отката
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Operation'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4051,11 +3912,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Операцию нельзя откатить (`codeCannotRevertAction`)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/RevertConflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -4079,6 +3936,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    RevertConflict:
+      description: Откат невозможен без `force`, так как сущности операции менялись позже. В теле поздние операции, которые клиент показывает в предупреждении
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RevertConflictBody'
     Conflict:
       description: Конфликт состояния
       content:
@@ -4820,13 +4683,99 @@ components:
               format: uuid
         - $ref: '#/components/schemas/DistributionRequest'
 
+    RevertRequest:
+      description: Тело отката, удаления и восстановления файла
+      type: object
+      required:
+        - force
+      properties:
+        force:
+          description: Откатывать, даже если сущности операции менялись позже. Без него при таких изменениях ответ 409 (`RevertConflictBody`)
+          type: boolean
+
+    RevertConflictBody:
+      description: Тело 409 при откате без `force`
+      type: object
+      required:
+        - operations
+      properties:
+        operations:
+          description: Поздние операции, которые трогали те же сущности, по возрастанию `id`
+          type: array
+          items:
+            $ref: '#/components/schemas/Operation'
+
+    OperationActions:
+      description: Действия одной операции по доменам. У действий нет `actorName`, есть `operationId`; автор в самой операции
+      type: object
+      required:
+        - recordActions
+        - distributionActions
+        - teacherActions
+        - groupActions
+        - facultyActions
+        - departmentActions
+        - disciplineActions
+        - yearActions
+        - fileImportActions
+        - fileExportActions
+        - fileReportActions
+      properties:
+        recordActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecordAction'
+        distributionActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DistributionAction'
+        teacherActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherAction'
+        groupActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupAction'
+        facultyActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/FacultyAction'
+        departmentActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DepartmentAction'
+        disciplineActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisciplineAction'
+        yearActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/YearAction'
+        fileImportActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/FileImportAction'
+        fileExportActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/FileExportAction'
+        fileReportActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/FileReportAction'
+
     OperationKind:
-      description: Вид операции. import - импорт файла, fileDelete и fileRestore - удаление и восстановление файла, edit - правка человеком, batchEdit - массовая правка, revert - откат операции человека
+      description: Вид операции, только метка для UI; поведение определяют Write и Revert. import - импорт файла, fileDelete и fileRestore - удаление и восстановление файла, edit - правка человеком, batchEdit - массовая правка, revert - откат операции человека
       type: string
       enum: [ import, fileDelete, fileRestore, edit, batchEdit, revert ]
 
     Operation:
-      description: Одно изменение. Все его RecordAction и DistributionAction ссылаются на неё, откат идёт по операции целиком
+      description: |
+        Одно изменение любого домена (записи, распределение, файлы, справочники, годы). Все действия (`*Action`) ссылаются на неё по `operationId`; автор (`actorName`) хранится только здесь. Время операции берётся из UUID v7 `id`, он же задаёт порядок операций. Откат идёт по операции целиком (`POST /operations/{operationId}/revert`).
+
+        Операции справочников (факультет, кафедра, специальность, дисциплина, группа, преподаватель) глобальные: у них `yearName = null`. Импорт РНК даёт две операции: справочники (без года) и годовые сущности (файл, записи; с годом и `fileId`).
       type: object
       required:
         - id
@@ -4840,18 +4789,21 @@ components:
           type: string
           format: uuid
         yearName:
+          description: Год операции; `null` у операций справочников
           type: integer
+          nullable: true
         actorName:
+          description: Имя пользователя, сделавшего изменение
           type: string
         kind:
           $ref: '#/components/schemas/OperationKind'
         fileId:
-          description: Файл импорта, удаления, восстановления
+          description: Файл импорта, удаления, восстановления; `null`, если операция не про файл
           type: string
           format: uuid
           nullable: true
         revertsOperationId:
-          description: Откат, удаление и восстановление файла
+          description: Операция, которую откатывает эта (откат, удаление и восстановление файла); `null` у остальных
           type: string
           format: uuid
           nullable: true
@@ -4963,7 +4915,7 @@ components:
       type: object
       required:
         - id
-        - actorName
+        - operationId
         - revertsActionId
         - teacherId
         - newName
@@ -4974,9 +4926,10 @@ components:
         id:
           type: string
           format: uuid
-        actorName:
-          description: Имя пользователя, сделавшего изменение
+        operationId:
+          description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
+          format: uuid
         revertsActionId:
           type: string
           format: uuid
@@ -5002,7 +4955,7 @@ components:
       type: object
       required:
         - id
-        - actorName
+        - operationId
         - revertsActionId
         - groupId
         - newSpecializationId
@@ -5013,9 +4966,10 @@ components:
         id:
           type: string
           format: uuid
-        actorName:
-          description: Имя пользователя, сделавшего изменение
+        operationId:
+          description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
+          format: uuid
         revertsActionId:
           type: string
           format: uuid
@@ -5053,7 +5007,7 @@ components:
       type: object
       required:
         - id
-        - actorName
+        - operationId
         - revertsActionId
         - facultyId
         - newName
@@ -5062,9 +5016,10 @@ components:
         id:
           type: string
           format: uuid
-        actorName:
-          description: Имя пользователя, сделавшего изменение
+        operationId:
+          description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
+          format: uuid
         revertsActionId:
           type: string
           format: uuid
@@ -5086,7 +5041,7 @@ components:
       type: object
       required:
         - id
-        - actorName
+        - operationId
         - revertsActionId
         - departmentId
         - newName
@@ -5095,9 +5050,10 @@ components:
         id:
           type: string
           format: uuid
-        actorName:
-          description: Имя пользователя, сделавшего изменение
+        operationId:
+          description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
+          format: uuid
         revertsActionId:
           type: string
           format: uuid
@@ -5118,7 +5074,7 @@ components:
       type: object
       required:
         - id
-        - actorName
+        - operationId
         - revertsActionId
         - disciplineId
         - newName
@@ -5127,9 +5083,10 @@ components:
         id:
           type: string
           format: uuid
-        actorName:
-          description: Имя пользователя, сделавшего изменение
+        operationId:
+          description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
+          format: uuid
         revertsActionId:
           type: string
           format: uuid
@@ -5150,7 +5107,7 @@ components:
       type: object
       required:
         - id
-        - actorName
+        - operationId
         - revertsActionId
         - yearName
         - newName
@@ -5164,9 +5121,10 @@ components:
         id:
           type: string
           format: uuid
-        actorName:
-          description: Имя пользователя, сделавшего изменение
+        operationId:
+          description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
+          format: uuid
         revertsActionId:
           type: string
           format: uuid
@@ -5196,7 +5154,7 @@ components:
       type: object
       required:
         - id
-        - actorName
+        - operationId
         - revertsActionId
         - fileId
         - newDeletedAt
@@ -5204,9 +5162,10 @@ components:
         id:
           type: string
           format: uuid
-        actorName:
-          description: Имя пользователя, сделавшего изменение
+        operationId:
+          description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
+          format: uuid
         revertsActionId:
           type: string
           format: uuid
@@ -5225,7 +5184,7 @@ components:
       type: object
       required:
         - id
-        - actorName
+        - operationId
         - revertsActionId
         - fileId
         - newDeletedAt
@@ -5233,9 +5192,10 @@ components:
         id:
           type: string
           format: uuid
-        actorName:
-          description: Имя пользователя, сделавшего изменение
+        operationId:
+          description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
+          format: uuid
         revertsActionId:
           type: string
           format: uuid
@@ -5254,7 +5214,7 @@ components:
       type: object
       required:
         - id
-        - actorName
+        - operationId
         - revertsActionId
         - fileId
         - newDeletedAt
@@ -5262,9 +5222,10 @@ components:
         id:
           type: string
           format: uuid
-        actorName:
-          description: Имя пользователя, сделавшего изменение
+        operationId:
+          description: Операция, в которую входит действие; автор и время берутся из неё
           type: string
+          format: uuid
         revertsActionId:
           type: string
           format: uuid
