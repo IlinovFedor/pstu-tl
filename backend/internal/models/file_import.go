@@ -84,7 +84,7 @@ func (o ImportOptions) Validate() error {
 
 type FileImport struct {
 	id        uuid.UUID
-	yearName  int
+	yearID    uuid.UUID
 	name      string
 	hash      string
 	options   ImportOptions
@@ -99,8 +99,8 @@ func (f FileImport) Id() uuid.UUID {
 	return f.id
 }
 
-func (f FileImport) YearName() int {
-	return f.yearName
+func (f FileImport) YearID() uuid.UUID {
+	return f.yearID
 }
 
 func (f FileImport) Name() string {
@@ -119,8 +119,8 @@ func (f FileImport) Options() ImportOptions {
 	return f.options
 }
 
-func NewFileImport(id uuid.UUID, yearName int, name string, hash string, options ImportOptions, deletedAt *time.Time) *FileImport {
-	return &FileImport{id: id, yearName: yearName, name: name, hash: hash, options: options, deletedAt: deletedAt}
+func NewFileImport(id uuid.UUID, yearID uuid.UUID, name string, hash string, options ImportOptions, deletedAt *time.Time) *FileImport {
+	return &FileImport{id: id, yearID: yearID, name: name, hash: hash, options: options, deletedAt: deletedAt}
 }
 
 // FileImportAction изменение состояния файла (deletedAt) в операции operationID, состояние после

@@ -31,8 +31,8 @@ func NewRecordHistory(repo RecordsRepository) HistoryDomain {
 	return NewHistoryDomain[models.RecordAction, models.RecordData](models.DomainRecords, recordHistory{repo: repo})
 }
 
-func (h recordHistory) ActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.RecordAction, error) {
-	return h.repo.GetRecordActionsByOperation(ctx, operationID)
+func (h recordHistory) ActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.RecordAction, error) {
+	return h.repo.GetRecordActionsByOperations(ctx, operationIDs)
 }
 
 func (h recordHistory) EntityActions(ctx context.Context, _ *models.Operation, ids []uuid.UUID) (map[uuid.UUID][]models.RecordAction, error) {
@@ -71,8 +71,8 @@ func NewDistributionHistory(repo DistributionRepository) HistoryDomain {
 	return NewHistoryDomain[models.DistributionAction, models.Distribution](models.DomainDistribution, distributionHistory{repo: repo})
 }
 
-func (h distributionHistory) ActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.DistributionAction, error) {
-	return h.repo.GetDistributionActionsByOperation(ctx, operationID)
+func (h distributionHistory) ActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.DistributionAction, error) {
+	return h.repo.GetDistributionActionsByOperations(ctx, operationIDs)
 }
 
 func (h distributionHistory) EntityActions(ctx context.Context, _ *models.Operation, ids []uuid.UUID) (map[uuid.UUID][]models.DistributionAction, error) {
@@ -117,8 +117,8 @@ func NewFileImportHistory(repo FileImportRepository) HistoryDomain {
 	return NewHistoryDomain[models.FileImportAction, *time.Time](models.DomainFileImports, fileImportHistory{repo: repo})
 }
 
-func (h fileImportHistory) ActionsByOperation(ctx context.Context, operationID uuid.UUID) ([]models.FileImportAction, error) {
-	return h.repo.GetFileImportActionsByOperation(ctx, operationID)
+func (h fileImportHistory) ActionsByOperations(ctx context.Context, operationIDs []uuid.UUID) ([]models.FileImportAction, error) {
+	return h.repo.GetFileImportActionsByOperations(ctx, operationIDs)
 }
 
 func (h fileImportHistory) EntityActions(ctx context.Context, _ *models.Operation, ids []uuid.UUID) (map[uuid.UUID][]models.FileImportAction, error) {

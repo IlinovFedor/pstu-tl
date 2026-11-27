@@ -9,26 +9,39 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-// catalogOps операции справочников и годов: каждое изменение это одна операция без года (kind Edit)
-// в одной транзакции под мьютексом справочников. Write-точка домена это Apply*Actions репозитория:
-// жёстких проверок нет. Откат через HistoryService.Revert
+// catalogOps операции справочников и годов: каждое изменение это одна операция правки (kind Edit)
+// в одной транзакции под мьютексом своей области. У справочников операция без года под мьютексом
+// справочников, у года (forYear) операция этого года под его мьютексом. Write-точка домена это
+// Apply*Actions репозитория: жёстких проверок нет. Откат через HistoryService.Revert
 type catalogOps struct {
 	transactor    Transactor
 	locks         *Locks
 	operationRepo OperationRepository
+	yearID        *uuid.UUID // nil у справочников
 }
 
 func newCatalogOps(transactor Transactor, locks *Locks, operationRepo OperationRepository) catalogOps {
 	return catalogOps{transactor: transactor, locks: locks, operationRepo: operationRepo}
 }
 
-// write под мьютексом справочников создаёт операцию правки без года и выполняет fn с её id в той же транзакции
+// forYear операции изменения самого года yearID: операция этого года под его мьютексом
+func (c catalogOps) forYear(yearID uuid.UUID) catalogOps {
+	c.yearID = &yearID
+	return c
+}
+
+// write под мьютексом области создаёт операцию правки и выполняет fn с её id в той же транзакции
 func (c catalogOps) write(ctx context.Context, fn func(ctx context.Context, operationID uuid.UUID) error) error {
-	unlock := c.locks.Catalogs()
+	var unlock func()
+	if c.yearID != nil {
+		unlock = c.locks.Year(*c.yearID)
+	} else {
+		unlock = c.locks.Catalogs()
+	}
 	defer unlock()
 	return c.transactor.WithTx(ctx, func(ctx context.Context) error {
 		op, err := c.operationRepo.InsertOperation(ctx,
-			models.NewOperation(uuid.NewV7(), nil, "", models.OperationKindEdit, nil, nil))
+			models.NewOperation(uuid.NewV7(), c.yearID, "", models.OperationKindEdit, nil, nil))
 		if err != nil {
 			return fmt.Errorf("failed to insert operation: %w", err)
 		}

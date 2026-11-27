@@ -55,6 +55,8 @@ var (
 	// ErrDuplicateRecordKey ключ записи (семестр, подраздел, дисциплина, группы, тип, труд) уже занят:
 	// повтор строк в файле РНК или запись года с тем же ключом
 	ErrDuplicateRecordKey = errors.New("duplicate record key")
+	// ErrDuplicateYear номер года уже занят другим годом (unique-индекс репозитория)
+	ErrDuplicateYear = errors.New("duplicate year")
 
 	// Ошибки применения РНК к записям года (ошибка ячейки строки файла)
 

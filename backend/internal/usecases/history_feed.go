@@ -50,11 +50,11 @@ func pageLimit(limit int) (int, error) {
 }
 
 // GetOperations лента операций по убыванию id; курсор следующей страницы это id последней операции.
-// Обязателен Domain или YearName, EntityID только вместе с Domain, иначе models.ErrBadRequest.
+// Обязателен Domain или YearID, EntityID только вместе с Domain, иначе models.ErrBadRequest.
 // У каждой операции первые FeedOperationActions действий (с Domain/EntityID только этого домена или
 // сущности) и их общее число
 func (h *HistoryService) GetOperations(ctx context.Context, filter OperationFilter) ([]OperationActions, error) {
-	if filter.Domain == nil && filter.YearName == nil {
+	if filter.Domain == nil && filter.YearID == nil {
 		return nil, fmt.Errorf("%w: domain or year is required", models.ErrBadRequest)
 	}
 	if filter.EntityID != nil && filter.Domain == nil {
@@ -81,12 +81,17 @@ func (h *HistoryService) GetOperations(ctx context.Context, filter OperationFilt
 		if err != nil {
 			return fmt.Errorf("failed to get operations: %w", err)
 		}
+		ids := make([]uuid.UUID, 0, len(ops))
+		for _, op := range ops {
+			ids = append(ids, op.Id())
+		}
+		byOperation, err := operationsActions(ctx, ids, domains)
+		if err != nil {
+			return err
+		}
 		res = make([]OperationActions, 0, len(ops))
 		for _, op := range ops {
-			actions, err := operationActions(ctx, op.Id(), domains)
-			if err != nil {
-				return err
-			}
+			actions := byOperation[op.Id()]
 			if filter.EntityID != nil {
 				actions = slices.DeleteFunc(actions, func(a OperationAction) bool { return a.EntityID != *filter.EntityID })
 			}
@@ -118,7 +123,8 @@ func (h *HistoryService) GetOperation(ctx context.Context, id uuid.UUID, cursor 
 		if op, err = h.operationRepo.GetOperation(ctx, id); err != nil {
 			return err
 		}
-		actions, err = operationActions(ctx, id, h.domains)
+		byOperation, err := operationsActions(ctx, []uuid.UUID{id}, h.domains)
+		actions = byOperation[id]
 		return err
 	})
 	if err != nil {
@@ -145,16 +151,24 @@ func (h *HistoryService) domain(name models.Domain) (HistoryDomain, error) {
 	return nil, fmt.Errorf("%w: unknown domain %q", models.ErrBadRequest, name)
 }
 
-// operationActions действия операции в доменах domains по возрастанию id
-func operationActions(ctx context.Context, operationID uuid.UUID, domains []HistoryDomain) ([]OperationAction, error) {
-	var res []OperationAction
+// operationsActions действия операций ids в доменах domains: по одному запросу на домен, без цикла
+// по операциям. Внутри операции по возрастанию id
+func operationsActions(ctx context.Context, ids []uuid.UUID, domains []HistoryDomain) (map[uuid.UUID][]OperationAction, error) {
+	res := make(map[uuid.UUID][]OperationAction, len(ids))
+	if len(ids) == 0 {
+		return res, nil
+	}
 	for _, d := range domains {
-		actions, err := d.OperationActions(ctx, operationID)
+		actions, err := d.OperationActions(ctx, ids)
 		if err != nil {
 			return nil, fmt.Errorf("failed to get %s actions: %w", d.Domain(), err)
 		}
-		res = append(res, actions...)
+		for opID, list := range actions {
+			res[opID] = append(res[opID], list...)
+		}
 	}
-	slices.SortFunc(res, func(a, b OperationAction) int { return a.Action.Id().Compare(b.Action.Id()) })
+	for _, list := range res {
+		slices.SortFunc(list, func(a, b OperationAction) int { return a.Action.Id().Compare(b.Action.Id()) })
+	}
 	return res, nil
 }

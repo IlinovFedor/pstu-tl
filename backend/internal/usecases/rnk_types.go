@@ -21,7 +21,7 @@ const (
 // Студенты (`ЭТФ АСУ -21-1,2б` даёт две группы с номерами 1 и 2): faculty, specialization,
 // yearOfEnrollment, sequenceNumber, groupType.
 // Аспиранты: specialization это программа (ИИС, СУО, ...), department, snr, yearOfEnrollment
-// (yearName − курс + 1), groupType = models.GroupTypePostgraduate; faculty пусто, sequenceNumber 0.
+// (номер года − курс + 1), groupType = models.GroupTypePostgraduate; faculty пусто, sequenceNumber 0.
 // Строки как в файле, без приведения регистра: регистр приводят модели при upsert
 type rnkGroup struct {
 	faculty          string
