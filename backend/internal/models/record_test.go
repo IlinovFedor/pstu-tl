@@ -44,9 +44,9 @@ func TestPlan_Add(t *testing.T) {
 		{
 			name: "nil считается нулём",
 			a:    NewPlan(NewBudgetContract(0, 5), nil, nil, nil, ptr(-4620)),
-			b:    NewPlan(NewBudgetContract(0, 0), nil, ptr(NewBudgetContract(1, 2)), ptr(NewBudgetContract(32, 0)), nil),
+			b:    NewPlan(NewBudgetContract(0, 0), nil, ptr(NewBudgetContract(1.0, 2.0)), ptr(NewBudgetContract(32, 0)), nil),
 			check: func(t *testing.T, got Plan) {
-				if r := got.Rates(); r == nil || *r != NewBudgetContract(1, 2) {
+				if r := got.Rates(); r == nil || *r != NewBudgetContract(1.0, 2.0) {
 					t.Errorf("rates: %+v", r)
 				}
 				if h := got.HourlyHours(); h == nil || *h != NewBudgetContract(32, 0) {
@@ -95,7 +95,7 @@ func TestPlan_NegativeHours(t *testing.T) {
 	if got := p.NegativeHours(); len(got) != 0 {
 		t.Errorf("want none, got %v", got)
 	}
-	got := p.Add(NewPlan(BudgetContract{}, map[RecordType]int{RecordTypeLab: -40, RecordTypeLecture: -20, RecordTypeKsr: 2}, nil, nil, nil)).NegativeHours()
+	got := p.Add(NewPlan(BudgetContract[int]{}, map[RecordType]int{RecordTypeLab: -40, RecordTypeLecture: -20, RecordTypeKsr: 2}, nil, nil, nil)).NegativeHours()
 	if !slices.Equal(got, []RecordType{RecordTypeLecture, RecordTypeLab}) {
 		t.Errorf("want [lecture lab], got %v", got)
 	}
@@ -103,7 +103,7 @@ func TestPlan_NegativeHours(t *testing.T) {
 
 func TestPlan_TotalAndCopies(t *testing.T) {
 	hours := map[RecordType]int{RecordTypeLab: 36, RecordTypeExam: 0, RecordTypeGek: 8}
-	p := NewPlan(BudgetContract{}, hours, nil, nil, nil)
+	p := NewPlan(BudgetContract[int]{}, hours, nil, nil, nil)
 	hours[RecordTypeLab] = 1000
 	if p.TotalHours() != 44 || len(p.Hours()) != 2 {
 		t.Errorf("plan must copy hours and drop zeros: total %d, hours %v", p.TotalHours(), p.Hours())

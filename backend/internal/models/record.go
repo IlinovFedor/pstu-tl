@@ -87,30 +87,32 @@ const (
 	TermSecond
 )
 
+type number interface{ ~int | ~float64 }
+
 // BudgetContract пара значений бюджет + контракт (студенты, ставки, почасовые часы)
-type BudgetContract struct {
-	budget   float64
-	contract float64
+type BudgetContract[T number] struct {
+	budget   T
+	contract T
 }
 
-func NewBudgetContract(budget float64, contract float64) BudgetContract {
-	return BudgetContract{budget: budget, contract: contract}
+func NewBudgetContract[T number](budget, contract T) BudgetContract[T] {
+	return BudgetContract[T]{budget: budget, contract: contract}
 }
 
-func (b BudgetContract) Budget() float64 {
+func (b BudgetContract[T]) Budget() T {
 	return b.budget
 }
 
-func (b BudgetContract) Contract() float64 {
+func (b BudgetContract[T]) Contract() T {
 	return b.contract
 }
 
-func (b BudgetContract) Total() float64 {
+func (b BudgetContract[T]) Total() T {
 	return b.budget + b.contract
 }
 
-func (b BudgetContract) Add(o BudgetContract) BudgetContract {
-	return BudgetContract{budget: b.budget + o.budget, contract: b.contract + o.contract}
+func (b BudgetContract[T]) Add(o BudgetContract[T]) BudgetContract[T] {
+	return BudgetContract[T]{budget: b.budget + o.budget, contract: b.contract + o.contract}
 }
 
 // addOptional складывает необязательные значения: nil считается нулём, но с обеих сторон nil остаётся nil
@@ -133,15 +135,15 @@ func addOptional[T any](a, b *T, add func(T, T) T) *T {
 
 // Plan план строки РНК: студенты, часы по видам и ставки. В приросте все значения со знаком
 type Plan struct {
-	students    BudgetContract
-	hours       map[RecordType]int // только ненулевые
-	rates       *BudgetContract    // nil в почасовом фонде и у заочников с рублями
-	hourlyHours *BudgetContract    // только «ИГА (почасовой фонд)»
-	costRub     *int               // прирост заочников с рублями
+	students    BudgetContract[int]
+	hours       map[RecordType]int       // только ненулевые
+	rates       *BudgetContract[float64] // nil в почасовом фонде и у заочников с рублями
+	hourlyHours *BudgetContract[int]     // только «ИГА (почасовой фонд)»
+	costRub     *int                     // прирост заочников с рублями
 }
 
 // NewPlan копирует hours и отбрасывает нулевые часы
-func NewPlan(students BudgetContract, hours map[RecordType]int, rates *BudgetContract, hourlyHours *BudgetContract, costRub *int) Plan {
+func NewPlan(students BudgetContract[int], hours map[RecordType]int, rates *BudgetContract[float64], hourlyHours *BudgetContract[int], costRub *int) Plan {
 	h := make(map[RecordType]int, len(hours))
 	for t, v := range hours {
 		if v != 0 {
@@ -159,7 +161,7 @@ func copyPtr[T any](p *T) *T {
 	return &v
 }
 
-func (p Plan) Students() BudgetContract {
+func (p Plan) Students() BudgetContract[int] {
 	return p.students
 }
 
@@ -182,11 +184,11 @@ func (p Plan) TotalHours() int {
 	return total
 }
 
-func (p Plan) Rates() *BudgetContract {
+func (p Plan) Rates() *BudgetContract[float64] {
 	return copyPtr(p.rates)
 }
 
-func (p Plan) HourlyHours() *BudgetContract {
+func (p Plan) HourlyHours() *BudgetContract[int] {
 	return copyPtr(p.hourlyHours)
 }
 
@@ -209,8 +211,8 @@ func (p Plan) Add(o Plan) Plan {
 	return Plan{
 		students:    p.students.Add(o.students),
 		hours:       hours,
-		rates:       addOptional(p.rates, o.rates, BudgetContract.Add),
-		hourlyHours: addOptional(p.hourlyHours, o.hourlyHours, BudgetContract.Add),
+		rates:       addOptional(p.rates, o.rates, BudgetContract[float64].Add),
+		hourlyHours: addOptional(p.hourlyHours, o.hourlyHours, BudgetContract[int].Add),
 		costRub:     addOptional(p.costRub, o.costRub, func(a, b int) int { return a + b }),
 	}
 }
