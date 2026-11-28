@@ -39,8 +39,8 @@ func crudOps(t *testing.T, e *crudEnv) int {
 	return len(ops)
 }
 
-func crudCreate(t *testing.T, e *crudEnv, section string, hours int) *models.Record {
-	r, err := e.records.CreateRecord(context.Background(), crudYear, crudRecordData(section, hours))
+func crudCreate(t *testing.T, e *crudEnv, hours int) *models.Record {
+	r, err := e.records.CreateRecord(context.Background(), crudYear, crudRecordData(hours))
 	crudNotNil(t, err)
 	return r
 }
@@ -48,21 +48,21 @@ func crudCreate(t *testing.T, e *crudEnv, section string, hours int) *models.Rec
 func TestCrudRecord_OneOperationPerCall(t *testing.T) {
 	ctx := context.Background()
 	e := newCrudEnv()
-	r := crudCreate(t, e, "a", 10)
+	r := crudCreate(t, e, 10)
 	if crudOps(t, e) != 1 {
 		t.Fatal("create must write one operation")
 	}
-	_, err := e.records.UpdateRecord(ctx, r.Id(), crudRecordData("b", 20))
+	_, err := e.records.UpdateRecord(ctx, r.Id(), crudRecordData(20))
 	crudNotNil(t, err)
 	_, err = e.records.DeleteRecord(ctx, r.Id())
 	crudNotNil(t, err)
 	if _, err = e.records.DeleteRecord(ctx, r.Id()); !errors.Is(err, models.ErrBadRequest) {
 		t.Fatalf("double delete: %v", err)
 	}
-	_, err = e.records.UpdateRecord(ctx, r.Id(), crudRecordData("c", 30))
+	_, err = e.records.UpdateRecord(ctx, r.Id(), crudRecordData(30))
 	crudNotNil(t, err)
 	got, _ := e.records.GetRecord(ctx, r.Id())
-	if got.DeletedAt() == nil || got.Section() != "c" {
+	if got.DeletedAt() == nil || got.LaborHours() != 30 {
 		t.Fatal("update of deleted record must keep it deleted")
 	}
 	_, err = e.records.RestoreRecord(ctx, r.Id())
@@ -74,7 +74,7 @@ func TestCrudRecord_OneOperationPerCall(t *testing.T) {
 	if len(h) != 5 {
 		t.Fatalf("want 5 actions, got %d", len(h))
 	}
-	if _, err := e.records.CreateRecord(ctx, 1999, crudRecordData("x", 1)); !errors.Is(err, models.ErrUnknownYear) {
+	if _, err := e.records.CreateRecord(ctx, 1999, crudRecordData(1)); !errors.Is(err, models.ErrUnknownYear) {
 		t.Fatalf("unknown year: %v", err)
 	}
 }
@@ -82,13 +82,13 @@ func TestCrudRecord_OneOperationPerCall(t *testing.T) {
 func TestCrudRecord_RevertLIFOAndRedo(t *testing.T) {
 	ctx := context.Background()
 	e := newCrudEnv()
-	r := crudCreate(t, e, "a", 10)
+	r := crudCreate(t, e, 10)
 	opsBefore, _ := e.records.GetOperations(ctx, crudYear)
 	createOp := opsBefore[0].Id()
 
-	_, err := e.records.UpdateRecord(ctx, r.Id(), crudRecordData("b", 20))
+	_, err := e.records.UpdateRecord(ctx, r.Id(), crudRecordData(20))
 	crudNotNil(t, err)
-	_, err = e.records.UpdateRecord(ctx, r.Id(), crudRecordData("c", 30))
+	_, err = e.records.UpdateRecord(ctx, r.Id(), crudRecordData(30))
 	crudNotNil(t, err)
 	ops, _ := e.records.GetOperations(ctx, crudYear)
 	op1, op2 := ops[1].Id(), ops[2].Id()
@@ -103,8 +103,8 @@ func TestCrudRecord_RevertLIFOAndRedo(t *testing.T) {
 	revOp, err := e.records.RevertOperation(ctx, op2)
 	crudNotNil(t, err)
 	got, _ := e.records.GetRecord(ctx, r.Id())
-	if got.Section() != "b" {
-		t.Fatalf("want b, got %s", got.Section())
+	if got.LaborHours() != 20 {
+		t.Fatalf("want 20, got %d", got.LaborHours())
 	}
 	// повторный откат того же: уже не на вершине
 	if _, err := e.records.RevertOperation(ctx, op2); !errors.Is(err, models.ErrCannotRevertAction) {
@@ -114,8 +114,8 @@ func TestCrudRecord_RevertLIFOAndRedo(t *testing.T) {
 	_, err = e.records.RevertOperation(ctx, revOp.Id())
 	crudNotNil(t, err)
 	got, _ = e.records.GetRecord(ctx, r.Id())
-	if got.Section() != "c" {
-		t.Fatalf("redo: want c, got %s", got.Section())
+	if got.LaborHours() != 30 {
+		t.Fatalf("redo: want 30, got %d", got.LaborHours())
 	}
 	if _, err := e.records.RevertOperation(ctx, op1); !errors.Is(err, models.ErrCannotRevertAction) {
 		t.Fatalf("op1 under redo: %v", err)
@@ -125,7 +125,7 @@ func TestCrudRecord_RevertLIFOAndRedo(t *testing.T) {
 func TestCrudRecord_RevertCreationDeletesRecord(t *testing.T) {
 	ctx := context.Background()
 	e := newCrudEnv()
-	r := crudCreate(t, e, "a", 10)
+	r := crudCreate(t, e, 10)
 	ops, _ := e.records.GetOperations(ctx, crudYear)
 	rev, err := e.records.RevertOperation(ctx, ops[0].Id())
 	crudNotNil(t, err)
@@ -144,7 +144,7 @@ func TestCrudRecord_RevertCreationDeletesRecord(t *testing.T) {
 func TestCrudRecord_CannotRevertImport(t *testing.T) {
 	ctx := context.Background()
 	e := newCrudEnv()
-	rec := models.NewRecord(uuid.NewV7(), crudYear, crudRecordData("imp", 10))
+	rec := models.NewRecord(uuid.NewV7(), crudYear, crudRecordData(10))
 	op, err := e.f.operations.InsertOperation(ctx, models.NewOperation(uuid.NewV7(), crudYear, "", models.OperationKindImport, nil, nil))
 	crudNotNil(t, err)
 	crudNotNil(t, e.f.records.InsertRecords(ctx, []*models.Record{rec}, op.Id()))
@@ -159,8 +159,8 @@ func TestCrudRecord_CannotRevertImport(t *testing.T) {
 func TestCrudDistribution_SetBatchRevert(t *testing.T) {
 	ctx := context.Background()
 	e := newCrudEnv()
-	r1 := crudCreate(t, e, "a", 10)
-	r2 := crudCreate(t, e, "b", 20)
+	r1 := crudCreate(t, e, 10)
+	r2 := crudCreate(t, e, 20)
 	teacher := uuid.NewV7()
 	recordsBefore, _ := e.f.records.GetRecordActions(ctx, r1.Id())
 
@@ -217,7 +217,7 @@ func TestCrudDistribution_SetBatchRevert(t *testing.T) {
 func TestCrudDistribution_RevertBatchAndRedo(t *testing.T) {
 	ctx := context.Background()
 	e := newCrudEnv()
-	r1 := crudCreate(t, e, "a", 10)
+	r1 := crudCreate(t, e, 10)
 	teacher := uuid.NewV7()
 	yes := true
 	op, err := e.dist.BatchEdit(ctx, DistributionBatch{

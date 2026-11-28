@@ -691,7 +691,7 @@ func (f *fakes) fileImportService() *FileImportService {
 func TestFakes_RollbackAndActions(t *testing.T) {
 	f := newFakes(2023)
 	ctx := context.Background()
-	data := models.NewRecordData(models.TermFirst, "Дисциплины", uuid.NewV7(), nil, models.WorkTypeP, 144,
+	data := models.NewRecordData(models.TermFirst, uuid.NewV7(), nil, models.WorkTypeP, 144,
 		models.NewPlan(models.NewBudgetContract(1, 0), map[models.RecordType]int{models.RecordTypeLab: 48}, nil, nil, nil), nil)
 	record := models.NewRecord(uuid.NewV7(), 2023, data)
 

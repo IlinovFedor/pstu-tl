@@ -174,7 +174,7 @@ func TestActionStack_Errors(t *testing.T) {
 func TestRecordStack(t *testing.T) {
 	ops := newIDs(2)
 	recordID := uuid.NewV7()
-	data := NewRecordData(TermFirst, "Дисциплины", uuid.NewV7(), nil, WorkTypeP, 144,
+	data := NewRecordData(TermFirst, uuid.NewV7(), nil, WorkTypeP, 144,
 		NewPlan(NewBudgetContract(1, 0), map[RecordType]int{RecordTypeLab: 48}, nil, nil, nil), nil)
 
 	create := *NewRecordAction(uuid.NewV7(), ops[0], recordID, nil, data)

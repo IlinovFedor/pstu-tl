@@ -3,7 +3,6 @@ package models
 import (
 	"maps"
 	"slices"
-	"strings"
 	"time"
 	"uuid"
 )
@@ -246,7 +245,6 @@ func equalPtr[T comparable](a, b *T) bool {
 // RecordData состояние строки РНК. Целиком хранится в каждом RecordAction
 type RecordData struct {
 	term         Term
-	section      string // подраздел РНК, часть ключа
 	disciplineID uuid.UUID
 	groups       []GroupsSubgroups // из РНК подгруппа всегда Both
 	workType     WorkType
@@ -255,10 +253,9 @@ type RecordData struct {
 	deletedAt    *time.Time
 }
 
-func NewRecordData(term Term, section string, disciplineID uuid.UUID, groups []GroupsSubgroups, workType WorkType, laborHours int, plan Plan, deletedAt *time.Time) RecordData {
+func NewRecordData(term Term, disciplineID uuid.UUID, groups []GroupsSubgroups, workType WorkType, laborHours int, plan Plan, deletedAt *time.Time) RecordData {
 	return RecordData{
 		term:         term,
-		section:      strings.Join(strings.Fields(section), " "),
 		disciplineID: disciplineID,
 		groups:       slices.Clone(groups),
 		workType:     workType,
@@ -270,10 +267,6 @@ func NewRecordData(term Term, section string, disciplineID uuid.UUID, groups []G
 
 func (r RecordData) Term() Term {
 	return r.term
-}
-
-func (r RecordData) Section() string {
-	return r.section
 }
 
 func (r RecordData) DisciplineID() uuid.UUID {

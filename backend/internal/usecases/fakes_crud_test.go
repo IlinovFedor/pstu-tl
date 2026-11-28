@@ -108,8 +108,8 @@ func (f *fakeGroupRepo) SoftDeleteGroup(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-// crudRecordData данные записи для тестов; hours задаёт часы лекций
-func crudRecordData(section string, hours int) models.RecordData {
+// crudRecordData данные записи для тестов; hours задаёт часы лекций и трудоёмкость
+func crudRecordData(hours int) models.RecordData {
 	plan := models.NewPlan(models.NewBudgetContract(10, 0), map[models.RecordType]int{models.RecordTypeLecture: hours, models.RecordTypeLab: hours / 2}, nil, nil, nil)
-	return models.NewRecordData(models.TermFirst, section, uuid.NewV7(), nil, models.WorkTypeP, 144, plan, nil)
+	return models.NewRecordData(models.TermFirst, uuid.NewV7(), nil, models.WorkTypeP, hours, plan, nil)
 }
