@@ -7,54 +7,58 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
+// DisciplineService CRUD дисциплин. Каждый вызов, который пишет, - один LogSet без года; откат через LogSetService
 type DisciplineService struct {
-	repo DisciplineRepository
+	transactor Transactor
+	repo       DisciplineRepository
 }
 
-func (t *DisciplineService) GetDisciplines(ctx context.Context, showDeleted bool) ([]models.Discipline, error) {
-	return t.repo.GetDisciplines(ctx, showDeleted)
+func NewDisciplineService(transactor Transactor, repo DisciplineRepository) *DisciplineService {
+	return &DisciplineService{transactor: transactor, repo: repo}
 }
 
-func (t *DisciplineService) CreateDiscipline(ctx context.Context,
-	name string,
-) (*models.Discipline, error) {
-	discipline := models.NewDiscipline(
-		uuid.NewV7(),
-		name,
-		nil,
-	)
-
-	return t.repo.InsertDiscipline(ctx, discipline)
+func (s *DisciplineService) GetDisciplines(ctx context.Context, showDeleted bool) ([]models.Discipline, error) {
+	return s.repo.GetDisciplines(ctx, showDeleted)
 }
 
-func (t *DisciplineService) GetDiscipline(ctx context.Context, id uuid.UUID) (*models.Discipline, error) {
-	return t.repo.GetDiscipline(ctx, id)
+func (s *DisciplineService) GetDiscipline(ctx context.Context, id uuid.UUID) (*models.Discipline, error) {
+	return s.repo.GetDiscipline(ctx, id)
 }
 
-func (t *DisciplineService) UpdateDiscipline(ctx context.Context,
-	id uuid.UUID,
-	name string,
-) (*models.Discipline, error) {
-
-	return t.repo.EditDiscipline(ctx, id, name)
+func (s *DisciplineService) CreateDiscipline(ctx context.Context, name string) (*models.Discipline, error) {
+	item := models.NewDiscipline(uuid.NewV7(), models.NewDisciplineData(name, nil))
+	_, err := inLogSet(ctx, s.transactor, models.LogSetKindCreate, nil, func(ctx context.Context) error {
+		return s.repo.InsertDiscipline(ctx, item)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return item, nil
 }
 
-func (t *DisciplineService) DeleteDiscipline(ctx context.Context, id uuid.UUID) error {
-	return t.repo.SoftDeleteDiscipline(ctx, id)
+func (s *DisciplineService) UpdateDiscipline(ctx context.Context, id uuid.UUID, name string) (*models.Discipline, error) {
+	data, err := changeState(ctx, s.transactor, s.repo, models.LogSetKindUpdate, nil, id, models.ErrUnknownDiscipline,
+		func(d models.DisciplineData) (models.DisciplineData, error) {
+			d.SetName(name)
+			return d, nil
+		})
+	if err != nil {
+		return nil, err
+	}
+	return models.NewDiscipline(id, data), nil
 }
 
-func (t *DisciplineService) RestoreDiscipline(ctx context.Context, id uuid.UUID) error {
-	return t.repo.RestoreDiscipline(ctx, id)
+func (s *DisciplineService) DeleteDiscipline(ctx context.Context, id uuid.UUID) error {
+	_, err := softDelete(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownDiscipline)
+	return err
 }
 
-func (t *DisciplineService) GetHistory(ctx context.Context) ([]models.DisciplineAction, error) {
-	return t.repo.GetDisciplinesActions(ctx)
+func (s *DisciplineService) RestoreDiscipline(ctx context.Context, id uuid.UUID) error {
+	_, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownDiscipline)
+	return err
 }
 
-func (t *DisciplineService) GetHistoryByID(ctx context.Context, id uuid.UUID) ([]models.DisciplineAction, error) {
-	return t.repo.GetDisciplineActions(ctx, id)
-}
-
-func (t *DisciplineService) RevertAction(ctx context.Context, id uuid.UUID) error {
-	return t.repo.RevertDisciplineAction(ctx, id)
+// GetHistory история дисциплины
+func (s *DisciplineService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.DisciplineData], error) {
+	return s.repo.GetEntityLogs(ctx, id)
 }

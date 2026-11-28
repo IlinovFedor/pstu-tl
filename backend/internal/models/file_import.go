@@ -41,75 +41,57 @@ func (o ImportOptions) Zeroes(form StudyForm) bool {
 	return slices.Contains(o.zeroForms, form)
 }
 
-type FileImport struct {
-	id        uuid.UUID
-	yearName  int
+// FileImportData состояние загруженного файла РНК
+type FileImportData struct {
 	name      string
 	hash      string
 	options   ImportOptions
 	deletedAt *time.Time
 }
 
-func (f *FileImport) SetDeletedAt(deletedAt *time.Time) {
-	f.deletedAt = deletedAt
+func NewFileImportData(name string, hash string, options ImportOptions, deletedAt *time.Time) FileImportData {
+	return FileImportData{name: name, hash: hash, options: options, deletedAt: copyPtr(deletedAt)}
+}
+
+func (f FileImportData) Name() string {
+	return f.name
+}
+
+func (f FileImportData) Hash() string {
+	return f.hash
+}
+
+func (f FileImportData) Options() ImportOptions {
+	return f.options
+}
+
+func (f FileImportData) DeletedAt() *time.Time {
+	return copyPtr(f.deletedAt)
+}
+
+func (f *FileImportData) SetDeletedAt(deletedAt *time.Time) {
+	f.deletedAt = copyPtr(deletedAt)
+}
+
+// FileImport файл РНК в учебном году. LogSet его импорта и удалений находятся по логу самого файла
+type FileImport struct {
+	id     uuid.UUID
+	yearID uuid.UUID
+	FileImportData
+}
+
+func NewFileImport(id uuid.UUID, yearID uuid.UUID, data FileImportData) *FileImport {
+	return &FileImport{id: id, yearID: yearID, FileImportData: data}
 }
 
 func (f FileImport) ID() uuid.UUID {
 	return f.id
 }
 
-func (f FileImport) YearName() int {
-	return f.yearName
+func (f FileImport) YearID() uuid.UUID {
+	return f.yearID
 }
 
-func (f FileImport) Name() string {
-	return f.name
-}
-
-func (f FileImport) Hash() string {
-	return f.hash
-}
-
-func (f FileImport) DeletedAt() *time.Time {
-	return f.deletedAt
-}
-
-func (f FileImport) Options() ImportOptions {
-	return f.options
-}
-
-func NewFileImport(id uuid.UUID, yearName int, name string, hash string, options ImportOptions, deletedAt *time.Time) *FileImport {
-	return &FileImport{id: id, yearName: yearName, name: name, hash: hash, options: options, deletedAt: deletedAt}
-}
-
-type FileImportAction struct {
-	id              uuid.UUID
-	actorName       string
-	revertsActionID *uuid.UUID
-	fileID          uuid.UUID
-	newDeletedAt    *time.Time
-}
-
-func (f FileImportAction) ID() uuid.UUID {
-	return f.id
-}
-
-func (f FileImportAction) ActorName() string {
-	return f.actorName
-}
-
-func (f FileImportAction) RevertsActionID() *uuid.UUID {
-	return f.revertsActionID
-}
-
-func (f FileImportAction) FileImportID() uuid.UUID {
-	return f.fileID
-}
-
-func (f FileImportAction) NewDeletedAt() *time.Time {
-	return f.newDeletedAt
-}
-
-func NewFileImportAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID, fileID uuid.UUID, newDeletedAt *time.Time) *FileImportAction {
-	return &FileImportAction{id: id, actorName: actorName, revertsActionID: revertsActionID, fileID: fileID, newDeletedAt: newDeletedAt}
+func (f FileImport) Data() FileImportData {
+	return f.FileImportData
 }

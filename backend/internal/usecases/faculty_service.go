@@ -7,54 +7,58 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
+// FacultyService CRUD факультетов. Каждый вызов, который пишет, - один LogSet без года; откат через LogSetService
 type FacultyService struct {
-	repo FacultyRepository
+	transactor Transactor
+	repo       FacultyRepository
 }
 
-func (t *FacultyService) GetFaculties(ctx context.Context, showDeleted bool) ([]models.Faculty, error) {
-	return t.repo.GetFaculties(ctx, showDeleted)
+func NewFacultyService(transactor Transactor, repo FacultyRepository) *FacultyService {
+	return &FacultyService{transactor: transactor, repo: repo}
 }
 
-func (t *FacultyService) CreateFaculty(ctx context.Context,
-	name string,
-) (*models.Faculty, error) {
-	faculty := models.NewFaculty(
-		uuid.NewV7(),
-		name,
-		nil,
-	)
-
-	return t.repo.InsertFaculty(ctx, faculty)
+func (s *FacultyService) GetFaculties(ctx context.Context, showDeleted bool) ([]models.Faculty, error) {
+	return s.repo.GetFaculties(ctx, showDeleted)
 }
 
-func (t *FacultyService) GetFaculty(ctx context.Context, id uuid.UUID) (*models.Faculty, error) {
-	return t.repo.GetFaculty(ctx, id)
+func (s *FacultyService) GetFaculty(ctx context.Context, id uuid.UUID) (*models.Faculty, error) {
+	return s.repo.GetFaculty(ctx, id)
 }
 
-func (t *FacultyService) UpdateFaculty(ctx context.Context,
-	id uuid.UUID,
-	name string,
-) (*models.Faculty, error) {
-
-	return t.repo.EditFaculty(ctx, id, name)
+func (s *FacultyService) CreateFaculty(ctx context.Context, name string) (*models.Faculty, error) {
+	item := models.NewFaculty(uuid.NewV7(), models.NewFacultyData(name, nil))
+	_, err := inLogSet(ctx, s.transactor, models.LogSetKindCreate, nil, func(ctx context.Context) error {
+		return s.repo.InsertFaculty(ctx, item)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return item, nil
 }
 
-func (t *FacultyService) DeleteFaculty(ctx context.Context, id uuid.UUID) error {
-	return t.repo.SoftDeleteFaculty(ctx, id)
+func (s *FacultyService) UpdateFaculty(ctx context.Context, id uuid.UUID, name string) (*models.Faculty, error) {
+	data, err := changeState(ctx, s.transactor, s.repo, models.LogSetKindUpdate, nil, id, models.ErrUnknownFaculty,
+		func(d models.FacultyData) (models.FacultyData, error) {
+			d.SetName(name)
+			return d, nil
+		})
+	if err != nil {
+		return nil, err
+	}
+	return models.NewFaculty(id, data), nil
 }
 
-func (t *FacultyService) RestoreFaculty(ctx context.Context, id uuid.UUID) error {
-	return t.repo.RestoreFaculty(ctx, id)
+func (s *FacultyService) DeleteFaculty(ctx context.Context, id uuid.UUID) error {
+	_, err := softDelete(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownFaculty)
+	return err
 }
 
-func (t *FacultyService) GetHistory(ctx context.Context) ([]models.FacultyAction, error) {
-	return t.repo.GetFacultiesActions(ctx)
+func (s *FacultyService) RestoreFaculty(ctx context.Context, id uuid.UUID) error {
+	_, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownFaculty)
+	return err
 }
 
-func (t *FacultyService) GetHistoryByID(ctx context.Context, id uuid.UUID) ([]models.FacultyAction, error) {
-	return t.repo.GetFacultyActions(ctx, id)
-}
-
-func (t *FacultyService) RevertAction(ctx context.Context, id uuid.UUID) error {
-	return t.repo.RevertFacultyAction(ctx, id)
+// GetHistory история факультета
+func (s *FacultyService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.FacultyData], error) {
+	return s.repo.GetEntityLogs(ctx, id)
 }

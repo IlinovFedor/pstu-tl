@@ -244,7 +244,7 @@ func equalPtr[T comparable](a, b *T) bool {
 	return *a == *b
 }
 
-// RecordData состояние строки РНК. Целиком хранится в каждом RecordAction
+// RecordData состояние строки РНК
 type RecordData struct {
 	term         Term
 	disciplineID uuid.UUID
@@ -305,13 +305,13 @@ func (r *RecordData) SetDeletedAt(deletedAt *time.Time) {
 
 // Record строка РНК в учебном году
 type Record struct {
-	id       uuid.UUID
-	yearName int
+	id     uuid.UUID
+	yearID uuid.UUID
 	RecordData
 }
 
-func NewRecord(id uuid.UUID, yearName int, data RecordData) *Record {
-	return &Record{id: id, yearName: yearName, RecordData: data}
+func NewRecord(id uuid.UUID, yearID uuid.UUID, data RecordData) *Record {
+	return &Record{id: id, yearID: yearID, RecordData: data}
 }
 
 func (r Record) ID() uuid.UUID {
@@ -322,8 +322,8 @@ func (r *Record) SetID(id uuid.UUID) {
 	r.id = id
 }
 
-func (r Record) YearName() int {
-	return r.yearName
+func (r Record) YearID() uuid.UUID {
+	return r.yearID
 }
 
 // Data текущее состояние записи
@@ -333,38 +333,4 @@ func (r Record) Data() RecordData {
 
 func (r *Record) SetData(data RecordData) {
 	r.RecordData = data
-}
-
-// RecordAction изменение записи, состояние после изменения целиком. Append-only.
-// revertsActionID задан у действий, которые откатывают другое действие этой же записи
-type RecordAction struct {
-	id              uuid.UUID
-	operationID     uuid.UUID
-	recordID        uuid.UUID
-	revertsActionID *uuid.UUID
-	newData         RecordData
-}
-
-func NewRecordAction(id uuid.UUID, operationID uuid.UUID, recordID uuid.UUID, revertsActionID *uuid.UUID, newData RecordData) *RecordAction {
-	return &RecordAction{id: id, operationID: operationID, recordID: recordID, revertsActionID: copyPtr(revertsActionID), newData: newData}
-}
-
-func (r RecordAction) ID() uuid.UUID {
-	return r.id
-}
-
-func (r RecordAction) OperationID() uuid.UUID {
-	return r.operationID
-}
-
-func (r RecordAction) RecordID() uuid.UUID {
-	return r.recordID
-}
-
-func (r RecordAction) RevertsActionID() *uuid.UUID {
-	return copyPtr(r.revertsActionID)
-}
-
-func (r RecordAction) NewData() RecordData {
-	return r.newData
 }

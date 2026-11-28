@@ -1,82 +1,41 @@
 package models
 
 import (
-	"strings"
 	"time"
 	"uuid"
 )
 
-// Discipline базовая модель дисциплины.
+// DisciplineData состояние дисциплины
+type DisciplineData struct {
+	namedData
+}
+
+func NewDisciplineData(name string, deletedAt *time.Time) DisciplineData {
+	return DisciplineData{namedData: newNamedData(name, deletedAt)}
+}
+
+// Discipline дисциплина
 type Discipline struct {
-	id        uuid.UUID
-	name      string
-	deletedAt *time.Time
+	id uuid.UUID
+	DisciplineData
 }
 
-func NewDiscipline(id uuid.UUID, name string, deletedAt *time.Time) *Discipline {
-	name = strings.ToLower(name)
-	return &Discipline{id: id, name: strings.TrimSpace(name), deletedAt: deletedAt}
-}
-
-func (d *Discipline) SetID(id uuid.UUID) {
-	d.id = id
-}
-
-func (d *Discipline) DeletedAt() *time.Time {
-	return d.deletedAt
-}
-
-func (d *Discipline) SetDeletedAt(deletedAt *time.Time) {
-	d.deletedAt = deletedAt
-}
-
-func (d *Discipline) SetName(name string) {
-	name = strings.ToLower(name)
-	d.name = strings.TrimSpace(name)
+func NewDiscipline(id uuid.UUID, data DisciplineData) *Discipline {
+	return &Discipline{id: id, DisciplineData: data}
 }
 
 func (d Discipline) ID() uuid.UUID {
 	return d.id
 }
 
-func (d Discipline) Name() string {
-	return d.name
+func (d *Discipline) SetID(id uuid.UUID) {
+	d.id = id
 }
 
-// DisciplineAction модель изменения дисциплины. Получается только из репозитория, append-only
-type DisciplineAction struct {
-	id              uuid.UUID
-	actorName       string
-	revertsActionID *uuid.UUID
-	disciplineID    uuid.UUID
-	newName         string
-	newDeletedAt    *time.Time
+func (d Discipline) Data() DisciplineData {
+	return d.DisciplineData
 }
 
-func NewDisciplineAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID, disciplineID uuid.UUID, newName string, newDeletedAt *time.Time) *DisciplineAction {
-	return &DisciplineAction{id: id, actorName: actorName, revertsActionID: revertsActionID, disciplineID: disciplineID, newName: newName, newDeletedAt: newDeletedAt}
-}
-
-func (d DisciplineAction) ID() uuid.UUID {
-	return d.id
-}
-
-func (d DisciplineAction) ActorName() string {
-	return d.actorName
-}
-
-func (d DisciplineAction) RevertsActionID() *uuid.UUID {
-	return d.revertsActionID
-}
-
-func (d DisciplineAction) DisciplineID() uuid.UUID {
-	return d.disciplineID
-}
-
-func (d DisciplineAction) NewName() string {
-	return d.newName
-}
-
-func (d DisciplineAction) NewDeletedAt() *time.Time {
-	return d.newDeletedAt
+func (d *Discipline) SetData(data DisciplineData) {
+	d.DisciplineData = data
 }

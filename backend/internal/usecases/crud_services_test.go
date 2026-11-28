@@ -9,272 +9,363 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-const crudYear = 2023
-
-type crudEnv struct {
+type testEnv struct {
 	f       *fakes
+	yearID  uuid.UUID
 	records *RecordService
 	dist    *DistributionService
+	logSets *LogSetService
 }
 
-func newCrudEnv() *crudEnv {
-	f := newFakes(crudYear)
-	return &crudEnv{
+func newTestEnv() *testEnv {
+	f := newFakes()
+	return &testEnv{
 		f:       f,
-		records: NewRecordService(f.tx, f.years, f.records, f.operations),
-		dist:    NewDistributionService(f.tx, f.records, f.distributions, f.operations),
+		yearID:  f.years.seed(2023),
+		records: NewRecordService(f.tx, f.years, f.records),
+		dist:    NewDistributionService(f.tx, f.records, f.distributions),
+		logSets: f.logSetService(),
 	}
 }
 
-func crudNotNil(t *testing.T, err error) {
+func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
 	}
 }
 
-func crudOps(t *testing.T, e *crudEnv) int {
-	ops, err := e.records.GetOperations(context.Background(), crudYear)
-	crudNotNil(t, err)
-	return len(ops)
+// testRecordData данные записи для тестов; hours задаёт часы лекций и трудоёмкость
+func testRecordData(hours int) models.RecordData {
+	plan := models.NewPlan(models.NewBudgetContract(10, 0), map[models.RecordType]int{models.RecordTypeLecture: hours, models.RecordTypeLab: hours / 2}, nil, nil, nil)
+	return models.NewRecordData(models.TermFirst, uuid.NewV7(), nil, models.WorkTypeP, hours, plan, nil)
 }
 
-func crudCreate(t *testing.T, e *crudEnv, hours int) *models.Record {
-	r, err := e.records.CreateRecord(context.Background(), crudYear, crudRecordData(hours))
-	crudNotNil(t, err)
+func (e *testEnv) yearLogSets(t *testing.T) []models.LogSet {
+	t.Helper()
+	sets, err := e.logSets.GetLogSets(context.Background(), &e.yearID)
+	must(t, err)
+	return sets
+}
+
+func (e *testEnv) create(t *testing.T, hours int) *models.Record {
+	t.Helper()
+	r, err := e.records.CreateRecord(context.Background(), e.yearID, testRecordData(hours))
+	must(t, err)
 	return r
 }
 
-func TestCrudRecord_OneOperationPerCall(t *testing.T) {
+func (e *testEnv) hours(t *testing.T, id uuid.UUID) int {
+	t.Helper()
+	r, err := e.records.GetRecord(context.Background(), id)
+	must(t, err)
+	return r.LaborHours()
+}
+
+func TestRecord_OneLogSetPerCall(t *testing.T) {
 	ctx := context.Background()
-	e := newCrudEnv()
-	r := crudCreate(t, e, 10)
-	if crudOps(t, e) != 1 {
-		t.Fatal("create must write one operation")
-	}
-	_, err := e.records.UpdateRecord(ctx, r.ID(), crudRecordData(20))
-	crudNotNil(t, err)
+	e := newTestEnv()
+	r := e.create(t, 10)
+	_, err := e.records.UpdateRecord(ctx, r.ID(), testRecordData(20))
+	must(t, err)
 	_, err = e.records.DeleteRecord(ctx, r.ID())
-	crudNotNil(t, err)
+	must(t, err)
 	if _, err = e.records.DeleteRecord(ctx, r.ID()); !errors.Is(err, models.ErrBadRequest) {
 		t.Fatalf("double delete: %v", err)
 	}
-	_, err = e.records.UpdateRecord(ctx, r.ID(), crudRecordData(30))
-	crudNotNil(t, err)
+	_, err = e.records.UpdateRecord(ctx, r.ID(), testRecordData(30))
+	must(t, err)
 	got, _ := e.records.GetRecord(ctx, r.ID())
 	if got.DeletedAt() == nil || got.LaborHours() != 30 {
 		t.Fatal("update of deleted record must keep it deleted")
 	}
 	_, err = e.records.RestoreRecord(ctx, r.ID())
-	crudNotNil(t, err)
-	if crudOps(t, e) != 5 {
-		t.Fatalf("want 5 operations, got %d", crudOps(t, e))
+	must(t, err)
+
+	sets := e.yearLogSets(t)
+	wantKinds := []models.LogSetKind{models.LogSetKindCreate, models.LogSetKindUpdate, models.LogSetKindDelete, models.LogSetKindUpdate, models.LogSetKindRestore}
+	if len(sets) != len(wantKinds) {
+		t.Fatalf("want %d log sets, got %d", len(wantKinds), len(sets))
+	}
+	for i, k := range wantKinds {
+		if sets[i].Kind() != k || sets[i].ActorID() != fakeActorID {
+			t.Fatalf("log set %d: kind %v actor %v", i, sets[i].Kind(), sets[i].ActorID())
+		}
 	}
 	h, _ := e.records.GetHistory(ctx, r.ID())
 	if len(h) != 5 {
-		t.Fatalf("want 5 actions, got %d", len(h))
+		t.Fatalf("want 5 logs, got %d", len(h))
 	}
-	if _, err := e.records.CreateRecord(ctx, 1999, crudRecordData(1)); !errors.Is(err, models.ErrUnknownYear) {
+	if _, ok := h[0].Prev(); ok {
+		t.Fatal("creation log must have no prev")
+	}
+	if prev, _ := h[1].Prev(); prev.LaborHours() != 10 || h[1].New().LaborHours() != 20 {
+		t.Fatal("update log must keep prev and new")
+	}
+	if _, err := e.records.CreateRecord(ctx, uuid.NewV7(), testRecordData(1)); !errors.Is(err, models.ErrUnknownYear) {
 		t.Fatalf("unknown year: %v", err)
 	}
 }
 
-func TestCrudRecord_RevertLIFOAndRedo(t *testing.T) {
+func TestRevert_PutsPrevWithoutTopCheck(t *testing.T) {
 	ctx := context.Background()
-	e := newCrudEnv()
-	r := crudCreate(t, e, 10)
-	opsBefore, _ := e.records.GetOperations(ctx, crudYear)
-	createOp := opsBefore[0].ID()
+	e := newTestEnv()
+	r := e.create(t, 10)
+	_, err := e.records.UpdateRecord(ctx, r.ID(), testRecordData(20))
+	must(t, err)
+	_, err = e.records.UpdateRecord(ctx, r.ID(), testRecordData(30))
+	must(t, err)
+	sets := e.yearLogSets(t)
+	a := sets[1]
 
-	_, err := e.records.UpdateRecord(ctx, r.ID(), crudRecordData(20))
-	crudNotNil(t, err)
-	_, err = e.records.UpdateRecord(ctx, r.ID(), crudRecordData(30))
-	crudNotNil(t, err)
-	ops, _ := e.records.GetOperations(ctx, crudYear)
-	op1, op2 := ops[1].ID(), ops[2].ID()
-
-	if _, err := e.records.RevertOperation(ctx, op1); !errors.Is(err, models.ErrCannotRevertAction) {
-		t.Fatalf("not on top: %v", err)
+	// A не на вершине: откат всё равно ставит его prev, правка B перезаписывается
+	rev, err := e.logSets.Revert(ctx, a.ID())
+	must(t, err)
+	if e.hours(t, r.ID()) != 10 {
+		t.Fatalf("want prev of A = 10, got %d", e.hours(t, r.ID()))
 	}
-	if _, err := e.records.RevertOperation(ctx, createOp); !errors.Is(err, models.ErrCannotRevertAction) {
-		t.Fatalf("not on top: %v", err)
+	if rev.Kind() != models.LogSetKindRevert || rev.RevertsLogSetID() == nil || *rev.RevertsLogSetID() != a.ID() || *rev.YearID() != e.yearID {
+		t.Fatalf("revert log set: %+v", rev)
 	}
-
-	revOp, err := e.records.RevertOperation(ctx, op2)
-	crudNotNil(t, err)
-	got, _ := e.records.GetRecord(ctx, r.ID())
-	if got.LaborHours() != 20 {
-		t.Fatalf("want 20, got %d", got.LaborHours())
+	// откат отката: состояние перед откатом
+	_, err = e.logSets.Revert(ctx, rev.ID())
+	must(t, err)
+	if e.hours(t, r.ID()) != 30 {
+		t.Fatalf("redo: want 30, got %d", e.hours(t, r.ID()))
 	}
-	// повторный откат того же: уже не на вершине
-	if _, err := e.records.RevertOperation(ctx, op2); !errors.Is(err, models.ErrCannotRevertAction) {
-		t.Fatalf("double revert: %v", err)
-	}
-	// откат отката: redo
-	_, err = e.records.RevertOperation(ctx, revOp.ID())
-	crudNotNil(t, err)
-	got, _ = e.records.GetRecord(ctx, r.ID())
-	if got.LaborHours() != 30 {
-		t.Fatalf("redo: want 30, got %d", got.LaborHours())
-	}
-	if _, err := e.records.RevertOperation(ctx, op1); !errors.Is(err, models.ErrCannotRevertAction) {
-		t.Fatalf("op1 under redo: %v", err)
+	if _, err := e.logSets.Revert(ctx, uuid.NewV7()); !errors.Is(err, models.ErrUnknownLogSet) {
+		t.Fatalf("unknown log set: %v", err)
 	}
 }
 
-func TestCrudRecord_RevertCreationDeletesRecord(t *testing.T) {
+func TestRevert_CreationSoftDeletesCurrentState(t *testing.T) {
 	ctx := context.Background()
-	e := newCrudEnv()
-	r := crudCreate(t, e, 10)
-	ops, _ := e.records.GetOperations(ctx, crudYear)
-	rev, err := e.records.RevertOperation(ctx, ops[0].ID())
-	crudNotNil(t, err)
+	e := newTestEnv()
+	r := e.create(t, 10)
+	_, err := e.records.UpdateRecord(ctx, r.ID(), testRecordData(20))
+	must(t, err)
+	rev, err := e.logSets.Revert(ctx, e.yearLogSets(t)[0].ID())
+	must(t, err)
 	got, _ := e.records.GetRecord(ctx, r.ID())
-	if got.DeletedAt() == nil {
-		t.Fatal("reverted creation must delete the record")
+	if got.DeletedAt() == nil || got.LaborHours() != 20 {
+		t.Fatal("reverted creation must soft delete the current state")
 	}
-	_, err = e.records.RevertOperation(ctx, rev.ID())
-	crudNotNil(t, err)
+	_, err = e.logSets.Revert(ctx, rev.ID())
+	must(t, err)
 	got, _ = e.records.GetRecord(ctx, r.ID())
-	if got.DeletedAt() != nil {
+	if got.DeletedAt() != nil || got.LaborHours() != 20 {
 		t.Fatal("redo must restore the record")
 	}
 }
 
-func TestCrudRecord_CannotRevertImport(t *testing.T) {
+func TestDistribution_SetBatchRevert(t *testing.T) {
 	ctx := context.Background()
-	e := newCrudEnv()
-	rec := models.NewRecord(uuid.NewV7(), crudYear, crudRecordData(10))
-	op, err := e.f.operations.InsertOperation(ctx, models.NewOperation(uuid.NewV7(), crudYear, "", models.OperationKindImport, nil, nil))
-	crudNotNil(t, err)
-	crudNotNil(t, e.f.records.InsertRecords(ctx, []*models.Record{rec}, op.ID()))
-	if _, err := e.records.RevertOperation(ctx, op.ID()); !errors.Is(err, models.ErrCannotRevertAction) {
-		t.Fatalf("import revert: %v", err)
-	}
-	if _, err := e.dist.RevertOperation(ctx, op.ID()); !errors.Is(err, models.ErrCannotRevertAction) {
-		t.Fatalf("import revert via distribution: %v", err)
-	}
-}
-
-func TestCrudDistribution_SetBatchRevert(t *testing.T) {
-	ctx := context.Background()
-	e := newCrudEnv()
-	r1 := crudCreate(t, e, 10)
-	r2 := crudCreate(t, e, 20)
+	e := newTestEnv()
+	r1 := e.create(t, 10)
+	r2 := e.create(t, 20)
 	teacher := uuid.NewV7()
-	recordsBefore, _ := e.f.records.GetRecordActions(ctx, r1.ID())
+	recordLogs := len(e.f.records.logs)
 
 	// распределение на удалённой записи и часы больше плана разрешены
 	_, err := e.records.DeleteRecord(ctx, r2.ID())
-	crudNotNil(t, err)
-	d, err := e.dist.SetDistribution(ctx, r2.ID(), map[models.RecordType][]models.TeacherHours{
+	must(t, err)
+	d, err := e.dist.SetDistribution(ctx, r2.ID(), models.NewDistributionData(map[models.RecordType][]models.TeacherHours{
 		models.RecordTypeLecture: {models.NewTeacherHours(teacher, 999, false)},
-	}, true)
-	crudNotNil(t, err)
+	}, true))
+	must(t, err)
 	if d.HoursOf(models.RecordTypeLecture) != 999 || !d.IsFlagged() {
 		t.Fatal("distribution not saved")
 	}
-	// правка записи не трогает распределение
-	_, err = e.records.RestoreRecord(ctx, r2.ID())
-	crudNotNil(t, err)
-	if got, _ := e.dist.GetDistribution(ctx, r2.ID()); got.HoursOf(models.RecordTypeLecture) != 999 {
-		t.Fatal("record edit changed distribution")
-	}
 
-	// массовая правка: одна операция на две записи
-	opsBefore := crudOps(t, e)
-	batchOp, err := e.dist.BatchEdit(ctx, DistributionBatch{
+	before := len(e.yearLogSets(t))
+	batch, err := e.dist.BatchEdit(ctx, DistributionBatch{
 		Targets: []DistributionTarget{
 			{r1.ID(), models.RecordTypeLecture}, {r1.ID(), models.RecordTypeLab}, {r2.ID(), models.RecordTypeLab},
 		},
 		AssignTeacher: &teacher,
 	})
-	crudNotNil(t, err)
-	if crudOps(t, e) != opsBefore+1 {
-		t.Fatal("batch must be one operation")
+	must(t, err)
+	if len(e.yearLogSets(t)) != before+1 || batch.Kind() != models.LogSetKindBatchEdit {
+		t.Fatal("batch must be one log set")
 	}
 	d1, _ := e.dist.GetDistribution(ctx, r1.ID())
 	if d1.HoursOf(models.RecordTypeLecture) != 10 || d1.HoursOf(models.RecordTypeLab) != 5 {
 		t.Fatalf("assign by plan hours: %+v", d1.TeachersHours())
 	}
-
-	// записи при этом не менялись
-	if after, _ := e.f.records.GetRecordActions(ctx, r1.ID()); len(after) != len(recordsBefore) {
-		t.Fatal("distribution change wrote record actions")
+	if len(e.f.records.logs) != recordLogs+1 {
+		t.Fatal("distribution changes must not write record logs")
 	}
 
-	// правка распределения r2 после батча: батч откатить нельзя целиком
-	_, err = e.dist.SetDistribution(ctx, r2.ID(), nil, false)
-	crudNotNil(t, err)
-	if _, err := e.dist.RevertOperation(ctx, batchOp.ID()); !errors.Is(err, models.ErrCannotRevertAction) {
-		t.Fatalf("batch with changed record: %v", err)
+	// откат батча: r1 получал распределение впервые - оно становится пустым, r2 - прежним
+	_, err = e.logSets.Revert(ctx, batch.ID())
+	must(t, err)
+	if d1, _ := e.dist.GetDistribution(ctx, r1.ID()); len(d1.TeachersHours()) != 0 || d1.IsFlagged() {
+		t.Fatal("revert of the first distribution must leave it empty")
 	}
-	if d1, _ := e.dist.GetDistribution(ctx, r1.ID()); d1.HoursOf(models.RecordTypeLecture) != 10 {
-		t.Fatal("refused revert must not change anything")
+	if d2, _ := e.dist.GetDistribution(ctx, r2.ID()); d2.HoursOf(models.RecordTypeLecture) != 999 || d2.HoursOf(models.RecordTypeLab) != 0 {
+		t.Fatalf("revert must restore prev: %+v", d2.TeachersHours())
 	}
-}
 
-func TestCrudDistribution_RevertBatchAndRedo(t *testing.T) {
-	ctx := context.Background()
-	e := newCrudEnv()
-	r1 := crudCreate(t, e, 10)
-	teacher := uuid.NewV7()
-	yes := true
-	op, err := e.dist.BatchEdit(ctx, DistributionBatch{
-		Targets: []DistributionTarget{{r1.ID(), models.RecordTypeLecture}}, AssignTeacher: &teacher, SetFlagged: &yes,
-	})
-	crudNotNil(t, err)
-	rev, err := e.dist.RevertOperation(ctx, op.ID())
-	crudNotNil(t, err)
-	d, _ := e.dist.GetDistribution(ctx, r1.ID())
-	if len(d.TeachersHours()) != 0 || d.IsFlagged() {
-		t.Fatal("revert must restore the empty distribution")
-	}
-	_, err = e.dist.RevertOperation(ctx, rev.ID())
-	crudNotNil(t, err)
-	d, _ = e.dist.GetDistribution(ctx, r1.ID())
-	if d.HoursOf(models.RecordTypeLecture) != 10 || !d.IsFlagged() {
-		t.Fatal("redo failed")
-	}
-	_, err = e.dist.BatchEdit(ctx, DistributionBatch{Targets: []DistributionTarget{{r1.ID(), models.RecordTypeLecture}}, ClearAssignments: true})
-	crudNotNil(t, err)
-	n := crudOps(t, e)
+	n := len(e.yearLogSets(t))
 	noop, err := e.dist.BatchEdit(ctx, DistributionBatch{Targets: []DistributionTarget{{r1.ID(), models.RecordTypeLecture}}, ClearAssignments: true})
-	if err != nil || noop != nil || crudOps(t, e) != n {
-		t.Fatal("no-op batch must not write an operation")
+	if err != nil || noop != nil || len(e.yearLogSets(t)) != n {
+		t.Fatal("no-op batch must not write a log set")
 	}
 	if _, err := e.dist.BatchEdit(ctx, DistributionBatch{}); !errors.Is(err, models.ErrBadRequest) {
 		t.Fatalf("empty batch: %v", err)
 	}
 }
 
-func TestCrudDepartmentAndGroupServices(t *testing.T) {
+// importFile имитирует импорт: файл, факультет и запись в одном LogSet
+func (e *testEnv) importFile(t *testing.T) (file *models.FileImport, faculty *models.Faculty, record *models.Record) {
+	t.Helper()
+	file = models.NewFileImport(uuid.NewV7(), e.yearID, models.NewFileImportData("rnk.xlsx", "hash", models.NewImportOptions(models.ImportModeReplace, nil), nil))
+	faculty = models.NewFaculty(uuid.NewV7(), models.NewFacultyData("этф", nil))
+	record = models.NewRecord(uuid.NewV7(), e.yearID, testRecordData(10))
+	_, err := inLogSet(context.Background(), e.f.tx, models.LogSetKindImport, &e.yearID, func(ctx context.Context) error {
+		if err := e.f.fileImports.InsertFileImport(ctx, file); err != nil {
+			return err
+		}
+		if err := e.f.faculties.InsertFaculty(ctx, faculty); err != nil {
+			return err
+		}
+		return e.f.records.InsertRecords(ctx, []*models.Record{record})
+	})
+	must(t, err)
+	return file, faculty, record
+}
+
+func TestFile_DeleteAndRestore(t *testing.T) {
 	ctx := context.Background()
-	ds := NewDepartmentService(newCrudDepartmentRepo())
+	e := newTestEnv()
+	file, faculty, record := e.importFile(t)
+	_, err := e.records.UpdateRecord(ctx, record.ID(), testRecordData(20))
+	must(t, err)
+
+	del, err := e.logSets.DeleteFile(ctx, file.ID())
+	must(t, err)
+	if del.Kind() != models.LogSetKindFileDelete {
+		t.Fatalf("kind: %v", del.Kind())
+	}
+	got, _ := e.records.GetRecord(ctx, record.ID())
+	fi, _ := e.f.fileImports.GetFileImport(ctx, file.ID())
+	if got.DeletedAt() == nil || got.LaborHours() != 20 || fi.DeletedAt() == nil || e.f.faculties.rows[faculty.ID()].DeletedAt() == nil {
+		t.Fatal("file delete must soft delete the file and everything it created, keeping later edits")
+	}
+	if _, err := e.logSets.DeleteFile(ctx, file.ID()); !errors.Is(err, models.ErrBadRequest) {
+		t.Fatalf("double delete: %v", err)
+	}
+
+	res, err := e.logSets.RestoreFile(ctx, file.ID())
+	must(t, err)
+	got, _ = e.records.GetRecord(ctx, record.ID())
+	fi, _ = e.f.fileImports.GetFileImport(ctx, file.ID())
+	if res.Kind() != models.LogSetKindFileRestore || got.DeletedAt() != nil || got.LaborHours() != 20 || fi.DeletedAt() != nil {
+		t.Fatal("restore must bring back the state before deletion")
+	}
+	if _, err := e.logSets.RestoreFile(ctx, file.ID()); !errors.Is(err, models.ErrBadRequest) {
+		t.Fatalf("restore of a live file: %v", err)
+	}
+}
+
+func TestFile_RevertRedirects(t *testing.T) {
+	ctx := context.Background()
+	e := newTestEnv()
+	file, _, _ := e.importFile(t)
+	importSet := e.yearLogSets(t)[0]
+
+	del, err := e.logSets.Revert(ctx, importSet.ID())
+	must(t, err)
+	if del.Kind() != models.LogSetKindFileDelete {
+		t.Fatalf("revert of import must delete the file, got %v", del.Kind())
+	}
+	if _, err := e.logSets.Revert(ctx, importSet.ID()); !errors.Is(err, models.ErrBadRequest) {
+		t.Fatalf("import of a deleted file: %v", err)
+	}
+	res, err := e.logSets.Revert(ctx, del.ID())
+	must(t, err)
+	if res.Kind() != models.LogSetKindFileRestore {
+		t.Fatalf("revert of file delete must restore the file, got %v", res.Kind())
+	}
+	del2, err := e.logSets.Revert(ctx, res.ID())
+	must(t, err)
+	if fi, _ := e.f.fileImports.GetFileImport(ctx, file.ID()); del2.Kind() != models.LogSetKindFileDelete || fi.DeletedAt() == nil {
+		t.Fatal("revert of file restore must delete the file again")
+	}
+}
+
+func TestCatalogs_LogSetsWithoutYear(t *testing.T) {
+	ctx := context.Background()
+	e := newTestEnv()
+	ts := NewTeacherService(e.f.tx, e.f.teachers)
+	teacher, err := ts.CreateTeacher(ctx, " Иванов ", models.TeacherJobAssistant, models.WageFull)
+	must(t, err)
+	_, err = ts.UpdateTeacher(ctx, teacher.ID(), "петров", models.TeacherJobAssistant, models.WageHalf)
+	must(t, err)
+	must(t, ts.DeleteTeacher(ctx, teacher.ID()))
+	if err := ts.DeleteTeacher(ctx, teacher.ID()); !errors.Is(err, models.ErrBadRequest) {
+		t.Fatalf("double delete: %v", err)
+	}
+	catalog, err := e.logSets.GetLogSets(ctx, nil)
+	must(t, err)
+	if len(catalog) != 3 || len(e.yearLogSets(t)) != 0 {
+		t.Fatalf("catalog edits must have no year: %d", len(catalog))
+	}
+	// откат правки имени при удалённом преподавателе: prev целиком, удаление тоже откатывается
+	_, err = e.logSets.Revert(ctx, catalog[1].ID())
+	must(t, err)
+	got, _ := ts.GetTeacher(ctx, teacher.ID())
+	if got.Name() != "иванов" || got.Wage() != models.WageFull || got.DeletedAt() != nil {
+		t.Fatalf("revert must put prev: %+v", got.Data())
+	}
+	h, _ := ts.GetHistory(ctx, teacher.ID())
+	if len(h) != 4 || h[3].Kind() != models.LogSetKindRevert {
+		t.Fatalf("history: %d", len(h))
+	}
+
+	ys := NewYearService(e.f.tx, e.f.years)
+	year, err := ys.CreateYear(ctx, 2024, 1, 2, 3, 4, 5)
+	must(t, err)
+	sets, err := e.logSets.GetLogSets(ctx, ptrTo(year.ID()))
+	must(t, err)
+	if len(sets) != 1 {
+		t.Fatal("year edits must belong to the year itself")
+	}
+}
+
+func TestDepartmentAndGroupServices(t *testing.T) {
+	ctx := context.Background()
+	e := newTestEnv()
+	ds := NewDepartmentService(e.f.tx, e.f.departments)
 	d, err := ds.CreateDepartment(ctx, "Кафедра")
-	crudNotNil(t, err)
-	crudNotNil(t, ds.DeleteDepartment(ctx, d.ID()))
+	must(t, err)
+	must(t, ds.DeleteDepartment(ctx, d.ID()))
 	if list, _ := ds.GetDepartments(ctx, false); len(list) != 0 {
 		t.Fatal("deleted department must be hidden")
 	}
-	crudNotNil(t, ds.RestoreDepartment(ctx, d.ID()))
+	must(t, ds.RestoreDepartment(ctx, d.ID()))
 	if list, _ := ds.GetDepartments(ctx, false); len(list) != 1 {
 		t.Fatal("restored department must be listed")
 	}
 
-	gs := NewGroupService(newFakeGroupRepo())
+	gs := NewGroupService(e.f.tx, e.f.groups)
 	g, err := gs.CreatePostgraduateGroup(ctx, uuid.NewV7(), d.ID(), "снр", 2021)
-	crudNotNil(t, err)
+	must(t, err)
 	g2, err := gs.UpdatePostgraduateGroup(ctx, g.ID(), g.SpecializationID(), d.ID(), "снр2", 2022)
-	crudNotNil(t, err)
-	if g2.Snr() != "снр2" {
+	must(t, err)
+	if p, ok := g2.Postgraduate(); !ok || p.Snr() != "снр2" {
 		t.Fatal("update failed")
 	}
-	if _, err := gs.GetPostgraduateGroup(ctx, g.ID()); err != nil {
-		t.Fatal(err)
+	if _, err := gs.CreateStudentGroup(ctx, uuid.NewV7(), uuid.NewV7(), 2021, 1, models.GroupTypePostgraduate); !errors.Is(err, models.ErrBadRequest) {
+		t.Fatalf("student group of postgraduate type: %v", err)
 	}
-	crudNotNil(t, gs.DeleteGroup(ctx, g.ID()))
-	if _, err := gs.GetGroup(ctx, g.ID()); !errors.Is(err, models.ErrUnknownGroup) {
-		t.Fatal("deleted group must be gone in fake")
+	must(t, gs.DeleteGroup(ctx, g.ID()))
+	if got, _ := gs.GetGroup(ctx, g.ID()); got.DeletedAt() == nil {
+		t.Fatal("deleted group must be soft deleted")
+	}
+	if _, err := gs.GetGroup(ctx, uuid.NewV7()); !errors.Is(err, models.ErrUnknownGroup) {
+		t.Fatalf("unknown group: %v", err)
 	}
 }
+
+func ptrTo[T any](v T) *T { return &v }

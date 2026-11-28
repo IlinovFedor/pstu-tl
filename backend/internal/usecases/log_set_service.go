@@ -1,0 +1,272 @@
+package usecases
+
+import (
+	"context"
+	"fmt"
+	"sync"
+	"uuid"
+
+	"github.com/IlinovFedor/pstu-tl/internal/models"
+)
+
+// LogStores хранилища логов всех доменов: откат LogSet проходит по каждому
+type LogStores struct {
+	Faculties       LogStore[models.FacultyData]
+	Departments     LogStore[models.DepartmentData]
+	Disciplines     LogStore[models.DisciplineData]
+	Specializations LogStore[models.SpecializationData]
+	Groups          LogStore[models.GroupData]
+	Teachers        LogStore[models.TeacherData]
+	Years           LogStore[models.YearData]
+	Users           LogStore[models.UserData]
+	Records         LogStore[models.RecordData]
+	Distributions   LogStore[models.DistributionData]
+	FileImports     LogStore[models.FileImportData]
+	FileExports     LogStore[models.FileExportData]
+	FileReports     LogStore[models.FileReportData]
+}
+
+// domainReverter откатывает логи одного домена в LogSet logSetID
+type domainReverter func(ctx context.Context, logSetID uuid.UUID) error
+
+// LogSetService лента операций и их откат. Откат LogSet ставит каждой его сущности prev целиком,
+// не проверяя, менялась ли она после: более поздние правки перезаписываются, но остаются в логе.
+// Откат создания (prev = nil) ставит текущему состоянию deletedAt, у распределения - пустое
+// распределение. Откат отката повторяет изменение. См. docs/adr/0001
+type LogSetService struct {
+	transactor  Transactor
+	logSets     LogSetRepository
+	fileImports LogStore[models.FileImportData]
+	reverters   []domainReverter
+
+	yearLocksMu sync.Mutex
+	yearLocks   map[uuid.UUID]*sync.Mutex
+}
+
+// lockYear берёт мьютекс года для импорта, удаления и восстановления файлов и возвращает функцию
+// его освобождения. Нужен, потому что файл удаляется и через Revert, и через FileImportService
+func (s *LogSetService) lockYear(yearID uuid.UUID) func() {
+	s.yearLocksMu.Lock()
+	if s.yearLocks == nil {
+		s.yearLocks = map[uuid.UUID]*sync.Mutex{}
+	}
+	mu, ok := s.yearLocks[yearID]
+	if !ok {
+		mu = &sync.Mutex{}
+		s.yearLocks[yearID] = mu
+	}
+	s.yearLocksMu.Unlock()
+
+	mu.Lock()
+	return mu.Unlock
+}
+
+func NewLogSetService(transactor Transactor, logSets LogSetRepository, s LogStores) *LogSetService {
+	emptyDistribution := func(models.DistributionData) models.DistributionData {
+		return models.NewDistributionData(nil, false)
+	}
+	return &LogSetService{
+		transactor:  transactor,
+		logSets:     logSets,
+		fileImports: s.FileImports,
+		reverters: []domainReverter{
+			reverterOf(s.Faculties, markDeleted[models.FacultyData]),
+			reverterOf(s.Departments, markDeleted[models.DepartmentData]),
+			reverterOf(s.Disciplines, markDeleted[models.DisciplineData]),
+			reverterOf(s.Specializations, markDeleted[models.SpecializationData]),
+			reverterOf(s.Groups, markDeleted[models.GroupData]),
+			reverterOf(s.Teachers, markDeleted[models.TeacherData]),
+			reverterOf(s.Years, markDeleted[models.YearData]),
+			reverterOf(s.Users, markDeleted[models.UserData]),
+			reverterOf(s.Records, markDeleted[models.RecordData]),
+			reverterOf(s.Distributions, emptyDistribution),
+			reverterOf(s.FileImports, markDeleted[models.FileImportData]),
+			reverterOf(s.FileExports, markDeleted[models.FileExportData]),
+			reverterOf(s.FileReports, markDeleted[models.FileReportData]),
+		},
+	}
+}
+
+// reverterOf откат домена: prev каждого лога, а созданным сущностям uncreate от текущего состояния
+func reverterOf[D any](store LogStore[D], uncreate func(D) D) domainReverter {
+	return func(ctx context.Context, logSetID uuid.UUID) error {
+		logs, err := store.GetLogsByLogSet(ctx, logSetID)
+		if err != nil || len(logs) == 0 {
+			return err
+		}
+		states := make(map[uuid.UUID]D, len(logs))
+		var created []uuid.UUID
+		for _, l := range logs {
+			if prev, ok := l.Prev(); ok {
+				states[l.EntityID()] = prev
+			} else {
+				created = append(created, l.EntityID())
+			}
+		}
+		if len(created) > 0 {
+			current, err := store.GetStates(ctx, created)
+			if err != nil {
+				return err
+			}
+			for _, id := range created {
+				state, ok := current[id]
+				if !ok {
+					return fmt.Errorf("%w: entity %v from log set %v has no state", models.ErrCannotRevert, id, logSetID)
+				}
+				states[id] = uncreate(state)
+			}
+		}
+		return store.SetStates(ctx, states)
+	}
+}
+
+// GetLogSets лента операций года по порядку; yearID nil - правки справочников
+func (s *LogSetService) GetLogSets(ctx context.Context, yearID *uuid.UUID) ([]models.LogSet, error) {
+	return s.logSets.GetLogSetsByYear(ctx, yearID)
+}
+
+func (s *LogSetService) GetLogSet(ctx context.Context, id uuid.UUID) (*models.LogSet, error) {
+	return s.logSets.GetLogSet(ctx, id)
+}
+
+// Revert откатывает LogSet и возвращает LogSet отката. Операции над файлами перенаправляются:
+// откат импорта и восстановления удаляет файл, откат удаления его восстанавливает
+func (s *LogSetService) Revert(ctx context.Context, id uuid.UUID) (*models.LogSet, error) {
+	target, err := s.logSets.GetLogSet(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !target.IsFileKind() {
+		return s.revertAs(ctx, target, models.LogSetKindRevert)
+	}
+	defer s.lockFileYear(target)()
+
+	fileID, err := s.fileOf(ctx, target.ID())
+	if err != nil {
+		return nil, err
+	}
+	deleted, err := s.isFileDeleted(ctx, fileID)
+	if err != nil {
+		return nil, err
+	}
+	if target.Kind() == models.LogSetKindFileDelete {
+		if !deleted {
+			return nil, fmt.Errorf("%w: file %v is not deleted", models.ErrBadRequest, fileID)
+		}
+		return s.revertAs(ctx, target, models.LogSetKindFileRestore)
+	}
+	if deleted {
+		return nil, fmt.Errorf("%w: file %v is already deleted", models.ErrBadRequest, fileID)
+	}
+	return s.revertAs(ctx, target, models.LogSetKindFileDelete)
+}
+
+// DeleteFile удаляет файл импорта: откатывает LogSet его импорта
+func (s *LogSetService) DeleteFile(ctx context.Context, fileID uuid.UUID) (*models.LogSet, error) {
+	history, unlock, err := s.lockedFileHistory(ctx, fileID)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	if history[len(history)-1].New().DeletedAt() != nil {
+		return nil, fmt.Errorf("%w: file %v is already deleted", models.ErrBadRequest, fileID)
+	}
+	for _, e := range history {
+		if _, ok := e.Prev(); !ok {
+			return s.revertAs(ctx, &e.LogSet, models.LogSetKindFileDelete)
+		}
+	}
+	return nil, fmt.Errorf("%w: file %v has no import log", models.ErrCannotRevert, fileID)
+}
+
+// RestoreFile восстанавливает файл импорта: откатывает LogSet его последнего удаления
+func (s *LogSetService) RestoreFile(ctx context.Context, fileID uuid.UUID) (*models.LogSet, error) {
+	history, unlock, err := s.lockedFileHistory(ctx, fileID)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	if history[len(history)-1].New().DeletedAt() == nil {
+		return nil, fmt.Errorf("%w: file %v is not deleted", models.ErrBadRequest, fileID)
+	}
+	for i := len(history) - 1; i >= 0; i-- {
+		prev, ok := history[i].Prev()
+		if ok && prev.DeletedAt() == nil && history[i].New().DeletedAt() != nil {
+			return s.revertAs(ctx, &history[i].LogSet, models.LogSetKindFileRestore)
+		}
+	}
+	return nil, fmt.Errorf("%w: file %v has no delete log", models.ErrCannotRevert, fileID)
+}
+
+// lockFileYear берёт мьютекс года операции над файлом
+func (s *LogSetService) lockFileYear(logSet *models.LogSet) func() {
+	yearID := logSet.YearID()
+	if yearID == nil {
+		return func() {}
+	}
+	return s.lockYear(*yearID)
+}
+
+// lockedFileHistory берёт мьютекс года файла и читает его историю уже под ним
+func (s *LogSetService) lockedFileHistory(ctx context.Context, fileID uuid.UUID) ([]models.LogEntry[models.FileImportData], func(), error) {
+	history, err := s.fileHistory(ctx, fileID)
+	if err != nil {
+		return nil, nil, err
+	}
+	unlock := s.lockFileYear(&history[0].LogSet)
+	history, err = s.fileHistory(ctx, fileID)
+	if err != nil {
+		unlock()
+		return nil, nil, err
+	}
+	return history, unlock, nil
+}
+
+// revertAs пишет LogSet вида kind, который откатывает target во всех доменах
+func (s *LogSetService) revertAs(ctx context.Context, target *models.LogSet, kind models.LogSetKind) (*models.LogSet, error) {
+	targetID := target.ID()
+	logSet := models.NewLogSet(uuid.NewV7(), uuid.Nil(), kind, target.YearID(), &targetID)
+	return s.transactor.WithLogSet(ctx, logSet, func(ctx context.Context) error {
+		for _, revert := range s.reverters {
+			if err := revert(ctx, targetID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *LogSetService) fileHistory(ctx context.Context, fileID uuid.UUID) ([]models.LogEntry[models.FileImportData], error) {
+	history, err := s.fileImports.GetEntityLogs(ctx, fileID)
+	if err != nil {
+		return nil, err
+	}
+	if len(history) == 0 {
+		return nil, models.ErrFileNotFound
+	}
+	return history, nil
+}
+
+// fileOf файл, который затрагивает операция над файлом
+func (s *LogSetService) fileOf(ctx context.Context, logSetID uuid.UUID) (uuid.UUID, error) {
+	logs, err := s.fileImports.GetLogsByLogSet(ctx, logSetID)
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	if len(logs) != 1 {
+		return uuid.Nil(), fmt.Errorf("%w: file log set %v touches %d files", models.ErrCannotRevert, logSetID, len(logs))
+	}
+	return logs[0].EntityID(), nil
+}
+
+func (s *LogSetService) isFileDeleted(ctx context.Context, fileID uuid.UUID) (bool, error) {
+	states, err := s.fileImports.GetStates(ctx, []uuid.UUID{fileID})
+	if err != nil {
+		return false, err
+	}
+	state, ok := states[fileID]
+	if !ok {
+		return false, models.ErrFileNotFound
+	}
+	return state.DeletedAt() != nil, nil
+}

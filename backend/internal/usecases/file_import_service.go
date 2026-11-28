@@ -4,14 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
 // FileImportService загрузка РНК, удаление и восстановление файлов.
-// Импорт, удаление и восстановление в одном году идут под мьютексом года и в одной транзакции
+// Импорт, удаление и восстановление в одном году идут под мьютексом года (LogSetService.lockYear) и в одной транзакции
 type FileImportService struct {
 	transactor          Transactor
 	yearRepo            YearRepository
@@ -22,33 +21,13 @@ type FileImportService struct {
 	departmentRepo      DepartmentRepository
 	groupRepo           GroupRepository
 	recordsRepo         RecordsRepository
-	operationRepo       OperationRepository
+	logSets             *LogSetService
 	storage             FileStorage
-
-	yearLocksMu sync.Mutex
-	yearLocks   map[int]*sync.Mutex
 }
 
-// lockYear берёт мьютекс года и возвращает функцию его освобождения
-func (f *FileImportService) lockYear(yearName int) func() {
-	f.yearLocksMu.Lock()
-	if f.yearLocks == nil {
-		f.yearLocks = map[int]*sync.Mutex{}
-	}
-	mu, ok := f.yearLocks[yearName]
-	if !ok {
-		mu = &sync.Mutex{}
-		f.yearLocks[yearName] = mu
-	}
-	f.yearLocksMu.Unlock()
-
-	mu.Lock()
-	return mu.Unlock
-}
-
-// ImportFile загружает РНК в год. При любой ошибке возвращает nil. Реализует задача 02
+// ImportFile загружает РНК в год одним LogSet вида Import. При любой ошибке возвращает nil. Реализует задача 02
 func (f *FileImportService) ImportFile(ctx context.Context,
-	yearName int,
+	yearID uuid.UUID,
 	opts models.ImportOptions,
 	data []byte,
 	fileName string,
@@ -56,8 +35,8 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 	return nil, errors.ErrUnsupported
 }
 
-func (f *FileImportService) GetFiles(ctx context.Context, year int, showDeleted bool) ([]models.FileImport, error) {
-	return f.fileRepo.GetFilesImportsByYearName(ctx, showDeleted, year)
+func (f *FileImportService) GetFiles(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileImport, error) {
+	return f.fileRepo.GetFileImportsByYear(ctx, yearID, showDeleted)
 }
 
 func (f *FileImportService) GetFile(ctx context.Context, id uuid.UUID) (*models.FileImport, error) {
@@ -76,28 +55,20 @@ func (f *FileImportService) GetFileData(ctx context.Context, id uuid.UUID) ([]by
 	return data, fileImport.Name(), nil
 }
 
-// DeleteFile удаляет последний действующий файл года вместе с его действиями на записях.
-// Реализует задача 02
-func (f *FileImportService) DeleteFile(ctx context.Context, id uuid.UUID) (*models.Operation, error) {
-	return nil, errors.ErrUnsupported
+// DeleteFile удаляет файл вместе с его изменениями записей и справочников: откатывает LogSet импорта.
+// Более поздние правки этих сущностей перезаписываются, но остаются в логе
+func (f *FileImportService) DeleteFile(ctx context.Context, id uuid.UUID) (*models.LogSet, error) {
+	return f.logSets.DeleteFile(ctx, id)
 }
 
-// RestoreFile восстанавливает последний удалённый файл года. Реализует задача 02
-func (f *FileImportService) RestoreFile(ctx context.Context, id uuid.UUID) (*models.Operation, error) {
-	return nil, errors.ErrUnsupported
+// RestoreFile восстанавливает файл: откатывает LogSet его последнего удаления
+func (f *FileImportService) RestoreFile(ctx context.Context, id uuid.UUID) (*models.LogSet, error) {
+	return f.logSets.RestoreFile(ctx, id)
 }
 
-func (f *FileImportService) GetHistoryByYear(ctx context.Context, year int) ([]models.FileImportAction, error) {
-	return f.fileRepo.GetFilesImportsActionsByYearName(ctx, year)
-}
-
-func (f *FileImportService) GetHistoryByID(ctx context.Context, id uuid.UUID) ([]models.FileImportAction, error) {
-	return f.fileRepo.GetFileImportActions(ctx, id)
-}
-
-// RevertAction откат действия файла сводится к удалению или восстановлению. Реализует задача 02
-func (f *FileImportService) RevertAction(ctx context.Context, actionID uuid.UUID) (*models.Operation, error) {
-	return nil, errors.ErrUnsupported
+// GetHistory история файла: импорт, удаления и восстановления
+func (f *FileImportService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.FileImportData], error) {
+	return f.fileRepo.GetEntityLogs(ctx, id)
 }
 
 // intern возвращает уже известный объект с тем же значением или запоминает новый
