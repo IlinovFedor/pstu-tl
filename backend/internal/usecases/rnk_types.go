@@ -73,7 +73,7 @@ func (f *rnkFile) studyForms() (map[models.StudyForm]bool, error) {
 	return forms, nil
 }
 
-// parseRNK разбирает первый лист РНК (.xls). Ошибки разбора копятся в *models.ParseError.
+// parseRNK разбирает первый лист РНК (.xls). Ошибки разбора копятся в *ParseError.
 // yearName нужен для года набора аспирантов. Реализует задача 01; здесь заглушка
 func parseRNK(data []byte, yearName int) (*rnkFile, error) {
 	return nil, errors.ErrUnsupported
