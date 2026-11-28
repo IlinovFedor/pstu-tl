@@ -1,7 +1,6 @@
 package models
 
 import (
-	"errors"
 	"slices"
 	"testing"
 )
@@ -115,94 +114,17 @@ func TestPlan_TotalAndCopies(t *testing.T) {
 	}
 }
 
-func TestNewRecordType(t *testing.T) {
-	for _, rt := range RecordTypes {
-		name, err := rt.String()
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := NewRecordType("  " + name + " ")
-		if err != nil || got != rt {
-			t.Errorf("%q: want %d, got %d %v", name, rt, got, err)
-		}
-	}
-	if got, err := NewRecordType("Рец.  ВКР"); err != nil || got != RecordTypeThesisReview {
-		t.Errorf("case and spaces: got %d %v", got, err)
-	}
-	if _, err := NewRecordType("лек"); !errors.Is(err, ErrUnexpectedRecordType) {
-		t.Errorf("old names must be rejected, got %v", err)
-	}
-}
-
-func TestNewWorkTypeFromString(t *testing.T) {
-	tests := map[string]WorkType{
-		"":                      WorkTypeNone,
-		"Дисциплины (модули)":   WorkTypeDisciplines,
-		"Дисциплины  (модули)в": WorkTypeDisciplinesV,
-		"П":                     WorkTypeP,
-		"Пв":                    WorkTypePV,
-		"МиЕН":                  WorkTypeMiEN,
-		"МиЕНв":                 WorkTypeMiENV,
-		"ПиНИР":                 WorkTypePiNIR,
-		"М":                     WorkTypeM,
-		"У":                     WorkTypeU,
-		"Научные исследования": WorkTypeResearch,
-		" Практики ":           WorkTypePractices,
-	}
-	for s, want := range tests {
-		if got, err := NewWorkTypeFromString(s); err != nil || got != want {
-			t.Errorf("%q: want %d, got %d %v", s, want, got, err)
-		}
-	}
-	if _, err := NewWorkTypeFromString("п"); !errors.Is(err, ErrUnexpectedWorkType) {
-		t.Errorf("case matters, got %v", err)
-	}
-}
-
 func TestGroupType_StudyForm(t *testing.T) {
-	tests := map[string]StudyForm{
-		"б": StudyFormFullTime, "с": StudyFormFullTime, "м": StudyFormFullTime,
-		"бз": StudyFormPartTime, "бзу": StudyFormPartTime, "сз": StudyFormPartTime,
-		"сзу": StudyFormPartTime, "мз": StudyFormPartTime,
-		"асп": StudyFormPostgraduate,
+	tests := map[GroupType]StudyForm{
+		GroupTypeBachelor: StudyFormFullTime, GroupTypeSpecialist: StudyFormFullTime, GroupTypeMaster: StudyFormFullTime,
+		GroupTypeBachelorPartTime: StudyFormPartTime, GroupTypeBachelorPartTimeAccelerated: StudyFormPartTime,
+		GroupTypeSpecialistPartTime: StudyFormPartTime, GroupTypeSpecialistPartTimeAccelerated: StudyFormPartTime,
+		GroupTypeMasterPartTime: StudyFormPartTime,
+		GroupTypePostgraduate:   StudyFormPostgraduate,
 	}
-	for s, want := range tests {
-		gt, err := NewGroupTypeFromString(s)
-		if err != nil {
-			t.Fatalf("%q: %v", s, err)
-		}
-		back, _ := gt.String()
-		if back != s {
-			t.Errorf("%q: round trip gives %q", s, back)
-		}
+	for gt, want := range tests {
 		if got, err := gt.StudyForm(); err != nil || got != want {
-			t.Errorf("%q: want %d, got %d %v", s, want, got, err)
+			t.Errorf("%d: want %d, got %d %v", gt, want, got, err)
 		}
-	}
-}
-
-func TestImportOptions_Validate(t *testing.T) {
-	tests := []struct {
-		name string
-		opts ImportOptions
-		ok   bool
-	}{
-		{"перезапись без галочек", NewImportOptions(ImportModeReplace, nil), true},
-		{"перезапись с галочками", NewImportOptions(ImportModeReplace, []StudyForm{StudyFormFullTime, StudyFormPostgraduate}), true},
-		{"доп. нагрузка", NewImportOptions(ImportModeIncrement, nil), true},
-		{"доп. нагрузка с галочкой", NewImportOptions(ImportModeIncrement, []StudyForm{StudyFormPartTime}), false},
-		{"неизвестный режим", NewImportOptions(ImportMode(42), nil), false},
-		{"неизвестная форма", NewImportOptions(ImportModeReplace, []StudyForm{StudyForm(42)}), false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := tt.opts.Validate()
-			if tt.ok && err != nil {
-				t.Errorf("want ok, got %v", err)
-			}
-			if !tt.ok && !errors.Is(err, ErrInvalidImportOptions) {
-				t.Errorf("want ErrInvalidImportOptions, got %v", err)
-			}
-		})
 	}
 }

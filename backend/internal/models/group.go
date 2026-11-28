@@ -21,60 +21,6 @@ const (
 	GroupTypePostgraduate
 )
 
-// NewGroupTypeFromString разбирает суффикс названия группы РНК (`б`, `мз`, ...).
-// Аспиранты в РНК суффикса не имеют, для них принимается `асп`
-func NewGroupTypeFromString(s string) (GroupType, error) {
-	s = strings.ToLower(s)
-	s = strings.TrimSpace(s)
-	switch s {
-	case "б":
-		return GroupTypeBachelor, nil
-	case "бз":
-		return GroupTypeBachelorPartTime, nil
-	case "бзу":
-		return GroupTypeBachelorPartTimeAccelerated, nil
-	case "с":
-		return GroupTypeSpecialist, nil
-	case "сз":
-		return GroupTypeSpecialistPartTime, nil
-	case "сзу":
-		return GroupTypeSpecialistPartTimeAccelerated, nil
-	case "м":
-		return GroupTypeMaster, nil
-	case "мз":
-		return GroupTypeMasterPartTime, nil
-	case "асп":
-		return GroupTypePostgraduate, nil
-	default:
-		return 0, ErrUnexpectedGroupType
-	}
-}
-
-func (g GroupType) String() (string, error) {
-	switch g {
-	case GroupTypeBachelor:
-		return "б", nil
-	case GroupTypeBachelorPartTime:
-		return "бз", nil
-	case GroupTypeBachelorPartTimeAccelerated:
-		return "бзу", nil
-	case GroupTypeSpecialist:
-		return "с", nil
-	case GroupTypeSpecialistPartTime:
-		return "сз", nil
-	case GroupTypeSpecialistPartTimeAccelerated:
-		return "сзу", nil
-	case GroupTypeMaster:
-		return "м", nil
-	case GroupTypeMasterPartTime:
-		return "мз", nil
-	case GroupTypePostgraduate:
-		return "асп", nil
-	default:
-		return "", ErrUnexpectedGroupType
-	}
-}
-
 // StudyForm форма обучения. Определяет, какие записи обнуляет галочка импорта
 func (g GroupType) StudyForm() (StudyForm, error) {
 	switch g {
@@ -98,33 +44,6 @@ const (
 	StudyFormPartTime
 	StudyFormPostgraduate
 )
-
-// NewStudyFormFromString разбирает имя формы из API: fullTime, partTime, postgraduate
-func NewStudyFormFromString(s string) (StudyForm, error) {
-	switch strings.TrimSpace(s) {
-	case "fullTime":
-		return StudyFormFullTime, nil
-	case "partTime":
-		return StudyFormPartTime, nil
-	case "postgraduate":
-		return StudyFormPostgraduate, nil
-	default:
-		return 0, ErrUnexpectedStudyForm
-	}
-}
-
-func (s StudyForm) String() (string, error) {
-	switch s {
-	case StudyFormFullTime:
-		return "fullTime", nil
-	case StudyFormPartTime:
-		return "partTime", nil
-	case StudyFormPostgraduate:
-		return "postgraduate", nil
-	default:
-		return "", ErrUnexpectedStudyForm
-	}
-}
 
 // Group общий интерфейс студенческих и аспирантских групп
 type Group interface {

@@ -1,7 +1,6 @@
 package models
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -36,42 +35,6 @@ var RecordTypes = []RecordType{
 	RecordTypeThesisReview, RecordTypeResearchWork, RecordTypeResearchWorkReview,
 }
 
-var recordTypeNames = map[RecordType]string{
-	RecordTypeLecture:            "лекций",
-	RecordTypePractice:           "практик",
-	RecordTypeKsr:                "кср",
-	RecordTypeLab:                "лаборат.",
-	RecordTypeExam:               "экзамены",
-	RecordTypePass:               "зачеты",
-	RecordTypeCourseWork:         "кр и кп",
-	RecordTypeControlWork:        "контр. раб.",
-	RecordTypeStudyPractice:      "уч. прак.",
-	RecordTypeThesis:             "вкр",
-	RecordTypeGek:                "гэк",
-	RecordTypeThesisReview:       "рец. вкр",
-	RecordTypeResearchWork:       "нкр",
-	RecordTypeResearchWorkReview: "рец. нкр",
-}
-
-// NewRecordType разбирает заголовок колонки часов РНК: регистр и повторные пробелы не важны
-func NewRecordType(name string) (RecordType, error) {
-	name = strings.Join(strings.Fields(strings.ToLower(name)), " ")
-	for t, n := range recordTypeNames {
-		if n == name {
-			return t, nil
-		}
-	}
-	return 0, ErrUnexpectedRecordType
-}
-
-// String заголовок колонки РНК в нижнем регистре
-func (r RecordType) String() (string, error) {
-	if n, ok := recordTypeNames[r]; ok {
-		return n, nil
-	}
-	return "", ErrUnexpectedRecordType
-}
-
 // WorkType значение колонки «Тип» РНК. Сокращения не расшифровываются
 type WorkType int
 
@@ -89,40 +52,6 @@ const (
 	WorkTypeResearch                     // Научные исследования
 	WorkTypePractices                    // Практики
 )
-
-var workTypeNames = map[WorkType]string{
-	WorkTypeNone:         "",
-	WorkTypeDisciplines:  "Дисциплины (модули)",
-	WorkTypeDisciplinesV: "Дисциплины (модули)в",
-	WorkTypeP:            "П",
-	WorkTypePV:           "Пв",
-	WorkTypeMiEN:         "МиЕН",
-	WorkTypeMiENV:        "МиЕНв",
-	WorkTypePiNIR:        "ПиНИР",
-	WorkTypeM:            "М",
-	WorkTypeU:            "У",
-	WorkTypeResearch:     "Научные исследования",
-	WorkTypePractices:    "Практики",
-}
-
-// NewWorkTypeFromString разбирает колонку «Тип»: регистр важен, повторные пробелы нет
-func NewWorkTypeFromString(s string) (WorkType, error) {
-	s = strings.Join(strings.Fields(s), " ")
-	for t, n := range workTypeNames {
-		if n == s {
-			return t, nil
-		}
-	}
-	return 0, ErrUnexpectedWorkType
-}
-
-// String значение колонки «Тип» как в РНК
-func (w WorkType) String() (string, error) {
-	if n, ok := workTypeNames[w]; ok {
-		return n, nil
-	}
-	return "", ErrUnexpectedWorkType
-}
 
 // SubgroupType тип подгруппы: 0 - обе, 1 - первая, 2 - вторая
 type SubgroupType int
@@ -151,37 +80,13 @@ func (g GroupsSubgroups) Subgroup() SubgroupType {
 	return g.subgroupSequenceNumber
 }
 
-// Term семестр. Строковое представление совпадает со строкой семестра в РНК
+// Term семестр
 type Term int
 
 const (
 	TermFirst Term = iota + 1
 	TermSecond
 )
-
-// NewTermFromString разбирает строку семестра РНК: `1й семестр`, `2й семестр`
-func NewTermFromString(s string) (Term, error) {
-	s = strings.Join(strings.Fields(strings.ToLower(s)), " ")
-	switch s {
-	case "1й семестр":
-		return TermFirst, nil
-	case "2й семестр":
-		return TermSecond, nil
-	default:
-		return 0, ErrUnexpectedTerm
-	}
-}
-
-func (t Term) String() string {
-	switch t {
-	case TermFirst:
-		return "1й семестр"
-	case TermSecond:
-		return "2й семестр"
-	default:
-		return fmt.Sprintf("Term(%d)", int(t))
-	}
-}
 
 // BudgetContract пара значений бюджет + контракт (студенты, ставки, почасовые часы)
 type BudgetContract struct {

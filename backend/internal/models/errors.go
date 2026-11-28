@@ -24,11 +24,10 @@ var (
 	ErrUnexpectedGroupType = errors.New("unexpected group type")
 	ErrCannotWriteFile     = errors.New("cannot write file")
 
-	ErrUnknownDepartment   = errors.New("department not found")
-	ErrUnknownRecord       = errors.New("record not found")
-	ErrUnknownOperation    = errors.New("operation not found")
-	ErrInvalidActionLog    = errors.New("invalid action log")
-	ErrUnexpectedStudyForm = errors.New("unexpected study form")
+	ErrUnknownDepartment = errors.New("department not found")
+	ErrUnknownRecord     = errors.New("record not found")
+	ErrUnknownOperation  = errors.New("operation not found")
+	ErrInvalidActionLog  = errors.New("invalid action log")
 
 	// ErrInvalidImportOptions неверный выбор при загрузке: неизвестный режим, галочка при доп. нагрузке
 	// или на форму обучения, которой нет в файле
@@ -39,9 +38,6 @@ var (
 	ErrCannotOpenXLS                 = errors.New("cannot open xls file")
 	ErrHeaderNotFound                = errors.New("rnk table header not found")
 	ErrUnexpectedColumn              = errors.New("unexpected rnk column")
-	ErrUnexpectedTerm                = errors.New("unexpected term")
-	ErrUnexpectedRecordType          = errors.New("unexpected record type")
-	ErrUnexpectedWorkType            = errors.New("unexpected work type")
 	ErrUnparsableGroupCell           = errors.New("cannot parse group cell")
 	ErrUnparsableStudentsAmount      = errors.New("cannot parse record students amount")
 	ErrUnparsableYearOfEnrollment    = errors.New("cannot parse year of enrollment")
@@ -72,7 +68,7 @@ func NewCellError(err error, term Term, cell string, value string) CellError {
 }
 
 func (c CellError) Error() string {
-	return fmt.Sprintf("term: %s cell: %s value: %s: %v", c.term, c.cell, c.value, c.err)
+	return fmt.Sprintf("term: %d cell: %s value: %s: %v", c.term, c.cell, c.value, c.err)
 }
 
 // Unwrap нужен, чтобы errors.Is(err, ErrUnparsableHours) и т.п. работали.
