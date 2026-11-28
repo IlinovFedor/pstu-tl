@@ -47,7 +47,7 @@ const (
 
 // Group общий интерфейс студенческих и аспирантских групп
 type Group interface {
-	Id() uuid.UUID
+	ID() uuid.UUID
 	SpecializationID() uuid.UUID
 	YearOfEnrollment() int
 	GroupType() GroupType
@@ -68,11 +68,11 @@ func NewBaseGroup(id uuid.UUID, specializationID uuid.UUID, yearOfEnrollment int
 	return BaseGroup{id: id, specializationID: specializationID, yearOfEnrollment: yearOfEnrollment, groupType: groupType, deletedAt: deletedAt}
 }
 
-func (g BaseGroup) Id() uuid.UUID {
+func (g BaseGroup) ID() uuid.UUID {
 	return g.id
 }
 
-func (g *BaseGroup) SetId(id uuid.UUID) {
+func (g *BaseGroup) SetID(id uuid.UUID) {
 	g.id = id
 }
 
@@ -140,7 +140,7 @@ func (g *StudentGroup) SetSequenceNumber(sequenceNumber int) {
 }
 
 // PostgraduateGroup группа аспирантов: программа (specializationID), кафедра, СНР, год набора.
-// Тип всегда GroupTypePostgraduate
+// Конструктор ставит GroupTypePostgraduate, SetGroupType может сменить тип
 type PostgraduateGroup struct {
 	BaseGroup
 	departmentID uuid.UUID
@@ -218,7 +218,7 @@ func NewGroupAction(
 	}
 }
 
-func (g GroupAction) Id() uuid.UUID {
+func (g GroupAction) ID() uuid.UUID {
 	return g.id
 }
 

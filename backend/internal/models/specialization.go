@@ -18,7 +18,7 @@ func NewSpecialization(id uuid.UUID, name string, deletedAt *time.Time) *Special
 	return &Specialization{id: id, name: strings.TrimSpace(name), deletedAt: deletedAt}
 }
 
-func (d *Specialization) SetId(id uuid.UUID) {
+func (d *Specialization) SetID(id uuid.UUID) {
 	d.id = id
 }
 
@@ -35,7 +35,7 @@ func (d *Specialization) SetName(name string) {
 	d.name = strings.TrimSpace(name)
 }
 
-func (d Specialization) Id() uuid.UUID {
+func (d Specialization) ID() uuid.UUID {
 	return d.id
 }
 
@@ -57,7 +57,7 @@ func NewSpecializationAction(id uuid.UUID, actorName string, revertsActionID *uu
 	return &SpecializationAction{id: id, actorName: actorName, revertsActionID: revertsActionID, specializationID: SpecializationID, newName: newName, newDeletedAt: newDeletedAt}
 }
 
-func (d SpecializationAction) Id() uuid.UUID {
+func (d SpecializationAction) ID() uuid.UUID {
 	return d.id
 }
 

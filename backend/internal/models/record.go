@@ -61,22 +61,22 @@ const (
 	SubgroupTypeSecond
 )
 
-// GroupsSubgroups пара группа - номер подгруппы
-type GroupsSubgroups struct {
-	subgroupId             uuid.UUID
-	subgroupSequenceNumber SubgroupType
+// GroupSubgroup пара группа - номер подгруппы
+type GroupSubgroup struct {
+	groupID  uuid.UUID
+	subgroup SubgroupType
 }
 
-func NewGroupsSubgroups(groupID uuid.UUID, subgroup SubgroupType) GroupsSubgroups {
-	return GroupsSubgroups{subgroupId: groupID, subgroupSequenceNumber: subgroup}
+func NewGroupSubgroup(groupID uuid.UUID, subgroup SubgroupType) GroupSubgroup {
+	return GroupSubgroup{groupID: groupID, subgroup: subgroup}
 }
 
-func (g GroupsSubgroups) GroupID() uuid.UUID {
-	return g.subgroupId
+func (g GroupSubgroup) GroupID() uuid.UUID {
+	return g.groupID
 }
 
-func (g GroupsSubgroups) Subgroup() SubgroupType {
-	return g.subgroupSequenceNumber
+func (g GroupSubgroup) Subgroup() SubgroupType {
+	return g.subgroup
 }
 
 // Term семестр
@@ -248,14 +248,14 @@ func equalPtr[T comparable](a, b *T) bool {
 type RecordData struct {
 	term         Term
 	disciplineID uuid.UUID
-	groups       []GroupsSubgroups // из РНК подгруппа всегда Both
+	groups       []GroupSubgroup // из РНК подгруппа всегда Both
 	workType     WorkType
 	laborHours   int
 	plan         Plan
 	deletedAt    *time.Time
 }
 
-func NewRecordData(term Term, disciplineID uuid.UUID, groups []GroupsSubgroups, workType WorkType, laborHours int, plan Plan, deletedAt *time.Time) RecordData {
+func NewRecordData(term Term, disciplineID uuid.UUID, groups []GroupSubgroup, workType WorkType, laborHours int, plan Plan, deletedAt *time.Time) RecordData {
 	return RecordData{
 		term:         term,
 		disciplineID: disciplineID,
@@ -275,7 +275,7 @@ func (r RecordData) DisciplineID() uuid.UUID {
 	return r.disciplineID
 }
 
-func (r RecordData) Groups() []GroupsSubgroups {
+func (r RecordData) Groups() []GroupSubgroup {
 	return slices.Clone(r.groups)
 }
 
@@ -314,11 +314,11 @@ func NewRecord(id uuid.UUID, yearName int, data RecordData) *Record {
 	return &Record{id: id, yearName: yearName, RecordData: data}
 }
 
-func (r Record) Id() uuid.UUID {
+func (r Record) ID() uuid.UUID {
 	return r.id
 }
 
-func (r *Record) SetId(id uuid.UUID) {
+func (r *Record) SetID(id uuid.UUID) {
 	r.id = id
 }
 
@@ -363,7 +363,7 @@ func NewOperation(id uuid.UUID, yearName int, actorName string, kind OperationKi
 	return &Operation{id: id, yearName: yearName, actorName: actorName, kind: kind, fileID: copyPtr(fileID), revertsOperationID: copyPtr(revertsOperationID)}
 }
 
-func (o Operation) Id() uuid.UUID {
+func (o Operation) ID() uuid.UUID {
 	return o.id
 }
 
@@ -406,7 +406,7 @@ func NewRecordAction(id uuid.UUID, operationID uuid.UUID, recordID uuid.UUID, re
 	return &RecordAction{id: id, operationID: operationID, recordID: recordID, revertsActionID: copyPtr(revertsActionID), newData: newData}
 }
 
-func (r RecordAction) Id() uuid.UUID {
+func (r RecordAction) ID() uuid.UUID {
 	return r.id
 }
 

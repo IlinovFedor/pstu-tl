@@ -129,6 +129,6 @@ func (y YearAction) ActorName() string {
 	return y.actorName
 }
 
-func (y YearAction) Id() uuid.UUID {
+func (y YearAction) ID() uuid.UUID {
 	return y.id
 }

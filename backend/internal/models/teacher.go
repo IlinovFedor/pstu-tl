@@ -58,7 +58,7 @@ func (t *Teacher) SetWage(wage TeacherWage) {
 	t.wage = wage
 }
 
-func (t Teacher) Id() uuid.UUID {
+func (t Teacher) ID() uuid.UUID {
 	return t.id
 }
 
@@ -114,7 +114,7 @@ func (t TeacherAction) ActorName() string {
 	return t.actorName
 }
 
-func (t TeacherAction) Id() uuid.UUID {
+func (t TeacherAction) ID() uuid.UUID {
 	return t.id
 }
 

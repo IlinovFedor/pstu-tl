@@ -13,7 +13,7 @@ type testAction struct {
 	state   string
 }
 
-func (a testAction) Id() uuid.UUID               { return a.id }
+func (a testAction) ID() uuid.UUID               { return a.id }
 func (a testAction) RevertsActionID() *uuid.UUID { return a.reverts }
 
 func newIDs(n int) []uuid.UUID {
@@ -178,7 +178,7 @@ func TestRecordStack(t *testing.T) {
 		NewPlan(NewBudgetContract(1, 0), map[RecordType]int{RecordTypeLab: 48}, nil, nil, nil), nil)
 
 	create := *NewRecordAction(uuid.NewV7(), ops[0], recordID, nil, data)
-	createID := create.Id()
+	createID := create.ID()
 	undo := *NewRecordAction(uuid.NewV7(), ops[1], recordID, &createID, data)
 
 	s, err := NewRecordStack([]RecordAction{create, undo})
@@ -202,7 +202,7 @@ func TestDistributionStack(t *testing.T) {
 
 	first := *NewDistributionAction(uuid.NewV7(), uuid.NewV7(), recordID, nil, hours, false)
 	second := *NewDistributionAction(uuid.NewV7(), uuid.NewV7(), recordID, nil, nil, true)
-	secondID := second.Id()
+	secondID := second.ID()
 	undo := *NewDistributionAction(uuid.NewV7(), uuid.NewV7(), recordID, &secondID, nil, false)
 
 	s, err := NewDistributionStack([]DistributionAction{first, second, undo})

@@ -25,8 +25,8 @@ type DistributionBatch struct {
 	AssignIsExtra bool
 	// ClearAssignments снимает все назначения указанных видов
 	ClearAssignments bool
-	// SetIsError ставит или снимает isError у записей из Targets (вид не важен)
-	SetIsError *bool
+	// SetFlagged ставит или снимает flagged у записей из Targets (вид не важен)
+	SetFlagged *bool
 }
 
 // DistributionService распределение часов записей по преподавателям. Каждый вызов это одна Operation.
@@ -66,7 +66,7 @@ func (s *DistributionService) GetHistoryByYear(ctx context.Context, yearName int
 
 // SetDistribution перезаписывает распределение записи целиком
 func (s *DistributionService) SetDistribution(ctx context.Context,
-	recordID uuid.UUID, teachersHours map[models.RecordType][]models.TeacherHours, isError bool,
+	recordID uuid.UUID, teachersHours map[models.RecordType][]models.TeacherHours, flagged bool,
 ) (*models.Distribution, error) {
 	var res *models.Distribution
 	err := s.transactor.WithTx(ctx, func(ctx context.Context) error {
@@ -78,7 +78,7 @@ func (s *DistributionService) SetDistribution(ctx context.Context,
 		if err != nil {
 			return err
 		}
-		action := models.NewDistributionAction(uuid.NewV7(), op.Id(), recordID, nil, teachersHours, isError)
+		action := models.NewDistributionAction(uuid.NewV7(), op.ID(), recordID, nil, teachersHours, flagged)
 		if err := s.distributionRepo.ApplyDistributionActions(ctx, []*models.DistributionAction{action}); err != nil {
 			return err
 		}
@@ -95,7 +95,7 @@ func (s *DistributionService) SetDistribution(ctx context.Context,
 // BatchEdit массовая правка: одна Operation, по одному действию на каждую изменившуюся запись.
 // Возвращает nil, если ничего не изменилось (операция не создаётся). Все записи должны быть из одного года
 func (s *DistributionService) BatchEdit(ctx context.Context, batch DistributionBatch) (*models.Operation, error) {
-	if len(batch.Targets) == 0 || (batch.AssignTeacher == nil && !batch.ClearAssignments && batch.SetIsError == nil) {
+	if len(batch.Targets) == 0 || (batch.AssignTeacher == nil && !batch.ClearAssignments && batch.SetFlagged == nil) {
 		return nil, fmt.Errorf("%w: empty batch", models.ErrBadRequest)
 	}
 	if batch.AssignTeacher != nil && batch.ClearAssignments {
@@ -135,7 +135,7 @@ func (s *DistributionService) BatchEdit(ctx context.Context, batch DistributionB
 			}
 
 			th := current.TeachersHours()
-			isError := current.IsError()
+			flagged := current.IsFlagged()
 			for _, t := range types[recordID] {
 				switch {
 				case batch.ClearAssignments:
@@ -144,15 +144,15 @@ func (s *DistributionService) BatchEdit(ctx context.Context, batch DistributionB
 					th[t] = []models.TeacherHours{models.NewTeacherHours(*batch.AssignTeacher, record.Plan().HoursOf(t), batch.AssignIsExtra)}
 				}
 			}
-			if batch.SetIsError != nil {
-				isError = *batch.SetIsError
+			if batch.SetFlagged != nil {
+				flagged = *batch.SetFlagged
 			}
 
-			next := models.NewDistribution(recordID, th, isError)
+			next := models.NewDistribution(recordID, th, flagged)
 			if next.Equal(*current) {
 				continue
 			}
-			changed = append(changed, models.NewDistributionAction(uuid.NewV7(), opID, recordID, nil, next.TeachersHours(), next.IsError()))
+			changed = append(changed, models.NewDistributionAction(uuid.NewV7(), opID, recordID, nil, next.TeachersHours(), next.IsFlagged()))
 		}
 		if len(changed) == 0 {
 			return nil
@@ -209,10 +209,10 @@ func (s *DistributionService) RevertOperation(ctx context.Context, operationID u
 			if err != nil {
 				return err
 			}
-			if !stack.IsOnTop(a.Id()) {
+			if !stack.IsOnTop(a.ID()) {
 				return fmt.Errorf("%w: distribution of record %v was changed after operation %v", models.ErrCannotRevertAction, a.RecordID(), operationID)
 			}
-			state, ok, err := stack.StateBefore(a.Id())
+			state, ok, err := stack.StateBefore(a.ID())
 			if err != nil {
 				return err
 			}
@@ -220,8 +220,8 @@ func (s *DistributionService) RevertOperation(ctx context.Context, operationID u
 				// стек пуст: распределения нет
 				state = *models.NewDistribution(a.RecordID(), nil, false)
 			}
-			id := a.Id()
-			reverts = append(reverts, models.NewDistributionAction(uuid.NewV7(), revertOpID, a.RecordID(), &id, state.TeachersHours(), state.IsError()))
+			id := a.ID()
+			reverts = append(reverts, models.NewDistributionAction(uuid.NewV7(), revertOpID, a.RecordID(), &id, state.TeachersHours(), state.IsFlagged()))
 		}
 
 		saved, err := s.operationRepo.InsertOperation(ctx, models.NewOperation(revertOpID, op.YearName(), "", models.OperationKindRevert, nil, &operationID))

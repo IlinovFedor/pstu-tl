@@ -23,7 +23,7 @@ func (f FileReport) DeletedAt() *time.Time {
 	return f.deletedAt
 }
 
-func (f FileReport) Id() uuid.UUID {
+func (f FileReport) ID() uuid.UUID {
 	return f.id
 }
 
@@ -55,7 +55,7 @@ func (f FileReportAction) ActorName() string {
 	return f.actorName
 }
 
-func (f FileReportAction) Id() uuid.UUID {
+func (f FileReportAction) ID() uuid.UUID {
 	return f.id
 }
 

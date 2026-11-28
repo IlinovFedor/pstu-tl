@@ -23,9 +23,9 @@ const fakeActorName = "tester"
 // fakeNow фиксированное время для deletedAt в фейках
 var fakeNow = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
-func sortByID[T interface{ Id() uuid.UUID }](items []T) []T {
+func sortByID[T interface{ ID() uuid.UUID }](items []T) []T {
 	slices.SortFunc(items, func(a, b T) int {
-		ida, idb := a.Id(), b.Id()
+		ida, idb := a.ID(), b.ID()
 		return bytes.Compare(ida[:], idb[:])
 	})
 	return items
@@ -291,11 +291,11 @@ func (f *fakeFileImportRepo) snapshot() func() {
 }
 
 func (f *fakeFileImportRepo) InsertFileImport(_ context.Context, fi models.FileImport) error {
-	if _, ok := f.files[fi.Id()]; ok {
-		return fmt.Errorf("fake: file %v already exists", fi.Id())
+	if _, ok := f.files[fi.ID()]; ok {
+		return fmt.Errorf("fake: file %v already exists", fi.ID())
 	}
-	f.files[fi.Id()] = fi
-	f.actions = append(f.actions, *models.NewFileImportAction(uuid.NewV7(), fakeActorName, nil, fi.Id(), nil))
+	f.files[fi.ID()] = fi
+	f.actions = append(f.actions, *models.NewFileImportAction(uuid.NewV7(), fakeActorName, nil, fi.ID(), nil))
 	return nil
 }
 
@@ -369,7 +369,7 @@ func (f *fakeFileImportRepo) GetFileImportActions(_ context.Context, id uuid.UUI
 
 func (f *fakeFileImportRepo) GetFileImportAction(_ context.Context, id uuid.UUID) (*models.FileImportAction, error) {
 	for _, a := range f.actions {
-		if a.Id() == id {
+		if a.ID() == id {
 			return &a, nil
 		}
 	}
@@ -393,11 +393,11 @@ func (f *fakeOperationRepo) snapshot() func() {
 }
 
 func (f *fakeOperationRepo) InsertOperation(_ context.Context, op *models.Operation) (*models.Operation, error) {
-	if _, ok := f.operations[op.Id()]; ok {
-		return nil, fmt.Errorf("fake: operation %v already exists", op.Id())
+	if _, ok := f.operations[op.ID()]; ok {
+		return nil, fmt.Errorf("fake: operation %v already exists", op.ID())
 	}
-	saved := models.NewOperation(op.Id(), op.YearName(), fakeActorName, op.Kind(), op.FileID(), op.RevertsOperationID())
-	f.operations[op.Id()] = *saved
+	saved := models.NewOperation(op.ID(), op.YearName(), fakeActorName, op.Kind(), op.FileID(), op.RevertsOperationID())
+	f.operations[op.ID()] = *saved
 	return saved, nil
 }
 
@@ -471,13 +471,13 @@ func (f *fakeRecordsRepo) GetRecord(_ context.Context, id uuid.UUID) (*models.Re
 func (f *fakeRecordsRepo) InsertRecords(_ context.Context, records []*models.Record, operationID uuid.UUID) error {
 	f.insertCalls++
 	for _, r := range records {
-		if _, ok := f.records[r.Id()]; ok {
-			return fmt.Errorf("fake: record %v already exists", r.Id())
+		if _, ok := f.records[r.ID()]; ok {
+			return fmt.Errorf("fake: record %v already exists", r.ID())
 		}
 	}
 	for _, r := range records {
-		f.records[r.Id()] = *r
-		f.actions = append(f.actions, *models.NewRecordAction(uuid.NewV7(), operationID, r.Id(), nil, r.Data()))
+		f.records[r.ID()] = *r
+		f.actions = append(f.actions, *models.NewRecordAction(uuid.NewV7(), operationID, r.ID(), nil, r.Data()))
 	}
 	return nil
 }
@@ -711,10 +711,10 @@ func TestFakes_RollbackAndActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	actions, _ := f.records.GetRecordActionsByOperation(ctx, opID)
-	if len(actions) != 1 || actions[0].RecordID() != record.Id() || actions[0].RevertsActionID() != nil {
+	if len(actions) != 1 || actions[0].RecordID() != record.ID() || actions[0].RevertsActionID() != nil {
 		t.Fatalf("insert must write a creation action, got %+v", actions)
 	}
-	if d, _ := f.distributions.GetDistribution(ctx, record.Id()); d == nil || len(d.TeachersHours()) != 0 {
+	if d, _ := f.distributions.GetDistribution(ctx, record.ID()); d == nil || len(d.TeachersHours()) != 0 {
 		t.Fatalf("missing distribution must be empty")
 	}
 }

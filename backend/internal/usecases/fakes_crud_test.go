@@ -18,7 +18,7 @@ func newCrudDepartmentRepo() *crudDepartmentRepo {
 }
 
 func (f *crudDepartmentRepo) InsertDepartment(_ context.Context, d *models.Department) (*models.Department, error) {
-	f.items[d.Id()] = *d
+	f.items[d.ID()] = *d
 	return d, nil
 }
 
@@ -74,12 +74,12 @@ func (f *crudDepartmentRepo) GetDepartments(_ context.Context, showDeleted bool)
 // Недостающие методы fakeGroupRepo для CRUD групп
 
 func (f *fakeGroupRepo) InsertStudentGroup(_ context.Context, g *models.StudentGroup) (*models.StudentGroup, error) {
-	f.groups[g.Id()] = g
+	f.groups[g.ID()] = g
 	return g, nil
 }
 
 func (f *fakeGroupRepo) InsertPostgraduateGroup(_ context.Context, g *models.PostgraduateGroup) (*models.PostgraduateGroup, error) {
-	f.groups[g.Id()] = g
+	f.groups[g.ID()] = g
 	return g, nil
 }
 

@@ -10,7 +10,7 @@ import (
 
 // StackAction действие лога записи: RecordAction или DistributionAction
 type StackAction interface {
-	Id() uuid.UUID
+	ID() uuid.UUID
 	RevertsActionID() *uuid.UUID
 }
 
@@ -44,15 +44,15 @@ func NewActionStack[S any]() *ActionStack[S] {
 // state возвращает состояние обычного действия, у откатов не вызывается
 func BuildActionStack[A StackAction, S any](actions []A, state func(A) S) (*ActionStack[S], error) {
 	sorted := slices.Clone(actions)
-	slices.SortFunc(sorted, func(a, b A) int { return compareIDs(a.Id(), b.Id()) })
+	slices.SortFunc(sorted, func(a, b A) int { return compareIDs(a.ID(), b.ID()) })
 
 	s := NewActionStack[S]()
 	for _, a := range sorted {
 		var err error
 		if reverts := a.RevertsActionID(); reverts != nil {
-			err = s.Revert(a.Id(), *reverts)
+			err = s.Revert(a.ID(), *reverts)
 		} else {
-			err = s.Push(a.Id(), state(a))
+			err = s.Push(a.ID(), state(a))
 		}
 		if err != nil {
 			return nil, err

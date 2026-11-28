@@ -18,7 +18,7 @@ func NewFaculty(id uuid.UUID, name string, deletedAt *time.Time) *Faculty {
 	return &Faculty{id: id, name: strings.TrimSpace(name), deletedAt: deletedAt}
 }
 
-func (d *Faculty) SetId(id uuid.UUID) {
+func (d *Faculty) SetID(id uuid.UUID) {
 	d.id = id
 }
 
@@ -35,7 +35,7 @@ func (d *Faculty) SetName(name string) {
 	d.name = strings.TrimSpace(name)
 }
 
-func (d Faculty) Id() uuid.UUID {
+func (d Faculty) ID() uuid.UUID {
 	return d.id
 }
 
@@ -57,7 +57,7 @@ func NewFacultyAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID
 	return &FacultyAction{id: id, actorName: actorName, revertsActionID: revertsActionID, disciplineID: disciplineID, newName: newName, newDeletedAt: newDeletedAt}
 }
 
-func (d FacultyAction) Id() uuid.UUID {
+func (d FacultyAction) ID() uuid.UUID {
 	return d.id
 }
 

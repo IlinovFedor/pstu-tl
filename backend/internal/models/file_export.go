@@ -15,7 +15,7 @@ func (f *FileExport) SetDeletedAt(deletedAt *time.Time) {
 	f.deletedAt = deletedAt
 }
 
-func (f FileExport) Id() uuid.UUID {
+func (f FileExport) ID() uuid.UUID {
 	return f.id
 }
 
@@ -55,7 +55,7 @@ func (f FileExportAction) ActorName() string {
 	return f.actorName
 }
 
-func (f FileExportAction) Id() uuid.UUID {
+func (f FileExportAction) ID() uuid.UUID {
 	return f.id
 }
 

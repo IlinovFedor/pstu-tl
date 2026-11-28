@@ -54,7 +54,7 @@ func (f *FileImport) SetDeletedAt(deletedAt *time.Time) {
 	f.deletedAt = deletedAt
 }
 
-func (f FileImport) Id() uuid.UUID {
+func (f FileImport) ID() uuid.UUID {
 	return f.id
 }
 
@@ -90,7 +90,7 @@ type FileImportAction struct {
 	newDeletedAt    *time.Time
 }
 
-func (f FileImportAction) Id() uuid.UUID {
+func (f FileImportAction) ID() uuid.UUID {
 	return f.id
 }
 

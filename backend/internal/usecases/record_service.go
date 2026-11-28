@@ -59,7 +59,7 @@ func (s *RecordService) CreateRecord(ctx context.Context, yearName int, data mod
 		if err != nil {
 			return err
 		}
-		return s.recordsRepo.InsertRecords(ctx, []*models.Record{record}, op.Id())
+		return s.recordsRepo.InsertRecords(ctx, []*models.Record{record}, op.ID())
 	})
 	if err != nil {
 		return nil, err
@@ -114,7 +114,7 @@ func (s *RecordService) change(ctx context.Context, id uuid.UUID, apply func(mod
 		if err != nil {
 			return err
 		}
-		action := models.NewRecordAction(uuid.NewV7(), op.Id(), id, nil, data)
+		action := models.NewRecordAction(uuid.NewV7(), op.ID(), id, nil, data)
 		if err := s.recordsRepo.ApplyRecordActions(ctx, []*models.RecordAction{action}); err != nil {
 			return err
 		}
@@ -164,10 +164,10 @@ func (s *RecordService) RevertOperation(ctx context.Context, operationID uuid.UU
 			if err != nil {
 				return err
 			}
-			if !stack.IsOnTop(a.Id()) {
+			if !stack.IsOnTop(a.ID()) {
 				return fmt.Errorf("%w: record %v was changed after operation %v", models.ErrCannotRevertAction, a.RecordID(), operationID)
 			}
-			data, ok, err := stack.StateBefore(a.Id())
+			data, ok, err := stack.StateBefore(a.ID())
 			if err != nil {
 				return err
 			}
@@ -177,7 +177,7 @@ func (s *RecordService) RevertOperation(ctx context.Context, operationID uuid.UU
 				now := time.Now()
 				data.SetDeletedAt(&now)
 			}
-			id := a.Id()
+			id := a.ID()
 			reverts = append(reverts, models.NewRecordAction(uuid.NewV7(), revertOpID, a.RecordID(), &id, data))
 		}
 

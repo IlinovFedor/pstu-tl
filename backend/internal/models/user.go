@@ -17,12 +17,12 @@ type User struct {
 	name                string
 	passwordHash        string
 	role                UserRole
-	associatedTeacherId *uuid.UUID
+	associatedTeacherID *uuid.UUID
 }
 
-func NewUser(name string, passwordHash string, role UserRole, associatedTeacherId *uuid.UUID) *User {
+func NewUser(name string, passwordHash string, role UserRole, associatedTeacherID *uuid.UUID) *User {
 	name = strings.ToLower(name)
-	return &User{name: strings.TrimSpace(name), passwordHash: passwordHash, role: role, associatedTeacherId: associatedTeacherId}
+	return &User{name: strings.TrimSpace(name), passwordHash: passwordHash, role: role, associatedTeacherID: associatedTeacherID}
 }
 
 func (u *User) PasswordHash() string {
@@ -45,12 +45,12 @@ func (u *User) SetRole(role UserRole) {
 	u.role = role
 }
 
-func (u *User) AssociatedTeacherId() *uuid.UUID {
-	return u.associatedTeacherId
+func (u *User) AssociatedTeacherID() *uuid.UUID {
+	return u.associatedTeacherID
 }
 
-func (u *User) SetAssociatedTeacherId(associatedTeacherId *uuid.UUID) {
-	u.associatedTeacherId = associatedTeacherId
+func (u *User) SetAssociatedTeacherID(associatedTeacherID *uuid.UUID) {
+	u.associatedTeacherID = associatedTeacherID
 }
 
 func (u UserRole) IsAdminOrEditor() bool {

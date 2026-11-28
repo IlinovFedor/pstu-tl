@@ -8,17 +8,17 @@ import (
 
 // TeacherHours тройка: айди преподавателя - количество часов - является ли доп нагрузкой
 type TeacherHours struct {
-	teacherId uuid.UUID
+	teacherID uuid.UUID
 	hours     int
 	isExtra   bool
 }
 
 func NewTeacherHours(teacherID uuid.UUID, hours int, isExtra bool) TeacherHours {
-	return TeacherHours{teacherId: teacherID, hours: hours, isExtra: isExtra}
+	return TeacherHours{teacherID: teacherID, hours: hours, isExtra: isExtra}
 }
 
 func (t TeacherHours) TeacherID() uuid.UUID {
-	return t.teacherId
+	return t.teacherID
 }
 
 func (t TeacherHours) Hours() int {
@@ -48,12 +48,14 @@ func equalTeachersHours(a, b map[RecordType][]TeacherHours) bool {
 type Distribution struct {
 	recordID      uuid.UUID
 	teachersHours map[RecordType][]TeacherHours
-	isError       bool
+	// пользователь вручную отметил запись (например, ошибка в данных УМУ). Хранится в распределении,
+	// потому что его пишут только люди и оно переживает переимпорт
+	flagged bool
 }
 
 // NewDistribution копирует teachersHours и отбрасывает пустые виды
-func NewDistribution(recordID uuid.UUID, teachersHours map[RecordType][]TeacherHours, isError bool) *Distribution {
-	return &Distribution{recordID: recordID, teachersHours: cloneTeachersHours(teachersHours), isError: isError}
+func NewDistribution(recordID uuid.UUID, teachersHours map[RecordType][]TeacherHours, flagged bool) *Distribution {
+	return &Distribution{recordID: recordID, teachersHours: cloneTeachersHours(teachersHours), flagged: flagged}
 }
 
 func (d Distribution) RecordID() uuid.UUID {
@@ -79,13 +81,13 @@ func (d Distribution) HoursOf(t RecordType) int {
 	return total
 }
 
-func (d Distribution) IsError() bool {
-	return d.isError
+func (d Distribution) IsFlagged() bool {
+	return d.flagged
 }
 
 // Equal точное сравнение распределений, порядок преподавателей внутри вида важен
 func (d Distribution) Equal(o Distribution) bool {
-	return d.recordID == o.recordID && d.isError == o.isError && equalTeachersHours(d.teachersHours, o.teachersHours)
+	return d.recordID == o.recordID && d.flagged == o.flagged && equalTeachersHours(d.teachersHours, o.teachersHours)
 }
 
 // DistributionAction изменение распределения записи, состояние после изменения целиком. Append-only.
@@ -96,21 +98,21 @@ type DistributionAction struct {
 	recordID         uuid.UUID
 	revertsActionID  *uuid.UUID
 	newTeachersHours map[RecordType][]TeacherHours
-	newIsError       bool
+	newFlagged       bool
 }
 
-func NewDistributionAction(id uuid.UUID, operationID uuid.UUID, recordID uuid.UUID, revertsActionID *uuid.UUID, newTeachersHours map[RecordType][]TeacherHours, newIsError bool) *DistributionAction {
+func NewDistributionAction(id uuid.UUID, operationID uuid.UUID, recordID uuid.UUID, revertsActionID *uuid.UUID, newTeachersHours map[RecordType][]TeacherHours, newFlagged bool) *DistributionAction {
 	return &DistributionAction{
 		id:               id,
 		operationID:      operationID,
 		recordID:         recordID,
 		revertsActionID:  copyPtr(revertsActionID),
 		newTeachersHours: cloneTeachersHours(newTeachersHours),
-		newIsError:       newIsError,
+		newFlagged:       newFlagged,
 	}
 }
 
-func (d DistributionAction) Id() uuid.UUID {
+func (d DistributionAction) ID() uuid.UUID {
 	return d.id
 }
 
@@ -130,11 +132,11 @@ func (d DistributionAction) NewTeachersHours() map[RecordType][]TeacherHours {
 	return cloneTeachersHours(d.newTeachersHours)
 }
 
-func (d DistributionAction) NewIsError() bool {
-	return d.newIsError
+func (d DistributionAction) NewFlagged() bool {
+	return d.newFlagged
 }
 
 // NewDistribution состояние распределения после действия
 func (d DistributionAction) NewDistribution() Distribution {
-	return *NewDistribution(d.recordID, d.newTeachersHours, d.newIsError)
+	return *NewDistribution(d.recordID, d.newTeachersHours, d.newFlagged)
 }
