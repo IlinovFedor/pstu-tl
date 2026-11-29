@@ -30,11 +30,13 @@ type FileImportService struct {
 	parse func(data []byte, yearName int) (*rnkFile, error)
 }
 
-// ImportFile загружает РНК в год одним LogSet вида Import. При любой ошибке возвращает nil.
+// ImportFile загружает РНК в год. При любой ошибке возвращает nil.
 //
-// Проверка опций и разбор идут до мьютекса года; поиск дубля, upsert справочников, сопоставление,
-// запись файла и записей, сохранение исходника идут под мьютексом в одном LogSet.
-// Если LogSet не записался после сохранения исходника, он удаляется. Распределение не читается и не меняется
+// Одна транзакция, две операции. Справочники и группы идут в LogSet вида Create без года (лента
+// справочников); если ничего нового не создано, этот LogSet не пишется. Файл и записи идут в LogSet
+// вида Import года, поэтому удаление файла откатывает только записи, а справочники остаются.
+// Проверка опций и разбор идут до мьютекса года, остальное под ним. Если транзакция не прошла после
+// сохранения исходника, он удаляется. Распределение не читается и не меняется
 func (f *FileImportService) ImportFile(ctx context.Context,
 	yearID uuid.UUID,
 	opts models.ImportOptions,
@@ -73,7 +75,7 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 
 	fileImport := models.NewFileImport(uuid.NewV7(), yearID, models.NewFileImportData(fileName, file.hash, opts, nil))
 	fileStored := false
-	_, err = inLogSet(ctx, f.transactor, models.LogSetKindImport, &yearID, func(ctx context.Context) error {
+	err = f.transactor.WithTx(ctx, func(ctx context.Context) error {
 		_, errFind := f.fileRepo.GetFileImportByHash(ctx, yearID, file.hash)
 		switch {
 		case errFind == nil:
@@ -82,36 +84,40 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 			return fmt.Errorf("failed to find file import by hash: %w", errFind)
 		}
 
-		rows, groupForms, err := f.resolveRows(ctx, file.rows)
+		rows, groupForms, err := f.resolveCatalogs(ctx, file.rows)
 		if err != nil {
 			return err
 		}
-		records, err := f.recordsRepo.GetRecordsByYear(ctx, yearID, true)
-		if err != nil {
-			return fmt.Errorf("failed to get records: %w", err)
-		}
-		if len(opts.ZeroForms()) > 0 {
-			if err := f.addRecordGroupForms(ctx, records, groupForms); err != nil {
+
+		_, err = inLogSet(ctx, f.transactor, models.LogSetKindImport, &yearID, func(ctx context.Context) error {
+			records, err := f.recordsRepo.GetRecordsByYear(ctx, yearID, true)
+			if err != nil {
+				return fmt.Errorf("failed to get records: %w", err)
+			}
+			if len(opts.ZeroForms()) > 0 {
+				if err := f.addRecordGroupForms(ctx, records, groupForms); err != nil {
+					return err
+				}
+			}
+			plan, err := matchRecords(rows, records, groupForms, opts, time.Now().UTC())
+			if err != nil {
 				return err
 			}
-		}
-		plan, err := matchRecords(rows, records, groupForms, opts, time.Now().UTC())
-		if err != nil {
-			return err
-		}
 
-		if err := f.fileRepo.InsertFileImport(ctx, fileImport); err != nil {
-			return fmt.Errorf("failed to insert file import: %w", err)
-		}
-		if err := f.applyImportPlan(ctx, plan, yearID); err != nil {
-			return err
-		}
+			if err := f.fileRepo.InsertFileImport(ctx, fileImport); err != nil {
+				return fmt.Errorf("failed to insert file import: %w", err)
+			}
+			if err := f.applyImportPlan(ctx, plan, yearID); err != nil {
+				return err
+			}
 
-		fileStored = true // хранилище может оставить файл и при ошибке
-		if err := f.storage.CreateFile(fileImport.ID(), data); err != nil {
-			return fmt.Errorf("%w: %w", models.ErrCannotWriteFile, err)
-		}
-		return nil
+			fileStored = true // хранилище может оставить файл и при ошибке
+			if err := f.storage.CreateFile(fileImport.ID(), data); err != nil {
+				return fmt.Errorf("%w: %w", models.ErrCannotWriteFile, err)
+			}
+			return nil
+		})
+		return err
 	})
 	if err != nil {
 		if fileStored {
@@ -122,6 +128,61 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 		return nil, err
 	}
 	return fileImport, nil
+}
+
+// resolveCatalogs upsert справочников и групп строк в своём LogSet без года. LogSet, в котором
+// ничего не создано, откатывается: найденные сущности логов не пишут, и id в строках остаются верными
+func (f *FileImportService) resolveCatalogs(ctx context.Context, rows []rnkRow) ([]resolvedRow, map[uuid.UUID]models.StudyForm, error) {
+	var resolved []resolvedRow
+	var forms map[uuid.UUID]models.StudyForm
+	logSet := models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindCreate, nil, nil)
+	_, err := f.transactor.WithLogSet(ctx, logSet, func(ctx context.Context) error {
+		var err error
+		resolved, forms, err = f.resolveRows(ctx, rows)
+		if err != nil {
+			return err
+		}
+		created, err := f.catalogsCreated(ctx, logSet.ID())
+		if err != nil {
+			return err
+		}
+		if !created {
+			return errNothingChanged
+		}
+		return nil
+	})
+	if err != nil && !errors.Is(err, errNothingChanged) {
+		return nil, nil, err
+	}
+	return resolved, forms, nil
+}
+
+// catalogsCreated создал ли upsert справочников хоть одну сущность в LogSet logSetID
+func (f *FileImportService) catalogsCreated(ctx context.Context, logSetID uuid.UUID) (bool, error) {
+	counts := []func() (int, error){
+		logCount(ctx, f.facultyRepo, logSetID),
+		logCount(ctx, f.specializationsRepo, logSetID),
+		logCount(ctx, f.departmentRepo, logSetID),
+		logCount(ctx, f.disciplineRepo, logSetID),
+		logCount(ctx, f.groupRepo, logSetID),
+	}
+	for _, count := range counts {
+		n, err := count()
+		if err != nil {
+			return false, err
+		}
+		if n > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func logCount[D any](ctx context.Context, store LogStore[D], logSetID uuid.UUID) func() (int, error) {
+	return func() (int, error) {
+		logs, err := store.GetLogsByLogSet(ctx, logSetID)
+		return len(logs), err
+	}
 }
 
 // importGroupRefs справочники группы РНК, нужные для её upsert

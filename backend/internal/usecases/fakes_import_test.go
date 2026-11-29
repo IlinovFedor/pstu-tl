@@ -28,12 +28,12 @@ func upsertNamed[D interface{ Name() string }, M any](
 		if ok {
 			d = t.rows[id]
 		} else {
+			// лог пишется только для созданных, как INSERT ... ON CONFLICT DO NOTHING
 			id = uuid.NewV7()
 			byName[d.Name()] = id
-		}
-		// upsert пишет лог, даже если ничего не изменилось
-		if err := t.write(ctx, id, d); err != nil {
-			return nil, err
+			if err := t.write(ctx, id, d); err != nil {
+				return nil, err
+			}
 		}
 		res = append(res, build(id, d))
 	}
@@ -120,9 +120,9 @@ func (f *fakeImportGroupRepo) UpsertGroups(ctx context.Context, items []*models.
 		} else {
 			id = uuid.NewV7()
 			byKey[fakeGroupKey(d)] = id
-		}
-		if err := f.write(ctx, id, d); err != nil {
-			return nil, err
+			if err := f.write(ctx, id, d); err != nil {
+				return nil, err
+			}
 		}
 		res = append(res, *models.NewGroup(id, d))
 	}

@@ -192,13 +192,16 @@ func TestImportFile_Scenario1Plus0(t *testing.T) {
 	})
 }
 
-func TestImportFile_OneLogSet(t *testing.T) {
+// Справочники идут в LogSet без года, файл и записи в LogSet импорта года
+func TestImportFile_LogSets(t *testing.T) {
 	e := newImpEnv()
-	fi := e.impMustImport(t, "общий", impReplace, impRow(1, "Дисциплина", impFullTimeGroup, [2]int{1, 0}, models.RecordTypeLab, 36))
+	row := impRow(1, "Дисциплина", impFullTimeGroup, [2]int{1, 0}, models.RecordTypeLab, 36)
+	fi := e.impMustImport(t, "общий", impReplace, row)
+
 	sets, err := e.f.logSets.GetLogSets(e.ctx, &e.yearID)
 	must(t, err)
 	if len(sets) != 1 || sets[0].Kind() != models.LogSetKindImport {
-		t.Fatalf("import must be one log set of kind Import, got %+v", sets)
+		t.Fatalf("year feed must have one Import log set, got %+v", sets)
 	}
 	history, err := e.svc.GetHistory(e.ctx, fi.ID())
 	must(t, err)
@@ -208,8 +211,63 @@ func TestImportFile_OneLogSet(t *testing.T) {
 	if logs, _ := e.f.records.GetLogsByLogSet(e.ctx, sets[0].ID()); len(logs) != 1 {
 		t.Fatalf("want one record log, got %d", len(logs))
 	}
+	if logs, _ := e.f.disciplines.GetLogsByLogSet(e.ctx, sets[0].ID()); len(logs) != 0 {
+		t.Fatal("catalogs must not be in the import log set")
+	}
+
+	catalogs, err := e.f.logSets.GetLogSets(e.ctx, nil)
+	must(t, err)
+	if len(catalogs) != 1 || catalogs[0].Kind() != models.LogSetKindCreate || compareUUID(catalogs[0].ID(), sets[0].ID()) >= 0 {
+		t.Fatalf("catalogs must be one Create log set without year before the import, got %+v", catalogs)
+	}
+	for name, n := range map[string]int{
+		"faculties":       len(e.f.faculties.logs),
+		"specializations": len(e.f.specializations.logs),
+		"disciplines":     len(e.f.disciplines.logs),
+		"groups":          len(e.f.groups.logs),
+	} {
+		if n != 1 {
+			t.Fatalf("%s: want one creation log, got %d", name, n)
+		}
+	}
 	if len(e.f.distributions.logs) != 0 {
 		t.Fatal("import must not touch distribution")
+	}
+
+	// известные справочники: LogSet справочников не пишется
+	e.impMustImport(t, "прирост", impIncrement, row)
+	if catalogs, _ := e.f.logSets.GetLogSets(e.ctx, nil); len(catalogs) != 1 {
+		t.Fatalf("import without new catalogs must not write a catalog log set, got %d", len(catalogs))
+	}
+	if len(e.f.disciplines.logs) != 1 || len(e.f.groups.logs) != 1 {
+		t.Fatal("found catalogs must not be logged")
+	}
+
+	// удаление файла справочники не трогает
+	_, err = e.svc.DeleteFile(e.ctx, fi.ID())
+	must(t, err)
+	impCheckRecord(t, e.impRecordOf(t, "Дисциплина"), true, models.RecordTypeLab, 72)
+	for id, d := range e.f.disciplines.rows {
+		if d.DeletedAt() != nil {
+			t.Fatalf("discipline %v must stay live", id)
+		}
+	}
+	for id, d := range e.f.groups.rows {
+		if d.DeletedAt() != nil {
+			t.Fatalf("group %v must stay live", id)
+		}
+	}
+}
+
+// Ошибка импорта откатывает и справочники: транзакция одна
+func TestImportFile_FailureRollsBackCatalogs(t *testing.T) {
+	e := newImpEnv()
+	minus := impRow(9, "Без базы", impFullTimeGroup, [2]int{-1, 0}, models.RecordTypeLab, -18)
+	if _, err := e.impImport("прирост", impIncrement, minus); !errors.Is(err, ErrDecrementWithoutBase) {
+		t.Fatalf("want ErrDecrementWithoutBase, got %v", err)
+	}
+	if len(e.f.disciplines.rows) != 0 || len(e.f.faculties.rows) != 0 || len(e.f.fakes.logSets.sets) != 0 {
+		t.Fatal("failed import must not leave catalogs or log sets")
 	}
 }
 
@@ -368,7 +426,8 @@ func TestImportFile_DeleteIntoTakenKey(t *testing.T) {
 func (e *impEnv) impCheckNothingWritten(t *testing.T) {
 	t.Helper()
 	if len(e.f.records.rows) != 0 || len(e.f.records.logs) != 0 || len(e.f.fileImports.rows) != 0 ||
-		len(e.f.fakes.logSets.sets) != 0 || len(e.f.storage.files) != 0 || len(e.f.groups.rows) != 0 {
+		len(e.f.fakes.logSets.sets) != 0 || len(e.f.storage.files) != 0 || len(e.f.groups.rows) != 0 ||
+		len(e.f.disciplines.rows) != 0 {
 		t.Fatalf("failed import must leave nothing: records %d, files %d, log sets %d, stored %d, groups %d",
 			len(e.f.records.rows), len(e.f.fileImports.rows), len(e.f.fakes.logSets.sets),
 			len(e.f.storage.files), len(e.f.groups.rows))
@@ -462,7 +521,8 @@ func TestImportFile_Errors(t *testing.T) {
 			t.Fatalf("want ErrPlanBelowZero, got %v, %v", fi, err)
 		}
 		impCheckRecord(t, e.impRecordOf(t, "Дисциплина"), false, models.RecordTypeLab, 36)
-		if len(e.f.fileImports.rows) != 1 || len(e.f.fakes.logSets.sets) != 1 {
+		// справочники и импорт первого файла
+		if len(e.f.fileImports.rows) != 1 || len(e.f.fakes.logSets.sets) != 2 {
 			t.Fatalf("failed increment must not be written")
 		}
 	})

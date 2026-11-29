@@ -13,7 +13,9 @@ type Transactor interface {
 	// WithLogSet выполняет fn в транзакции одной операции. Вставляет logSet, ставит ему actorID текущего
 	// пользователя из ctx и делает его текущим для триггеров (SET LOCAL app.log_set_id). Каждая запись
 	// в таблицы состояния внутри fn получает Log этого LogSet; запись вне WithLogSet и повторная запись
-	// одной сущности в одном LogSet - ошибка. Возвращает сохранённый LogSet
+	// одной сущности в одном LogSet - ошибка. Возвращает сохранённый LogSet.
+	// Внутри WithTx работает в его транзакции через savepoint: ошибка fn откатывает только этот LogSet
+	// и его записи, а следующий WithLogSet в той же транзакции делает текущим свой LogSet
 	WithLogSet(ctx context.Context, logSet *models.LogSet, fn func(ctx context.Context) error) (*models.LogSet, error)
 }
 
@@ -54,7 +56,9 @@ type CalculationRepository interface {
 type DisciplineRepository interface {
 	LogStore[models.DisciplineData]
 	InsertDiscipline(ctx context.Context, discipline *models.Discipline) error
-	// UpsertDisciplines ищет дисциплины по имени, отсутствующие создаёт. Результаты в порядке входных данных
+	// UpsertDisciplines ищет дисциплины по имени, отсутствующие создаёт. Результаты в порядке входных данных. Лог пишется только
+	// для созданных: найденные не перезаписываются (INSERT ... ON CONFLICT DO NOTHING), так что upsert без
+	// новых сущностей логов не оставляет
 	UpsertDisciplines(ctx context.Context, disciplines []*models.Discipline) ([]models.Discipline, error)
 	// GetDiscipline возвращает models.ErrUnknownDiscipline, если дисциплины нет
 	GetDiscipline(ctx context.Context, id uuid.UUID) (*models.Discipline, error)
@@ -67,7 +71,9 @@ type DisciplineRepository interface {
 type SpecializationRepository interface {
 	LogStore[models.SpecializationData]
 	InsertSpecialization(ctx context.Context, specialization *models.Specialization) error
-	// UpsertSpecializations ищет специальности по имени, отсутствующие создаёт. Результаты в порядке входных данных
+	// UpsertSpecializations ищет специальности по имени, отсутствующие создаёт. Результаты в порядке входных данных. Лог пишется только
+	// для созданных: найденные не перезаписываются (INSERT ... ON CONFLICT DO NOTHING), так что upsert без
+	// новых сущностей логов не оставляет
 	UpsertSpecializations(ctx context.Context, specializations []*models.Specialization) ([]models.Specialization, error)
 	// GetSpecialization возвращает models.ErrUnknownSpecialization, если специальности нет
 	GetSpecialization(ctx context.Context, id uuid.UUID) (*models.Specialization, error)
@@ -80,7 +86,9 @@ type SpecializationRepository interface {
 type FacultyRepository interface {
 	LogStore[models.FacultyData]
 	InsertFaculty(ctx context.Context, faculty *models.Faculty) error
-	// UpsertFaculties ищет факультеты по имени, отсутствующие создаёт. Результаты в порядке входных данных
+	// UpsertFaculties ищет факультеты по имени, отсутствующие создаёт. Результаты в порядке входных данных. Лог пишется только
+	// для созданных: найденные не перезаписываются (INSERT ... ON CONFLICT DO NOTHING), так что upsert без
+	// новых сущностей логов не оставляет
 	UpsertFaculties(ctx context.Context, faculties []*models.Faculty) ([]models.Faculty, error)
 	// GetFaculty возвращает models.ErrUnknownFaculty, если факультета нет
 	GetFaculty(ctx context.Context, id uuid.UUID) (*models.Faculty, error)
@@ -91,7 +99,9 @@ type FacultyRepository interface {
 type DepartmentRepository interface {
 	LogStore[models.DepartmentData]
 	InsertDepartment(ctx context.Context, department *models.Department) error
-	// UpsertDepartments ищет кафедры по имени, отсутствующие создаёт. Результаты в порядке входных данных
+	// UpsertDepartments ищет кафедры по имени, отсутствующие создаёт. Результаты в порядке входных данных. Лог пишется только
+	// для созданных: найденные не перезаписываются (INSERT ... ON CONFLICT DO NOTHING), так что upsert без
+	// новых сущностей логов не оставляет
 	UpsertDepartments(ctx context.Context, departments []*models.Department) ([]models.Department, error)
 	// GetDepartment возвращает models.ErrUnknownDepartment, если кафедры нет
 	GetDepartment(ctx context.Context, id uuid.UUID) (*models.Department, error)
@@ -103,7 +113,9 @@ type GroupRepository interface {
 	LogStore[models.GroupData]
 	InsertGroup(ctx context.Context, group *models.Group) error
 	// UpsertGroups ищет группы по ключу, отсутствующие создаёт. Ключ студентов: (факультет, специальность,
-	// год, номер, тип), аспирантов: (программа, кафедра, СНР, год набора). Результаты в порядке входных данных
+	// год, номер, тип), аспирантов: (программа, кафедра, СНР, год набора). Результаты в порядке входных данных. Лог пишется только
+	// для созданных: найденные не перезаписываются (INSERT ... ON CONFLICT DO NOTHING), так что upsert без
+	// новых сущностей логов не оставляет
 	UpsertGroups(ctx context.Context, groups []*models.Group) ([]models.Group, error)
 	// GetGroup возвращает models.ErrUnknownGroup, если группы нет
 	GetGroup(ctx context.Context, id uuid.UUID) (*models.Group, error)

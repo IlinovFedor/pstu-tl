@@ -216,17 +216,18 @@ func TestDistribution_SetBatchRevert(t *testing.T) {
 	}
 }
 
-// importFile имитирует импорт: файл, факультет и запись в одном LogSet
+// importFile имитирует импорт: факультет в LogSet справочников без года, файл и запись в LogSet импорта
 func (e *testEnv) importFile(t *testing.T) (file *models.FileImport, faculty *models.Faculty, record *models.Record) {
 	t.Helper()
 	file = models.NewFileImport(uuid.NewV7(), e.yearID, models.NewFileImportData("rnk.xlsx", "hash", models.NewImportOptions(models.ImportModeReplace, nil), nil))
 	faculty = models.NewFaculty(uuid.NewV7(), models.NewFacultyData("этф", nil))
 	record = models.NewRecord(uuid.NewV7(), e.yearID, testRecordData(10))
-	_, err := inLogSet(context.Background(), e.f.tx, models.LogSetKindImport, &e.yearID, func(ctx context.Context) error {
+	_, err := inLogSet(context.Background(), e.f.tx, models.LogSetKindCreate, nil, func(ctx context.Context) error {
+		return e.f.faculties.InsertFaculty(ctx, faculty)
+	})
+	must(t, err)
+	_, err = inLogSet(context.Background(), e.f.tx, models.LogSetKindImport, &e.yearID, func(ctx context.Context) error {
 		if err := e.f.fileImports.InsertFileImport(ctx, file); err != nil {
-			return err
-		}
-		if err := e.f.faculties.InsertFaculty(ctx, faculty); err != nil {
 			return err
 		}
 		return e.f.records.InsertRecords(ctx, []*models.Record{record})
@@ -249,8 +250,11 @@ func TestFile_DeleteAndRestore(t *testing.T) {
 	}
 	got, _ := e.records.GetRecord(ctx, record.ID())
 	fi, _ := e.f.fileImports.GetFileImport(ctx, file.ID())
-	if got.DeletedAt() == nil || got.LaborHours() != 20 || fi.DeletedAt() == nil || e.f.faculties.rows[faculty.ID()].DeletedAt() == nil {
-		t.Fatal("file delete must soft delete the file and everything it created, keeping later edits")
+	if got.DeletedAt() == nil || got.LaborHours() != 20 || fi.DeletedAt() == nil {
+		t.Fatal("file delete must soft delete the file and records it created, keeping later edits")
+	}
+	if e.f.faculties.rows[faculty.ID()].DeletedAt() != nil {
+		t.Fatal("file delete must not touch catalogs: they are in their own log set")
 	}
 	if _, err := e.logSets.DeleteFile(ctx, file.ID()); !errors.Is(err, models.ErrBadRequest) {
 		t.Fatalf("double delete: %v", err)
