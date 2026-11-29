@@ -1,7 +1,6 @@
 package models
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -37,42 +36,6 @@ var RecordTypes = []RecordType{
 	RecordTypeThesisReview, RecordTypeResearchWork, RecordTypeResearchWorkReview,
 }
 
-var recordTypeNames = map[RecordType]string{
-	RecordTypeLecture:            "лекций",
-	RecordTypePractice:           "практик",
-	RecordTypeKsr:                "кср",
-	RecordTypeLab:                "лаборат.",
-	RecordTypeExam:               "экзамены",
-	RecordTypePass:               "зачеты",
-	RecordTypeCourseWork:         "кр и кп",
-	RecordTypeControlWork:        "контр. раб.",
-	RecordTypeStudyPractice:      "уч. прак.",
-	RecordTypeThesis:             "вкр",
-	RecordTypeGek:                "гэк",
-	RecordTypeThesisReview:       "рец. вкр",
-	RecordTypeResearchWork:       "нкр",
-	RecordTypeResearchWorkReview: "рец. нкр",
-}
-
-// NewRecordType разбирает заголовок колонки часов РНК: регистр и повторные пробелы не важны
-func NewRecordType(name string) (RecordType, error) {
-	name = strings.Join(strings.Fields(strings.ToLower(name)), " ")
-	for t, n := range recordTypeNames {
-		if n == name {
-			return t, nil
-		}
-	}
-	return 0, ErrUnexpectedRecordType
-}
-
-// String заголовок колонки РНК в нижнем регистре
-func (r RecordType) String() (string, error) {
-	if n, ok := recordTypeNames[r]; ok {
-		return n, nil
-	}
-	return "", ErrUnexpectedRecordType
-}
-
 // WorkType значение колонки «Тип» РНК. Сокращения не расшифровываются
 type WorkType int
 
@@ -91,40 +54,6 @@ const (
 	WorkTypePractices                    // Практики
 )
 
-var workTypeNames = map[WorkType]string{
-	WorkTypeNone:         "",
-	WorkTypeDisciplines:  "Дисциплины (модули)",
-	WorkTypeDisciplinesV: "Дисциплины (модули)в",
-	WorkTypeP:            "П",
-	WorkTypePV:           "Пв",
-	WorkTypeMiEN:         "МиЕН",
-	WorkTypeMiENV:        "МиЕНв",
-	WorkTypePiNIR:        "ПиНИР",
-	WorkTypeM:            "М",
-	WorkTypeU:            "У",
-	WorkTypeResearch:     "Научные исследования",
-	WorkTypePractices:    "Практики",
-}
-
-// NewWorkTypeFromString разбирает колонку «Тип»: регистр важен, повторные пробелы нет
-func NewWorkTypeFromString(s string) (WorkType, error) {
-	s = strings.Join(strings.Fields(s), " ")
-	for t, n := range workTypeNames {
-		if n == s {
-			return t, nil
-		}
-	}
-	return 0, ErrUnexpectedWorkType
-}
-
-// String значение колонки «Тип» как в РНК
-func (w WorkType) String() (string, error) {
-	if n, ok := workTypeNames[w]; ok {
-		return n, nil
-	}
-	return "", ErrUnexpectedWorkType
-}
-
 // SubgroupType тип подгруппы: 0 - обе, 1 - первая, 2 - вторая
 type SubgroupType int
 
@@ -134,25 +63,25 @@ const (
 	SubgroupTypeSecond
 )
 
-// GroupsSubgroups пара группа - номер подгруппы
-type GroupsSubgroups struct {
-	subgroupId             uuid.UUID
-	subgroupSequenceNumber SubgroupType
+// GroupSubgroup пара группа - номер подгруппы
+type GroupSubgroup struct {
+	groupID  uuid.UUID
+	subgroup SubgroupType
 }
 
-func NewGroupsSubgroups(groupID uuid.UUID, subgroup SubgroupType) GroupsSubgroups {
-	return GroupsSubgroups{subgroupId: groupID, subgroupSequenceNumber: subgroup}
+func NewGroupSubgroup(groupID uuid.UUID, subgroup SubgroupType) GroupSubgroup {
+	return GroupSubgroup{groupID: groupID, subgroup: subgroup}
 }
 
-func (g GroupsSubgroups) GroupID() uuid.UUID {
-	return g.subgroupId
+func (g GroupSubgroup) GroupID() uuid.UUID {
+	return g.groupID
 }
 
-func (g GroupsSubgroups) Subgroup() SubgroupType {
-	return g.subgroupSequenceNumber
+func (g GroupSubgroup) Subgroup() SubgroupType {
+	return g.subgroup
 }
 
-// Term семестр. Строковое представление совпадает со строкой семестра в РНК
+// Term семестр
 type Term int
 
 const (
@@ -160,54 +89,32 @@ const (
 	TermSecond
 )
 
-// NewTermFromString разбирает строку семестра РНК: `1й семестр`, `2й семестр`
-func NewTermFromString(s string) (Term, error) {
-	s = strings.Join(strings.Fields(strings.ToLower(s)), " ")
-	switch s {
-	case "1й семестр":
-		return TermFirst, nil
-	case "2й семестр":
-		return TermSecond, nil
-	default:
-		return 0, ErrUnexpectedTerm
-	}
-}
-
-func (t Term) String() string {
-	switch t {
-	case TermFirst:
-		return "1й семестр"
-	case TermSecond:
-		return "2й семестр"
-	default:
-		return fmt.Sprintf("Term(%d)", int(t))
-	}
-}
+type number interface{ ~int | ~float64 }
 
 // BudgetContract пара значений бюджет + контракт (студенты, ставки, почасовые часы)
-type BudgetContract struct {
-	budget   float64
-	contract float64
+type BudgetContract[T number] struct {
+	budget   T
+	contract T
 }
 
-func NewBudgetContract(budget float64, contract float64) BudgetContract {
-	return BudgetContract{budget: budget, contract: contract}
+func NewBudgetContract[T number](budget, contract T) BudgetContract[T] {
+	return BudgetContract[T]{budget: budget, contract: contract}
 }
 
-func (b BudgetContract) Budget() float64 {
+func (b BudgetContract[T]) Budget() T {
 	return b.budget
 }
 
-func (b BudgetContract) Contract() float64 {
+func (b BudgetContract[T]) Contract() T {
 	return b.contract
 }
 
-func (b BudgetContract) Total() float64 {
+func (b BudgetContract[T]) Total() T {
 	return b.budget + b.contract
 }
 
-func (b BudgetContract) Add(o BudgetContract) BudgetContract {
-	return BudgetContract{budget: b.budget + o.budget, contract: b.contract + o.contract}
+func (b BudgetContract[T]) Add(o BudgetContract[T]) BudgetContract[T] {
+	return BudgetContract[T]{budget: b.budget + o.budget, contract: b.contract + o.contract}
 }
 
 // addOptional складывает необязательные значения: nil считается нулём, но с обеих сторон nil остаётся nil
@@ -230,15 +137,15 @@ func addOptional[T any](a, b *T, add func(T, T) T) *T {
 
 // Plan план строки РНК: студенты, часы по видам и ставки. В приросте все значения со знаком
 type Plan struct {
-	students    BudgetContract
-	hours       map[RecordType]int // только ненулевые
-	rates       *BudgetContract    // nil в почасовом фонде и у заочников с рублями
-	hourlyHours *BudgetContract    // только «ИГА (почасовой фонд)»
-	costRub     *int               // прирост заочников с рублями
+	students    BudgetContract[int]
+	hours       map[RecordType]int       // только ненулевые
+	rates       *BudgetContract[float64] // nil в почасовом фонде и у заочников с рублями
+	hourlyHours *BudgetContract[int]     // только «ИГА (почасовой фонд)»
+	costRub     *int                     // прирост заочников с рублями
 }
 
 // NewPlan копирует hours и отбрасывает нулевые часы
-func NewPlan(students BudgetContract, hours map[RecordType]int, rates *BudgetContract, hourlyHours *BudgetContract, costRub *int) Plan {
+func NewPlan(students BudgetContract[int], hours map[RecordType]int, rates *BudgetContract[float64], hourlyHours *BudgetContract[int], costRub *int) Plan {
 	h := make(map[RecordType]int, len(hours))
 	for t, v := range hours {
 		if v != 0 {
@@ -256,7 +163,7 @@ func copyPtr[T any](p *T) *T {
 	return &v
 }
 
-func (p Plan) Students() BudgetContract {
+func (p Plan) Students() BudgetContract[int] {
 	return p.students
 }
 
@@ -279,11 +186,11 @@ func (p Plan) TotalHours() int {
 	return total
 }
 
-func (p Plan) Rates() *BudgetContract {
+func (p Plan) Rates() *BudgetContract[float64] {
 	return copyPtr(p.rates)
 }
 
-func (p Plan) HourlyHours() *BudgetContract {
+func (p Plan) HourlyHours() *BudgetContract[int] {
 	return copyPtr(p.hourlyHours)
 }
 
@@ -306,8 +213,8 @@ func (p Plan) Add(o Plan) Plan {
 	return Plan{
 		students:    p.students.Add(o.students),
 		hours:       hours,
-		rates:       addOptional(p.rates, o.rates, BudgetContract.Add),
-		hourlyHours: addOptional(p.hourlyHours, o.hourlyHours, BudgetContract.Add),
+		rates:       addOptional(p.rates, o.rates, BudgetContract[float64].Add),
+		hourlyHours: addOptional(p.hourlyHours, o.hourlyHours, BudgetContract[int].Add),
 		costRub:     addOptional(p.costRub, o.costRub, func(a, b int) int { return a + b }),
 	}
 }
@@ -339,22 +246,20 @@ func equalPtr[T comparable](a, b *T) bool {
 	return *a == *b
 }
 
-// RecordData состояние строки РНК. Целиком хранится в каждом RecordAction
+// RecordData состояние строки РНК
 type RecordData struct {
 	term         Term
-	section      string // подраздел РНК, часть ключа
 	disciplineID uuid.UUID
-	groups       []GroupsSubgroups // из РНК подгруппа всегда Both
+	groups       []GroupSubgroup // из РНК подгруппа всегда Both
 	workType     WorkType
 	laborHours   int
 	plan         Plan
 	deletedAt    *time.Time
 }
 
-func NewRecordData(term Term, section string, disciplineID uuid.UUID, groups []GroupsSubgroups, workType WorkType, laborHours int, plan Plan, deletedAt *time.Time) RecordData {
+func NewRecordData(term Term, disciplineID uuid.UUID, groups []GroupSubgroup, workType WorkType, laborHours int, plan Plan, deletedAt *time.Time) RecordData {
 	return RecordData{
 		term:         term,
-		section:      strings.Join(strings.Fields(section), " "),
 		disciplineID: disciplineID,
 		groups:       slices.Clone(groups),
 		workType:     workType,
@@ -368,15 +273,11 @@ func (r RecordData) Term() Term {
 	return r.term
 }
 
-func (r RecordData) Section() string {
-	return r.section
-}
-
 func (r RecordData) DisciplineID() uuid.UUID {
 	return r.disciplineID
 }
 
-func (r RecordData) Groups() []GroupsSubgroups {
+func (r RecordData) Groups() []GroupSubgroup {
 	return slices.Clone(r.groups)
 }
 
@@ -404,12 +305,11 @@ func (r *RecordData) SetDeletedAt(deletedAt *time.Time) {
 	r.deletedAt = copyPtr(deletedAt)
 }
 
-// RecordKey ключ записи: семестр + подраздел + дисциплина + набор групп + тип + труд.
+// RecordKey ключ записи: семестр + дисциплина + набор групп + тип + труд.
 // Уникален в учебном году среди живых и удалённых записей; год в ключ не входит. Студенты не входят:
 // они меняются (прирост, новая версия РНК), а запись остаётся той же
 type RecordKey struct {
 	term         Term
-	section      string // нижний регистр, повторные пробелы схлопнуты
 	disciplineID uuid.UUID
 	groups       string // отсортированные пары группа/подгруппа без повторов
 	workType     WorkType
@@ -426,7 +326,6 @@ func (r RecordData) Key() RecordKey {
 	parts = slices.Compact(parts)
 	return RecordKey{
 		term:         r.term,
-		section:      strings.ToLower(strings.Join(strings.Fields(r.section), " ")),
 		disciplineID: r.disciplineID,
 		groups:       strings.Join(parts, ","),
 		workType:     r.workType,
@@ -436,25 +335,25 @@ func (r RecordData) Key() RecordKey {
 
 // Record строка РНК в учебном году
 type Record struct {
-	id       uuid.UUID
-	yearName int
+	id     uuid.UUID
+	yearID uuid.UUID
 	RecordData
 }
 
-func NewRecord(id uuid.UUID, yearName int, data RecordData) *Record {
-	return &Record{id: id, yearName: yearName, RecordData: data}
+func NewRecord(id uuid.UUID, yearID uuid.UUID, data RecordData) *Record {
+	return &Record{id: id, yearID: yearID, RecordData: data}
 }
 
-func (r Record) Id() uuid.UUID {
+func (r Record) ID() uuid.UUID {
 	return r.id
 }
 
-func (r *Record) SetId(id uuid.UUID) {
+func (r *Record) SetID(id uuid.UUID) {
 	r.id = id
 }
 
-func (r Record) YearName() int {
-	return r.yearName
+func (r Record) YearID() uuid.UUID {
+	return r.yearID
 }
 
 // Data текущее состояние записи
@@ -464,95 +363,4 @@ func (r Record) Data() RecordData {
 
 func (r *Record) SetData(data RecordData) {
 	r.RecordData = data
-}
-
-// OperationKind вид операции: всё, что меняет записи или распределение
-type OperationKind int
-
-const (
-	OperationKindImport      OperationKind = iota // импорт файла
-	OperationKindFileDelete                       // удаление файла
-	OperationKindFileRestore                      // восстановление файла
-	OperationKindEdit                             // правка человеком
-	OperationKindBatchEdit                        // массовая правка
-	OperationKindRevert                           // откат операции человека
-)
-
-// Operation одно изменение. Все его RecordAction и DistributionAction ссылаются на него,
-// откат идёт по операции целиком
-type Operation struct {
-	id                 uuid.UUID // v7, задаёт порядок
-	yearName           int
-	actorName          string
-	kind               OperationKind
-	fileID             *uuid.UUID // импорт, удаление и восстановление файла
-	revertsOperationID *uuid.UUID // откат, удаление и восстановление файла
-}
-
-// NewOperation создаёт операцию; actorName ставит репозиторий при вставке, сервисы передают пустую строку
-func NewOperation(id uuid.UUID, yearName int, actorName string, kind OperationKind, fileID *uuid.UUID, revertsOperationID *uuid.UUID) *Operation {
-	return &Operation{id: id, yearName: yearName, actorName: actorName, kind: kind, fileID: copyPtr(fileID), revertsOperationID: copyPtr(revertsOperationID)}
-}
-
-func (o Operation) Id() uuid.UUID {
-	return o.id
-}
-
-func (o Operation) YearName() int {
-	return o.yearName
-}
-
-func (o Operation) ActorName() string {
-	return o.actorName
-}
-
-func (o Operation) Kind() OperationKind {
-	return o.kind
-}
-
-func (o Operation) FileID() *uuid.UUID {
-	return copyPtr(o.fileID)
-}
-
-func (o Operation) RevertsOperationID() *uuid.UUID {
-	return copyPtr(o.revertsOperationID)
-}
-
-// IsHuman операция человека: её можно откатить через RecordService / DistributionService
-func (o Operation) IsHuman() bool {
-	return o.kind == OperationKindEdit || o.kind == OperationKindBatchEdit || o.kind == OperationKindRevert
-}
-
-// RecordAction изменение записи, состояние после изменения целиком. Append-only.
-// revertsActionID задан у действий, которые откатывают другое действие этой же записи
-type RecordAction struct {
-	id              uuid.UUID
-	operationID     uuid.UUID
-	recordID        uuid.UUID
-	revertsActionID *uuid.UUID
-	newData         RecordData
-}
-
-func NewRecordAction(id uuid.UUID, operationID uuid.UUID, recordID uuid.UUID, revertsActionID *uuid.UUID, newData RecordData) *RecordAction {
-	return &RecordAction{id: id, operationID: operationID, recordID: recordID, revertsActionID: copyPtr(revertsActionID), newData: newData}
-}
-
-func (r RecordAction) Id() uuid.UUID {
-	return r.id
-}
-
-func (r RecordAction) OperationID() uuid.UUID {
-	return r.operationID
-}
-
-func (r RecordAction) RecordID() uuid.UUID {
-	return r.recordID
-}
-
-func (r RecordAction) RevertsActionID() *uuid.UUID {
-	return copyPtr(r.revertsActionID)
-}
-
-func (r RecordAction) NewData() RecordData {
-	return r.newData
 }

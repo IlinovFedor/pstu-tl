@@ -5,60 +5,41 @@ import (
 	"uuid"
 )
 
-type FileReport struct {
-	id        uuid.UUID
-	deletedAt *time.Time
+// FileReportData состояние файла индивидуальной нагрузки
+type FileReportData struct {
 	teacherID uuid.UUID
+	deletedAt *time.Time
 }
 
-func (f *FileReport) SetDeletedAt(deletedAt *time.Time) {
-	f.deletedAt = deletedAt
+func NewFileReportData(teacherID uuid.UUID, deletedAt *time.Time) FileReportData {
+	return FileReportData{teacherID: teacherID, deletedAt: copyPtr(deletedAt)}
 }
 
-func (f FileReport) TeacherID() uuid.UUID {
+func (f FileReportData) TeacherID() uuid.UUID {
 	return f.teacherID
 }
 
-func (f FileReport) DeletedAt() *time.Time {
-	return f.deletedAt
+func (f FileReportData) DeletedAt() *time.Time {
+	return copyPtr(f.deletedAt)
 }
 
-func (f FileReport) Id() uuid.UUID {
+func (f *FileReportData) SetDeletedAt(deletedAt *time.Time) {
+	f.deletedAt = copyPtr(deletedAt)
+}
+
+type FileReport struct {
+	id uuid.UUID
+	FileReportData
+}
+
+func NewFileReport(id uuid.UUID, data FileReportData) *FileReport {
+	return &FileReport{id: id, FileReportData: data}
+}
+
+func (f FileReport) ID() uuid.UUID {
 	return f.id
 }
 
-func NewFileReport(id uuid.UUID, deletedAt *time.Time, teacherID uuid.UUID) *FileReport {
-	return &FileReport{id: id, deletedAt: deletedAt, teacherID: teacherID}
-}
-
-type FileReportAction struct {
-	id              uuid.UUID
-	actorName       string
-	revertsActionID *uuid.UUID
-	fileID          uuid.UUID
-	newDeletedAt    *time.Time
-}
-
-func (f FileReportAction) NewDeletedAt() *time.Time {
-	return f.newDeletedAt
-}
-
-func (f FileReportAction) FileID() uuid.UUID {
-	return f.fileID
-}
-
-func (f FileReportAction) RevertsActionID() *uuid.UUID {
-	return f.revertsActionID
-}
-
-func (f FileReportAction) ActorName() string {
-	return f.actorName
-}
-
-func (f FileReportAction) Id() uuid.UUID {
-	return f.id
-}
-
-func NewFileReportAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID, fileID uuid.UUID, newDeletedAt *time.Time) *FileReportAction {
-	return &FileReportAction{id: id, actorName: actorName, revertsActionID: revertsActionID, fileID: fileID, newDeletedAt: newDeletedAt}
+func (f FileReport) Data() FileReportData {
+	return f.FileReportData
 }

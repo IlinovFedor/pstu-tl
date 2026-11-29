@@ -21,60 +21,6 @@ const (
 	GroupTypePostgraduate
 )
 
-// NewGroupTypeFromString разбирает суффикс названия группы РНК (`б`, `мз`, ...).
-// Аспиранты в РНК суффикса не имеют, для них принимается `асп`
-func NewGroupTypeFromString(s string) (GroupType, error) {
-	s = strings.ToLower(s)
-	s = strings.TrimSpace(s)
-	switch s {
-	case "б":
-		return GroupTypeBachelor, nil
-	case "бз":
-		return GroupTypeBachelorPartTime, nil
-	case "бзу":
-		return GroupTypeBachelorPartTimeAccelerated, nil
-	case "с":
-		return GroupTypeSpecialist, nil
-	case "сз":
-		return GroupTypeSpecialistPartTime, nil
-	case "сзу":
-		return GroupTypeSpecialistPartTimeAccelerated, nil
-	case "м":
-		return GroupTypeMaster, nil
-	case "мз":
-		return GroupTypeMasterPartTime, nil
-	case "асп":
-		return GroupTypePostgraduate, nil
-	default:
-		return 0, ErrUnexpectedGroupType
-	}
-}
-
-func (g GroupType) String() (string, error) {
-	switch g {
-	case GroupTypeBachelor:
-		return "б", nil
-	case GroupTypeBachelorPartTime:
-		return "бз", nil
-	case GroupTypeBachelorPartTimeAccelerated:
-		return "бзу", nil
-	case GroupTypeSpecialist:
-		return "с", nil
-	case GroupTypeSpecialistPartTime:
-		return "сз", nil
-	case GroupTypeSpecialistPartTimeAccelerated:
-		return "сзу", nil
-	case GroupTypeMaster:
-		return "м", nil
-	case GroupTypeMasterPartTime:
-		return "мз", nil
-	case GroupTypePostgraduate:
-		return "асп", nil
-	default:
-		return "", ErrUnexpectedGroupType
-	}
-}
-
 // StudyForm форма обучения. Определяет, какие записи обнуляет галочка импорта
 func (g GroupType) StudyForm() (StudyForm, error) {
 	switch g {
@@ -99,250 +45,125 @@ const (
 	StudyFormPostgraduate
 )
 
-// NewStudyFormFromString разбирает имя формы из API: fullTime, partTime, postgraduate
-func NewStudyFormFromString(s string) (StudyForm, error) {
-	switch strings.TrimSpace(s) {
-	case "fullTime":
-		return StudyFormFullTime, nil
-	case "partTime":
-		return StudyFormPartTime, nil
-	case "postgraduate":
-		return StudyFormPostgraduate, nil
-	default:
-		return 0, ErrUnexpectedStudyForm
-	}
-}
-
-func (s StudyForm) String() (string, error) {
-	switch s {
-	case StudyFormFullTime:
-		return "fullTime", nil
-	case StudyFormPartTime:
-		return "partTime", nil
-	case StudyFormPostgraduate:
-		return "postgraduate", nil
-	default:
-		return "", ErrUnexpectedStudyForm
-	}
-}
-
-// Group общий интерфейс студенческих и аспирантских групп
-type Group interface {
-	Id() uuid.UUID
-	SpecializationID() uuid.UUID
-	YearOfEnrollment() int
-	GroupType() GroupType
-	DeletedAt() *time.Time
-}
-
-// BaseGroup общие поля групп. У аспирантов specializationID указывает на программу (ИИС, СУО, ...).
-// yearOfEnrollment всегда четыре цифры (2021)
-type BaseGroup struct {
-	id               uuid.UUID
-	specializationID uuid.UUID
-	yearOfEnrollment int
-	groupType        GroupType
-	deletedAt        *time.Time
-}
-
-func NewBaseGroup(id uuid.UUID, specializationID uuid.UUID, yearOfEnrollment int, groupType GroupType, deletedAt *time.Time) BaseGroup {
-	return BaseGroup{id: id, specializationID: specializationID, yearOfEnrollment: yearOfEnrollment, groupType: groupType, deletedAt: deletedAt}
-}
-
-func (g BaseGroup) Id() uuid.UUID {
-	return g.id
-}
-
-func (g *BaseGroup) SetId(id uuid.UUID) {
-	g.id = id
-}
-
-func (g BaseGroup) SpecializationID() uuid.UUID {
-	return g.specializationID
-}
-
-func (g *BaseGroup) SetSpecializationID(specializationID uuid.UUID) {
-	g.specializationID = specializationID
-}
-
-func (g BaseGroup) YearOfEnrollment() int {
-	return g.yearOfEnrollment
-}
-
-func (g *BaseGroup) SetYearOfEnrollment(yearOfEnrollment int) {
-	g.yearOfEnrollment = yearOfEnrollment
-}
-
-func (g BaseGroup) GroupType() GroupType {
-	return g.groupType
-}
-
-func (g *BaseGroup) SetGroupType(groupType GroupType) {
-	g.groupType = groupType
-}
-
-func (g BaseGroup) DeletedAt() *time.Time {
-	return g.deletedAt
-}
-
-func (g *BaseGroup) SetDeletedAt(deletedAt *time.Time) {
-	g.deletedAt = deletedAt
-}
-
-// StudentGroup группа студентов: `ЭТФ АСУ -21-1б` (факультет, специальность, год, номер, тип)
-type StudentGroup struct {
-	BaseGroup
+// StudentGroupFields поля студенческой группы `ЭТФ АСУ -21-1б`: факультет и номер
+type StudentGroupFields struct {
 	facultyID      uuid.UUID
 	sequenceNumber int
 }
 
-func NewStudentGroup(id uuid.UUID, facultyID uuid.UUID, specializationID uuid.UUID, yearOfEnrollment int, sequenceNumber int, groupType GroupType, deletedAt *time.Time) *StudentGroup {
-	return &StudentGroup{
-		BaseGroup:      NewBaseGroup(id, specializationID, yearOfEnrollment, groupType, deletedAt),
-		facultyID:      facultyID,
-		sequenceNumber: sequenceNumber,
-	}
+func NewStudentGroupFields(facultyID uuid.UUID, sequenceNumber int) StudentGroupFields {
+	return StudentGroupFields{facultyID: facultyID, sequenceNumber: sequenceNumber}
 }
 
-func (g StudentGroup) FacultyID() uuid.UUID {
-	return g.facultyID
+func (s StudentGroupFields) FacultyID() uuid.UUID {
+	return s.facultyID
 }
 
-func (g *StudentGroup) SetFacultyID(facultyID uuid.UUID) {
-	g.facultyID = facultyID
+func (s StudentGroupFields) SequenceNumber() int {
+	return s.sequenceNumber
 }
 
-func (g StudentGroup) SequenceNumber() int {
-	return g.sequenceNumber
-}
-
-func (g *StudentGroup) SetSequenceNumber(sequenceNumber int) {
-	g.sequenceNumber = sequenceNumber
-}
-
-// PostgraduateGroup группа аспирантов: программа (specializationID), кафедра, СНР, год набора.
-// Тип всегда GroupTypePostgraduate
-type PostgraduateGroup struct {
-	BaseGroup
+// PostgraduateGroupFields поля группы аспирантов: кафедра и СНР
+type PostgraduateGroupFields struct {
 	departmentID uuid.UUID
 	snr          string
 }
 
-func NewPostgraduateGroup(id uuid.UUID, specializationID uuid.UUID, departmentID uuid.UUID, snr string, yearOfEnrollment int, deletedAt *time.Time) *PostgraduateGroup {
-	return &PostgraduateGroup{
-		BaseGroup:    NewBaseGroup(id, specializationID, yearOfEnrollment, GroupTypePostgraduate, deletedAt),
-		departmentID: departmentID,
-		snr:          strings.TrimSpace(snr),
+func NewPostgraduateGroupFields(departmentID uuid.UUID, snr string) PostgraduateGroupFields {
+	return PostgraduateGroupFields{departmentID: departmentID, snr: strings.TrimSpace(snr)}
+}
+
+func (p PostgraduateGroupFields) DepartmentID() uuid.UUID {
+	return p.departmentID
+}
+
+func (p PostgraduateGroupFields) Snr() string {
+	return p.snr
+}
+
+// GroupData состояние группы. Заполнен ровно один из блоков: postgraduate у GroupTypePostgraduate,
+// student у остальных типов. У аспирантов specializationID указывает на программу (ИИС, СУО, ...).
+// yearOfEnrollment всегда четыре цифры (2021)
+type GroupData struct {
+	specializationID uuid.UUID
+	yearOfEnrollment int
+	groupType        GroupType
+	student          *StudentGroupFields
+	postgraduate     *PostgraduateGroupFields
+	deletedAt        *time.Time
+}
+
+// NewStudentGroupData группа студентов; groupType не должен быть GroupTypePostgraduate
+func NewStudentGroupData(specializationID uuid.UUID, yearOfEnrollment int, groupType GroupType, fields StudentGroupFields, deletedAt *time.Time) (GroupData, error) {
+	if groupType == GroupTypePostgraduate {
+		return GroupData{}, ErrUnexpectedGroupType
 	}
+	return GroupData{specializationID: specializationID, yearOfEnrollment: yearOfEnrollment, groupType: groupType, student: &fields, deletedAt: copyPtr(deletedAt)}, nil
 }
 
-func (g PostgraduateGroup) DepartmentID() uuid.UUID {
-	return g.departmentID
+// NewPostgraduateGroupData группа аспирантов, тип GroupTypePostgraduate
+func NewPostgraduateGroupData(specializationID uuid.UUID, yearOfEnrollment int, fields PostgraduateGroupFields, deletedAt *time.Time) GroupData {
+	return GroupData{specializationID: specializationID, yearOfEnrollment: yearOfEnrollment, groupType: GroupTypePostgraduate, postgraduate: &fields, deletedAt: copyPtr(deletedAt)}
 }
 
-func (g *PostgraduateGroup) SetDepartmentID(departmentID uuid.UUID) {
-	g.departmentID = departmentID
+func (g GroupData) SpecializationID() uuid.UUID {
+	return g.specializationID
 }
 
-func (g PostgraduateGroup) Snr() string {
-	return g.snr
+func (g GroupData) YearOfEnrollment() int {
+	return g.yearOfEnrollment
 }
 
-func (g *PostgraduateGroup) SetSnr(snr string) {
-	g.snr = strings.TrimSpace(snr)
+func (g GroupData) GroupType() GroupType {
+	return g.groupType
 }
 
-// GroupAction модель изменения группы, состояние после изменения целиком.
-// Получается только из репозитория, append-only
-type GroupAction struct {
-	id                  uuid.UUID
-	actorName           string
-	revertsActionID     *uuid.UUID
-	groupID             uuid.UUID
-	newSpecializationID uuid.UUID
-	newYearOfEnrollment int
-	newGroupType        GroupType
-	newFacultyID        *uuid.UUID // только студенты
-	newSequenceNumber   int        // только студенты
-	newDepartmentID     *uuid.UUID // только аспиранты
-	newSnr              string     // только аспиранты
-	newDeletedAt        *time.Time
-}
-
-func NewGroupAction(
-	id uuid.UUID,
-	actorName string,
-	revertsActionID *uuid.UUID,
-	groupID uuid.UUID,
-	newSpecializationID uuid.UUID,
-	newYearOfEnrollment int,
-	newGroupType GroupType,
-	newFacultyID *uuid.UUID,
-	newSequenceNumber int,
-	newDepartmentID *uuid.UUID,
-	newSnr string,
-	newDeletedAt *time.Time,
-) *GroupAction {
-	return &GroupAction{
-		id:                  id,
-		actorName:           actorName,
-		revertsActionID:     revertsActionID,
-		groupID:             groupID,
-		newSpecializationID: newSpecializationID,
-		newYearOfEnrollment: newYearOfEnrollment,
-		newGroupType:        newGroupType,
-		newFacultyID:        newFacultyID,
-		newSequenceNumber:   newSequenceNumber,
-		newDepartmentID:     newDepartmentID,
-		newSnr:              newSnr,
-		newDeletedAt:        newDeletedAt,
+// Student поля студенческой группы; false у аспирантов
+func (g GroupData) Student() (StudentGroupFields, bool) {
+	if g.student == nil {
+		return StudentGroupFields{}, false
 	}
+	return *g.student, true
 }
 
-func (g GroupAction) Id() uuid.UUID {
+// Postgraduate поля группы аспирантов; false у студентов
+func (g GroupData) Postgraduate() (PostgraduateGroupFields, bool) {
+	if g.postgraduate == nil {
+		return PostgraduateGroupFields{}, false
+	}
+	return *g.postgraduate, true
+}
+
+func (g GroupData) DeletedAt() *time.Time {
+	return copyPtr(g.deletedAt)
+}
+
+func (g *GroupData) SetDeletedAt(deletedAt *time.Time) {
+	g.deletedAt = copyPtr(deletedAt)
+}
+
+// Group студенческая или аспирантская группа
+type Group struct {
+	id uuid.UUID
+	GroupData
+}
+
+func NewGroup(id uuid.UUID, data GroupData) *Group {
+	return &Group{id: id, GroupData: data}
+}
+
+func (g Group) ID() uuid.UUID {
 	return g.id
 }
 
-func (g GroupAction) ActorName() string {
-	return g.actorName
+func (g *Group) SetID(id uuid.UUID) {
+	g.id = id
 }
 
-func (g GroupAction) RevertsActionID() *uuid.UUID {
-	return g.revertsActionID
+func (g Group) Data() GroupData {
+	return g.GroupData
 }
 
-func (g GroupAction) GroupID() uuid.UUID {
-	return g.groupID
-}
-
-func (g GroupAction) NewSpecializationID() uuid.UUID {
-	return g.newSpecializationID
-}
-
-func (g GroupAction) NewYearOfEnrollment() int {
-	return g.newYearOfEnrollment
-}
-
-func (g GroupAction) NewGroupType() GroupType {
-	return g.newGroupType
-}
-
-func (g GroupAction) NewFacultyID() *uuid.UUID {
-	return g.newFacultyID
-}
-
-func (g GroupAction) NewSequenceNumber() int {
-	return g.newSequenceNumber
-}
-
-func (g GroupAction) NewDepartmentID() *uuid.UUID {
-	return g.newDepartmentID
-}
-
-func (g GroupAction) NewSnr() string {
-	return g.newSnr
-}
-
-func (g GroupAction) NewDeletedAt() *time.Time {
-	return g.newDeletedAt
+func (g *Group) SetData(data GroupData) {
+	g.GroupData = data
 }

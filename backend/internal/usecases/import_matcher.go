@@ -45,7 +45,7 @@ type importPlan struct {
 //   - «Доп. нагрузка»: дельта прибавляется к плану; план удалённой записи считается нулевым.
 //     Строка с минусом без записи или к удалённой записи и часы ниже нуля это ошибки ячеек.
 //
-// Ошибки строк копятся в *models.ParseError; при ошибках план не возвращается
+// Ошибки строк копятся в *ParseError; при ошибках план не возвращается
 func matchRecords(
 	rows []resolvedRow,
 	records []models.Record,
@@ -53,7 +53,7 @@ func matchRecords(
 	opts models.ImportOptions,
 	now time.Time,
 ) (*importPlan, error) {
-	if err := opts.Validate(); err != nil {
+	if err := validateImportOptions(opts); err != nil {
 		return nil, err
 	}
 
@@ -66,7 +66,7 @@ func matchRecords(
 	plan := &importPlan{}
 	used := map[uuid.UUID]bool{}
 	seen := map[models.RecordKey]bool{}
-	parseErr := models.NewParseError(nil)
+	parseErr := NewParseError(nil)
 	increment := opts.Mode() == models.ImportModeIncrement
 
 	for _, row := range rows {
@@ -74,7 +74,7 @@ func matchRecords(
 		minus := increment && importPlanHasMinus(rowPlan)
 		if !increment {
 			if neg := rowPlan.NegativeHours(); len(neg) > 0 {
-				parseErr.AddErr(importRowError(row, models.ErrPlanBelowZero, importHoursValue(rowPlan, neg)))
+				parseErr.AddErr(importRowError(row, ErrPlanBelowZero, importHoursValue(rowPlan, neg)))
 				continue
 			}
 		}
@@ -97,7 +97,7 @@ func matchRecords(
 		}
 		if record == nil {
 			if minus {
-				parseErr.AddErr(importRowError(row, models.ErrDecrementWithoutBase, row.discipline))
+				parseErr.AddErr(importRowError(row, ErrDecrementWithoutBase, row.discipline))
 				continue
 			}
 			data := row.data
@@ -105,7 +105,7 @@ func matchRecords(
 			plan.create = append(plan.create, data)
 			continue
 		}
-		used[record.Id()] = true
+		used[record.ID()] = true
 
 		data := record.Data()
 		deleted := data.DeletedAt() != nil
@@ -113,7 +113,7 @@ func matchRecords(
 		case !increment:
 			data.SetPlan(rowPlan)
 		case deleted && minus:
-			parseErr.AddErr(importRowError(row, models.ErrDecrementWithoutBase, row.discipline))
+			parseErr.AddErr(importRowError(row, ErrDecrementWithoutBase, row.discipline))
 			continue
 		case deleted:
 			data.SetPlan(rowPlan)
@@ -121,12 +121,12 @@ func matchRecords(
 			data.SetPlan(data.Plan().Add(rowPlan))
 		}
 		if neg := data.Plan().NegativeHours(); len(neg) > 0 {
-			parseErr.AddErr(importRowError(row, models.ErrPlanBelowZero, importHoursValue(data.Plan(), neg)))
+			parseErr.AddErr(importRowError(row, ErrPlanBelowZero, importHoursValue(data.Plan(), neg)))
 			continue
 		}
 		data.SetDeletedAt(nil)
 		if !importDataEqual(data, record.Data()) {
-			plan.changes = append(plan.changes, importChange{recordID: record.Id(), data: data})
+			plan.changes = append(plan.changes, importChange{recordID: record.ID(), data: data})
 		}
 	}
 	if parseErr.HasErrors() {
@@ -136,12 +136,12 @@ func matchRecords(
 	if !increment && len(opts.ZeroForms()) > 0 {
 		for i := range records {
 			r := &records[i]
-			if used[r.Id()] || r.DeletedAt() != nil || !importZeroes(r.Data(), groupForms, opts) {
+			if used[r.ID()] || r.DeletedAt() != nil || !importZeroes(r.Data(), groupForms, opts) {
 				continue
 			}
 			data := r.Data()
 			data.SetDeletedAt(&now)
-			plan.changes = append(plan.changes, importChange{recordID: r.Id(), data: data})
+			plan.changes = append(plan.changes, importChange{recordID: r.ID(), data: data})
 		}
 	}
 	return plan, nil
@@ -164,11 +164,8 @@ func importZeroes(data models.RecordData, groupForms map[uuid.UUID]models.StudyF
 
 // importPlanHasMinus в дельте есть отрицательные значения: студенты, часы, ставки, почасовые часы или рубли
 func importPlanHasMinus(p models.Plan) bool {
-	negative := func(b *models.BudgetContract) bool {
-		return b != nil && (b.Budget() < 0 || b.Contract() < 0)
-	}
 	students := p.Students()
-	if negative(&students) || negative(p.Rates()) || negative(p.HourlyHours()) {
+	if importNegative(&students) || importNegative(p.Rates()) || importNegative(p.HourlyHours()) {
 		return true
 	}
 	if c := p.CostRub(); c != nil && *c < 0 {
@@ -182,6 +179,10 @@ func importPlanHasMinus(p models.Plan) bool {
 	return false
 }
 
+func importNegative[T int | float64](b *models.BudgetContract[T]) bool {
+	return b != nil && (b.Budget() < 0 || b.Contract() < 0)
+}
+
 // importDataEqual точное сравнение состояний записи
 func importDataEqual(a, b models.RecordData) bool {
 	da, db := a.DeletedAt(), b.DeletedAt()
@@ -189,7 +190,6 @@ func importDataEqual(a, b models.RecordData) bool {
 		return false
 	}
 	return a.Term() == b.Term() &&
-		a.Section() == b.Section() &&
 		a.DisciplineID() == b.DisciplineID() &&
 		slices.Equal(a.Groups(), b.Groups()) &&
 		a.WorkType() == b.WorkType() &&
@@ -198,19 +198,15 @@ func importDataEqual(a, b models.RecordData) bool {
 }
 
 // importRowError ошибка строки файла. Адрес ячейки это номер строки листа
-func importRowError(row resolvedRow, err error, value string) models.CellError {
-	return models.NewCellError(err, row.term, strconv.Itoa(row.rowNum), value)
+func importRowError(row resolvedRow, err error, value string) CellError {
+	return NewCellError(err, row.term, strconv.Itoa(row.rowNum), value)
 }
 
 // importHoursValue значения часов видов types для текста ошибки: `лаборат.=-6`
 func importHoursValue(p models.Plan, types []models.RecordType) string {
 	parts := make([]string, 0, len(types))
 	for _, t := range types {
-		name, err := t.String()
-		if err != nil {
-			name = fmt.Sprintf("RecordType(%d)", int(t))
-		}
-		parts = append(parts, fmt.Sprintf("%s=%d", name, p.HoursOf(t)))
+		parts = append(parts, fmt.Sprintf("%s=%d", rnkRecordTypeName(t), p.HoursOf(t)))
 	}
 	return strings.Join(parts, ", ")
 }

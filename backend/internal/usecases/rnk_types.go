@@ -41,7 +41,7 @@ func (g rnkGroup) isPostgraduate() bool {
 type rnkRow struct {
 	rowNum     int // номер строки листа с 1, для ошибок
 	term       models.Term
-	section    string // подраздел: «Дисциплины МИР», «ИГА (почасовой фонд)», ...
+	section    string // подраздел: «Дисциплины МИР», «ИГА (почасовой фонд)», ...; только для разбора, в ключ и хеш не входит
 	discipline string // без «12.», пробелы схлопнуты
 	groups     []rnkGroup
 	workType   models.WorkType

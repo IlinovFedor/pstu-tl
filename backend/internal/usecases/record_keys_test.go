@@ -9,30 +9,29 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-func keysData(section string, discipline uuid.UUID) models.RecordData {
+// keysData запись, ключ которой задаёт труд
+func keysData(labor int, discipline uuid.UUID) models.RecordData {
 	plan := models.NewPlan(models.NewBudgetContract(10, 0), map[models.RecordType]int{models.RecordTypeLab: 10}, nil, nil, nil)
-	return models.NewRecordData(models.TermFirst, section, discipline, nil, models.WorkTypeP, 144, plan, nil)
+	return models.NewRecordData(models.TermFirst, discipline, nil, models.WorkTypeP, labor, plan, nil)
 }
 
 func TestEnsureUniqueKeys(t *testing.T) {
 	ctx := context.Background()
-	f := newFakes(2023)
+	f := newFakes()
+	year, otherYear := f.years.seed(2023), f.years.seed(2024)
 	disc := uuid.NewV7()
-	a := models.NewRecord(uuid.NewV7(), 2023, keysData("a", disc))
-	b := models.NewRecord(uuid.NewV7(), 2023, keysData("b", disc))
-	deleted := keysData("d", disc)
-	now := fakeNow
-	deleted.SetDeletedAt(&now)
-	d := models.NewRecord(uuid.NewV7(), 2023, deleted)
-	if err := f.records.InsertRecords(ctx, []*models.Record{a, b, d}, uuid.NewV7()); err != nil {
-		t.Fatal(err)
-	}
-	other := models.NewRecord(uuid.NewV7(), 2024, keysData("a", disc))
-	if err := f.records.InsertRecords(ctx, []*models.Record{other}, uuid.NewV7()); err != nil {
-		t.Fatal(err)
-	}
-	rec := func(id uuid.UUID, section string) models.Record {
-		return *models.NewRecord(id, 2023, keysData(section, disc))
+	a := models.NewRecord(uuid.NewV7(), year, keysData(1, disc))
+	b := models.NewRecord(uuid.NewV7(), year, keysData(2, disc))
+	deleted := keysData(4, disc)
+	deleted.SetDeletedAt(&impNow)
+	d := models.NewRecord(uuid.NewV7(), year, deleted)
+	other := models.NewRecord(uuid.NewV7(), otherYear, keysData(1, disc))
+	_, err := inLogSet(ctx, f.tx, models.LogSetKindCreate, &year, func(ctx context.Context) error {
+		return f.records.InsertRecords(ctx, []*models.Record{a, b, d, other})
+	})
+	must(t, err)
+	rec := func(id uuid.UUID, labor int) models.Record {
+		return *models.NewRecord(id, year, keysData(labor, disc))
 	}
 
 	tests := []struct {
@@ -41,18 +40,18 @@ func TestEnsureUniqueKeys(t *testing.T) {
 		ok      bool
 	}{
 		{"пусто", nil, true},
-		{"новая запись со свободным ключом", []models.Record{rec(uuid.NewV7(), "c")}, true},
-		{"новая запись в занятый ключ", []models.Record{rec(uuid.NewV7(), " A ")}, false},
-		{"ключ удалённой записи занят", []models.Record{rec(uuid.NewV7(), "d")}, false},
-		{"запись остаётся в своём ключе", []models.Record{rec(a.Id(), "a")}, true},
-		{"запись в ключ другой", []models.Record{rec(a.Id(), "b")}, false},
-		{"обмен ключами в одной пачке", []models.Record{rec(a.Id(), "b"), rec(b.Id(), "a")}, true},
-		{"две записи пачки в один ключ", []models.Record{rec(a.Id(), "c"), rec(b.Id(), "c")}, false},
-		{"освобождённый в пачке ключ", []models.Record{rec(a.Id(), "c"), rec(uuid.NewV7(), "a")}, true},
+		{"новая запись со свободным ключом", []models.Record{rec(uuid.NewV7(), 3)}, true},
+		{"новая запись в занятый ключ", []models.Record{rec(uuid.NewV7(), 1)}, false},
+		{"ключ удалённой записи занят", []models.Record{rec(uuid.NewV7(), 4)}, false},
+		{"запись остаётся в своём ключе", []models.Record{rec(a.ID(), 1)}, true},
+		{"запись в ключ другой", []models.Record{rec(a.ID(), 2)}, false},
+		{"обмен ключами в одной пачке", []models.Record{rec(a.ID(), 2), rec(b.ID(), 1)}, true},
+		{"две записи пачки в один ключ", []models.Record{rec(a.ID(), 3), rec(b.ID(), 3)}, false},
+		{"освобождённый в пачке ключ", []models.Record{rec(a.ID(), 3), rec(uuid.NewV7(), 1)}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ensureUniqueKeys(ctx, f.records, 2023, tt.changed)
+			err := ensureUniqueKeys(ctx, f.records, year, tt.changed)
 			if tt.ok && err != nil {
 				t.Fatalf("want ok, got %v", err)
 			}
@@ -60,43 +59,5 @@ func TestEnsureUniqueKeys(t *testing.T) {
 				t.Fatalf("want ErrDuplicateRecordKey, got %v", err)
 			}
 		})
-	}
-}
-
-// Импорт меняет запись, человек потом переносит её в другой ключ, а прежний ключ занимает новая запись.
-// Удаление файла вернуло бы запись в занятый ключ: отказ целиком
-func TestDeleteFile_RevertIntoTakenKey(t *testing.T) {
-	e := newImpEnv()
-	e.impMustImport(t, "общий", impReplace,
-		impRow(1, "Изменяемая", impFullTimeGroup, [2]float64{20, 0}, models.RecordTypeLab, 36))
-	second := e.impMustImport(t, "прирост", impIncrement,
-		impRow(1, "Изменяемая", impFullTimeGroup, [2]float64{0, 0}, models.RecordTypeLab, 18))
-
-	r := e.impRecordOf(t, "Изменяемая")
-	oldData := r.Data()
-	op, err := e.f.operations.InsertOperation(e.ctx, models.NewOperation(uuid.NewV7(), impYear, "", models.OperationKindEdit, nil, nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	moved := models.NewRecordData(oldData.Term(), "Другой подраздел", oldData.DisciplineID(), oldData.Groups(),
-		oldData.WorkType(), oldData.LaborHours(), oldData.Plan(), nil)
-	if err := e.f.records.ApplyRecordActions(e.ctx, []*models.RecordAction{models.NewRecordAction(uuid.NewV7(), op.Id(), r.Id(), nil, moved)}); err != nil {
-		t.Fatal(err)
-	}
-	taker := models.NewRecord(uuid.NewV7(), impYear, oldData)
-	if err := e.f.records.InsertRecords(e.ctx, []*models.Record{taker}, op.Id()); err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = e.svc.DeleteFile(e.ctx, second.Id())
-	if !errors.Is(err, models.ErrCannotRevertAction) || !errors.Is(err, models.ErrDuplicateRecordKey) {
-		t.Fatalf("want ErrCannotRevertAction and ErrDuplicateRecordKey, got %v", err)
-	}
-	got, _ := e.f.records.GetRecord(e.ctx, r.Id())
-	if got.Section() != "Другой подраздел" || got.Plan().HoursOf(models.RecordTypeLab) != 54 {
-		t.Fatalf("record must stay unchanged, got %q %d", got.Section(), got.Plan().HoursOf(models.RecordTypeLab))
-	}
-	if fi, _ := e.f.files.GetFileImport(e.ctx, second.Id()); fi.DeletedAt() != nil {
-		t.Fatal("file must stay active")
 	}
 }

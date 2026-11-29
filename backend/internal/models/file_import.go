@@ -1,7 +1,6 @@
 package models
 
 import (
-	"fmt"
 	"slices"
 	"time"
 	"uuid"
@@ -14,29 +13,6 @@ const (
 	ImportModeReplace   ImportMode = iota // «Перезаписать»: файл содержит полное состояние
 	ImportModeIncrement                   // «Доп. нагрузка»: файл содержит дельты со знаком
 )
-
-// NewImportModeFromString разбирает режим из API: replace, increment
-func NewImportModeFromString(s string) (ImportMode, error) {
-	switch s {
-	case "replace":
-		return ImportModeReplace, nil
-	case "increment":
-		return ImportModeIncrement, nil
-	default:
-		return 0, ErrInvalidImportOptions
-	}
-}
-
-func (m ImportMode) String() (string, error) {
-	switch m {
-	case ImportModeReplace:
-		return "replace", nil
-	case ImportModeIncrement:
-		return "increment", nil
-	default:
-		return "", ErrInvalidImportOptions
-	}
-}
 
 // ImportOptions выбор пользователя при загрузке. zeroForms - галочки «обнулить строки, которых нет
 // в файле» по формам обучения; допустимы только при ImportModeReplace
@@ -65,92 +41,57 @@ func (o ImportOptions) Zeroes(form StudyForm) bool {
 	return slices.Contains(o.zeroForms, form)
 }
 
-// Validate проверяет режим и галочки без учёта содержимого файла. Галочку на форму, которой нет
-// в файле, проверяет импорт
-func (o ImportOptions) Validate() error {
-	if _, err := o.mode.String(); err != nil {
-		return ErrInvalidImportOptions
-	}
-	if o.mode == ImportModeIncrement && len(o.zeroForms) > 0 {
-		return fmt.Errorf("%w: zero forms are not allowed in increment mode", ErrInvalidImportOptions)
-	}
-	for _, f := range o.zeroForms {
-		if _, err := f.String(); err != nil {
-			return fmt.Errorf("%w: unknown study form %d", ErrInvalidImportOptions, f)
-		}
-	}
-	return nil
-}
-
-type FileImport struct {
-	id        uuid.UUID
-	yearName  int
+// FileImportData состояние загруженного файла РНК
+type FileImportData struct {
 	name      string
 	hash      string
 	options   ImportOptions
 	deletedAt *time.Time
 }
 
-func (f *FileImport) SetDeletedAt(deletedAt *time.Time) {
-	f.deletedAt = deletedAt
+func NewFileImportData(name string, hash string, options ImportOptions, deletedAt *time.Time) FileImportData {
+	return FileImportData{name: name, hash: hash, options: options, deletedAt: copyPtr(deletedAt)}
 }
 
-func (f FileImport) Id() uuid.UUID {
-	return f.id
-}
-
-func (f FileImport) YearName() int {
-	return f.yearName
-}
-
-func (f FileImport) Name() string {
+func (f FileImportData) Name() string {
 	return f.name
 }
 
-func (f FileImport) Hash() string {
+func (f FileImportData) Hash() string {
 	return f.hash
 }
 
-func (f FileImport) DeletedAt() *time.Time {
-	return f.deletedAt
-}
-
-func (f FileImport) Options() ImportOptions {
+func (f FileImportData) Options() ImportOptions {
 	return f.options
 }
 
-func NewFileImport(id uuid.UUID, yearName int, name string, hash string, options ImportOptions, deletedAt *time.Time) *FileImport {
-	return &FileImport{id: id, yearName: yearName, name: name, hash: hash, options: options, deletedAt: deletedAt}
+func (f FileImportData) DeletedAt() *time.Time {
+	return copyPtr(f.deletedAt)
 }
 
-type FileImportAction struct {
-	id              uuid.UUID
-	actorName       string
-	revertsActionID *uuid.UUID
-	fileID          uuid.UUID
-	newDeletedAt    *time.Time
+func (f *FileImportData) SetDeletedAt(deletedAt *time.Time) {
+	f.deletedAt = copyPtr(deletedAt)
 }
 
-func (f FileImportAction) Id() uuid.UUID {
+// FileImport файл РНК в учебном году. LogSet его импорта и удалений находятся по логу самого файла
+type FileImport struct {
+	id     uuid.UUID
+	yearID uuid.UUID
+	FileImportData
+}
+
+func NewFileImport(id uuid.UUID, yearID uuid.UUID, data FileImportData) *FileImport {
+	return &FileImport{id: id, yearID: yearID, FileImportData: data}
+}
+
+func (f FileImport) ID() uuid.UUID {
 	return f.id
 }
 
-func (f FileImportAction) ActorName() string {
-	return f.actorName
+func (f FileImport) YearID() uuid.UUID {
+	return f.yearID
 }
 
-func (f FileImportAction) RevertsActionID() *uuid.UUID {
-	return f.revertsActionID
-}
-
-func (f FileImportAction) FileImportID() uuid.UUID {
-	return f.fileID
-}
-
-func (f FileImportAction) NewDeletedAt() *time.Time {
-	return f.newDeletedAt
-}
-
-func NewFileImportAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID, fileID uuid.UUID, newDeletedAt *time.Time) *FileImportAction {
-	return &FileImportAction{id: id, actorName: actorName, revertsActionID: revertsActionID, fileID: fileID, newDeletedAt: newDeletedAt}
+func (f FileImport) Data() FileImportData {
+	return f.FileImportData
 }

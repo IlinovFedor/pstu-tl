@@ -7,57 +7,71 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
+// YearService CRUD учебных годов. LogSet правки года относится к самому году
 type YearService struct {
-	repo YearRepository
+	transactor Transactor
+	repo       YearRepository
 }
 
-func (t *YearService) GetYears(ctx context.Context, showDeleted bool) ([]models.Year, error) {
-	return t.repo.GetYears(ctx, showDeleted)
+func NewYearService(transactor Transactor, repo YearRepository) *YearService {
+	return &YearService{transactor: transactor, repo: repo}
 }
 
-func (t *YearService) CreateYear(ctx context.Context,
+func (s *YearService) GetYears(ctx context.Context, showDeleted bool) ([]models.Year, error) {
+	return s.repo.GetYears(ctx, showDeleted)
+}
+
+func (s *YearService) GetYear(ctx context.Context, id uuid.UUID) (*models.Year, error) {
+	return s.repo.GetYear(ctx, id)
+}
+
+func (s *YearService) GetYearByName(ctx context.Context, name int) (*models.Year, error) {
+	return s.repo.GetYearByName(ctx, name)
+}
+
+func (s *YearService) CreateYear(ctx context.Context,
 	name int, wageNormalHours int, extHourlyWageTier1 int, extHourlyWageTier2 int, extHourlyWageTier3 int, wageTolerance int,
 ) (*models.Year, error) {
-	year := models.NewYear(
-		name,
-		wageNormalHours,
-		extHourlyWageTier1,
-		extHourlyWageTier2,
-		extHourlyWageTier3,
-		wageTolerance,
-		nil,
-	)
-
-	return t.repo.InsertYear(ctx, year)
+	id := uuid.NewV7()
+	year := models.NewYear(id, models.NewYearData(name, wageNormalHours, extHourlyWageTier1, extHourlyWageTier2, extHourlyWageTier3, wageTolerance, nil))
+	_, err := inLogSet(ctx, s.transactor, models.LogSetKindCreate, &id, func(ctx context.Context) error {
+		return s.repo.InsertYear(ctx, year)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return year, nil
 }
 
-func (t *YearService) GetYear(ctx context.Context, name int) (*models.Year, error) {
-	return t.repo.GetYear(ctx, name)
-}
-
-func (t *YearService) UpdateYear(ctx context.Context,
-	name int, wageNormalHours int, extHourlyWageTier1 int, extHourlyWageTier2 int, extHourlyWageTier3 int, wageTolerance int,
+func (s *YearService) UpdateYear(ctx context.Context,
+	id uuid.UUID, wageNormalHours int, extHourlyWageTier1 int, extHourlyWageTier2 int, extHourlyWageTier3 int, wageTolerance int,
 ) (*models.Year, error) {
-
-	return t.repo.EditYear(ctx, name, wageNormalHours, extHourlyWageTier1, extHourlyWageTier2, extHourlyWageTier3, wageTolerance)
+	data, err := changeState(ctx, s.transactor, s.repo, models.LogSetKindUpdate, &id, id, models.ErrUnknownYear,
+		func(d models.YearData) (models.YearData, error) {
+			d.SetWageNormalHours(wageNormalHours)
+			d.SetExtHourlyWageTier1(extHourlyWageTier1)
+			d.SetExtHourlyWageTier2(extHourlyWageTier2)
+			d.SetExtHourlyWageTier3(extHourlyWageTier3)
+			d.SetWageTolerance(wageTolerance)
+			return d, nil
+		})
+	if err != nil {
+		return nil, err
+	}
+	return models.NewYear(id, data), nil
 }
 
-func (t *YearService) DeleteYear(ctx context.Context, name int) error {
-	return t.repo.SoftDeleteYear(ctx, name)
+func (s *YearService) DeleteYear(ctx context.Context, id uuid.UUID) error {
+	_, err := softDelete(ctx, s.transactor, s.repo, &id, id, models.ErrUnknownYear)
+	return err
 }
 
-func (t *YearService) RestoreYear(ctx context.Context, name int) error {
-	return t.repo.RestoreYear(ctx, name)
+func (s *YearService) RestoreYear(ctx context.Context, id uuid.UUID) error {
+	_, err := restore(ctx, s.transactor, s.repo, &id, id, models.ErrUnknownYear)
+	return err
 }
 
-func (t *YearService) GetHistory(ctx context.Context) ([]models.YearAction, error) {
-	return t.repo.GetYearsActions(ctx)
-}
-
-func (t *YearService) GetHistoryByName(ctx context.Context, name int) ([]models.YearAction, error) {
-	return t.repo.GetYearActions(ctx, name)
-}
-
-func (t *YearService) RevertAction(ctx context.Context, id uuid.UUID) error {
-	return t.repo.RevertYearAction(ctx, id)
+// GetHistory история года
+func (s *YearService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.YearData], error) {
+	return s.repo.GetEntityLogs(ctx, id)
 }

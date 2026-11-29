@@ -126,25 +126,25 @@ type rnkParser struct {
 	yearName int
 	cols     rnkColumns
 	format   rnkFormat
-	errs     *models.ParseError
+	errs     *ParseError
 
 	term    models.Term
 	section string
 	rows    []rnkRow
 }
 
-// parseRNK разбирает первый лист РНК (.xls). Ошибки разбора копятся в *models.ParseError.
+// parseRNK разбирает первый лист РНК (.xls). Ошибки разбора копятся в *ParseError.
 // yearName нужен для года набора аспирантов
 func parseRNK(data []byte, yearName int) (*rnkFile, error) {
 	sheet, err := xls.ReadFirstSheet(data)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", models.ErrCannotOpenXLS, err)
+		return nil, fmt.Errorf("%w: %w", ErrCannotOpenXLS, err)
 	}
 
 	p := &rnkParser{
 		sheet:    sheet,
 		yearName: yearName,
-		errs:     models.NewParseError(nil),
+		errs:     NewParseError(nil),
 	}
 	p.parse()
 	p.checkDuplicateKeys()
@@ -152,7 +152,7 @@ func parseRNK(data []byte, yearName int) (*rnkFile, error) {
 		return nil, p.errs
 	}
 
-	hash, err := rnkHash(p.format, p.rows)
+	hash, err := rnkHash(p.rows)
 	if err != nil {
 		return nil, err
 	}
@@ -168,13 +168,13 @@ func (p *rnkParser) parse() {
 		}
 	}
 	if header < 0 {
-		p.fail(models.ErrHeaderNotFound, 0, 0)
+		p.fail(ErrHeaderNotFound, 0, 0)
 		return
 	}
 	p.cols = p.parseHeader(header)
 	format, missing := p.cols.format()
 	if len(missing) > 0 {
-		p.errs.AddErr(models.NewCellError(models.ErrHeaderNotFound, p.term, rnkCellName(header, 0),
+		p.errs.AddErr(NewCellError(ErrHeaderNotFound, p.term, rnkCellName(header, 0),
 			"нет колонок: "+strings.Join(missing, ", ")))
 		return
 	}
@@ -185,7 +185,7 @@ func (p *rnkParser) parse() {
 		case p.isEmptyRow(r):
 		case p.isHeaderRow(r):
 			if !p.parseHeader(r).equal(p.cols) {
-				p.fail(models.ErrUnexpectedColumn, r, 0)
+				p.fail(ErrUnexpectedColumn, r, 0)
 			}
 			r++ // строка видов
 		case p.isColumnNumbersRow(r):
@@ -194,9 +194,9 @@ func (p *rnkParser) parse() {
 		case p.isTotalRow(r):
 			p.section = ""
 		case p.onlyFirstCell(r) && regexRNKTerm.MatchString(p.str(r, 0)):
-			term, err := models.NewTermFromString(p.str(r, 0))
+			term, err := rnkTerm(p.str(r, 0))
 			if err != nil {
-				p.fail(models.ErrUnexpectedTerm, r, 0)
+				p.fail(ErrUnexpectedTerm, r, 0)
 				continue
 			}
 			p.term = term
@@ -205,9 +205,9 @@ func (p *rnkParser) parse() {
 			p.section = p.str(r, 0)
 		case p.onlyFirstCell(r) && (regexRNKPage.MatchString(p.str(r, 0)) || regexRNKDateStamp.MatchString(p.str(r, 0))):
 		case p.str(r, p.cols.students) != "":
-			p.fail(models.ErrUnparsableStudentsAmount, r, p.cols.students)
+			p.fail(ErrUnparsableStudentsAmount, r, p.cols.students)
 		default:
-			p.fail(models.ErrUnparsableRow, r, p.firstNonEmptyCol(r))
+			p.fail(ErrUnparsableRow, r, p.firstNonEmptyCol(r))
 		}
 	}
 }
@@ -217,7 +217,7 @@ func (p *rnkParser) parseHeader(r int) rnkColumns {
 	cols := newRNKColumns()
 	set := func(dst *int, row, col int) {
 		if *dst >= 0 {
-			p.fail(models.ErrUnexpectedColumn, row, col)
+			p.fail(ErrUnexpectedColumn, row, col)
 			return
 		}
 		*dst = col
@@ -252,7 +252,7 @@ func (p *rnkParser) parseHeader(r int) rnkColumns {
 		case name == "по учебному плану" || name == "ставок":
 			// подписи над строкой видов
 		default:
-			p.fail(models.ErrUnexpectedColumn, r, c)
+			p.fail(ErrUnexpectedColumn, r, c)
 		}
 	}
 
@@ -266,16 +266,16 @@ func (p *rnkParser) parseHeader(r int) rnkColumns {
 		case "контракт":
 			set(&cols.contract, kinds, c)
 		default:
-			rt, err := models.NewRecordType(name)
+			rt, err := rnkRecordType(name)
 			if err != nil || slices.ContainsFunc(cols.hours, func(h rnkHoursColumn) bool { return h.recordType == rt }) {
-				p.fail(models.ErrUnexpectedColumn, kinds, c)
+				p.fail(ErrUnexpectedColumn, kinds, c)
 				continue
 			}
 			cols.hours = append(cols.hours, rnkHoursColumn{col: c, recordType: rt})
 		}
 	}
 	if cols.cost >= 0 && (cols.budget >= 0 || cols.contract >= 0) {
-		p.fail(models.ErrUnexpectedColumn, r, cols.cost)
+		p.fail(ErrUnexpectedColumn, r, cols.cost)
 	}
 	return cols
 }
@@ -285,32 +285,32 @@ func (p *rnkParser) parseDataRow(r int) {
 	cols := p.cols
 
 	if p.term == 0 {
-		p.fail(models.ErrUnexpectedTerm, r, cols.discipline)
+		p.fail(ErrUnexpectedTerm, r, cols.discipline)
 	}
 
 	discipline := regexRNKDisciplineNumber.ReplaceAllString(p.str(r, cols.discipline), "")
 	discipline = rnkNormalize(discipline)
 	if discipline == "" {
-		p.fail(models.ErrEmptyDisciplineCol, r, cols.discipline)
+		p.fail(ErrEmptyDisciplineCol, r, cols.discipline)
 	}
 
-	workType, err := models.NewWorkTypeFromString(p.str(r, cols.workType))
+	workType, err := rnkWorkType(p.str(r, cols.workType))
 	if err != nil {
-		p.fail(models.ErrUnexpectedWorkType, r, cols.workType)
+		p.fail(ErrUnexpectedWorkType, r, cols.workType)
 	}
 
 	laborHours, ok := p.int(r, cols.laborHours)
 	if !ok {
-		p.fail(models.ErrUnparsableHours, r, cols.laborHours)
+		p.fail(ErrUnparsableHours, r, cols.laborHours)
 	}
 
 	m := regexRNKStudents.FindStringSubmatch(p.str(r, cols.students))
 	budget, errB := strconv.Atoi(m[1])
 	contract, errC := strconv.Atoi(m[2])
 	if errB != nil || errC != nil {
-		p.fail(models.ErrUnparsableStudentsAmount, r, cols.students)
+		p.fail(ErrUnparsableStudentsAmount, r, cols.students)
 	}
-	students := models.NewBudgetContract(float64(budget), float64(contract))
+	students := models.NewBudgetContract(budget, contract)
 
 	var groups []rnkGroup
 	if p.format == rnkFormatPostgraduate {
@@ -324,37 +324,46 @@ func (p *rnkParser) parseDataRow(r int) {
 	for _, h := range cols.hours {
 		v, ok := p.int(r, h.col)
 		if !ok {
-			p.fail(models.ErrUnparsableHours, r, h.col)
+			p.fail(ErrUnparsableHours, r, h.col)
 			continue
 		}
 		hours[h.recordType] = v
 	}
 
 	hourly := strings.EqualFold(p.section, rnkHourlySection)
-	var rates, hourlyHours *models.BudgetContract
+	var rates *models.BudgetContract[float64]
+	var hourlyHours *models.BudgetContract[int]
 	var costRub *int
 	switch {
 	case p.format == rnkFormatStudentsRub:
 		cost, ok := p.int(r, cols.cost)
 		if !ok {
-			p.fail(models.ErrUnparsableCost, r, cols.cost)
+			p.fail(ErrUnparsableCost, r, cols.cost)
 		}
 		costRub = &cost
+	case hourly:
+		// в почасовом фонде в колонках ставок часы: только целые
+		b, okB := p.int(r, cols.budget)
+		if !okB {
+			p.fail(ErrUnparsableHours, r, cols.budget)
+		}
+		c, okC := p.int(r, cols.contract)
+		if !okC {
+			p.fail(ErrUnparsableHours, r, cols.contract)
+		}
+		bc := models.NewBudgetContract(b, c)
+		hourlyHours = &bc
 	default:
 		b, okB := p.float(r, cols.budget)
 		if !okB {
-			p.fail(models.ErrUnparsableRates, r, cols.budget)
+			p.fail(ErrUnparsableRates, r, cols.budget)
 		}
 		c, okC := p.float(r, cols.contract)
 		if !okC {
-			p.fail(models.ErrUnparsableRates, r, cols.contract)
+			p.fail(ErrUnparsableRates, r, cols.contract)
 		}
 		bc := models.NewBudgetContract(b, c)
-		if !hourly {
-			rates = &bc
-			break
-		}
-		hourlyHours = &bc
+		rates = &bc
 	}
 
 	if len(p.errs.Cells()) > before {
@@ -378,17 +387,17 @@ func (p *rnkParser) parseStudentGroups(r int) []rnkGroup {
 	col := p.cols.group
 	m := regexRNKGroup.FindStringSubmatch(p.str(r, col))
 	if m == nil {
-		p.fail(models.ErrUnparsableGroupCell, r, col)
+		p.fail(ErrUnparsableGroupCell, r, col)
 		return nil
 	}
-	groupType, err := models.NewGroupTypeFromString(m[5])
+	groupType, err := rnkGroupType(m[5])
 	if err != nil || groupType == models.GroupTypePostgraduate {
 		p.fail(models.ErrUnexpectedGroupType, r, col)
 		return nil
 	}
 	year, err := strconv.Atoi(m[3])
 	if err != nil {
-		p.fail(models.ErrUnparsableYearOfEnrollment, r, col)
+		p.fail(ErrUnparsableYearOfEnrollment, r, col)
 		return nil
 	}
 
@@ -396,7 +405,7 @@ func (p *rnkParser) parseStudentGroups(r int) []rnkGroup {
 	for _, s := range strings.Split(m[4], ",") {
 		n, err := strconv.Atoi(s)
 		if err != nil || n <= 0 {
-			p.fail(models.ErrUnparsableGroupSequenceNumber, r, col)
+			p.fail(ErrUnparsableGroupSequenceNumber, r, col)
 			return nil
 		}
 		groups = append(groups, rnkGroup{
@@ -422,13 +431,13 @@ func (p *rnkParser) parsePostgraduateGroup(r int) []rnkGroup {
 	ok := true
 	for _, col := range []int{cols.program, cols.department, cols.snr} {
 		if p.str(r, col) == "" {
-			p.fail(models.ErrUnparsableGroupCell, r, col)
+			p.fail(ErrUnparsableGroupCell, r, col)
 			ok = false
 		}
 	}
 	course, okCourse := p.int(r, cols.course)
 	if !okCourse || course <= 0 || p.str(r, cols.course) == "" {
-		p.fail(models.ErrUnparsableYearOfEnrollment, r, cols.course)
+		p.fail(ErrUnparsableYearOfEnrollment, r, cols.course)
 		ok = false
 	}
 	if !ok {
@@ -438,19 +447,23 @@ func (p *rnkParser) parsePostgraduateGroup(r int) []rnkGroup {
 	return []rnkGroup{g}
 }
 
-// rnkRowKey ключ строки: семестр + подраздел + дисциплина + набор групп + тип + труд.
-// Регистр и повторные пробелы не важны, порядок групп тоже
+// rnkRowKey ключ строки: семестр + дисциплина + набор групп + тип + труд, как models.RecordData.Key.
+// Подраздел в ключ не входит. Регистр и повторные пробелы не важны, порядок и повтор групп тоже
 func rnkRowKey(r rnkRow) string {
-	groups := make([]string, 0, len(r.groups))
-	for _, g := range r.groups {
-		groups = append(groups, strings.ToLower(fmt.Sprintf("%s|%s|%s|%s|%d|%d|%d",
-			rnkNormalize(g.faculty), rnkNormalize(g.specialization), rnkNormalize(g.department), rnkNormalize(g.snr),
-			g.yearOfEnrollment, g.sequenceNumber, g.groupType)))
+	return fmt.Sprintf("%d\x00%s\x00%s\x00%d\x00%d",
+		r.term, rnkName(r.discipline), strings.Join(rnkGroupKeys(r.groups), ";"), r.workType, r.laborHours)
+}
+
+// rnkGroupKeys ключи групп строки, отсортированные и без повторов
+func rnkGroupKeys(groups []rnkGroup) []string {
+	keys := make([]string, 0, len(groups))
+	for _, g := range groups {
+		keys = append(keys, fmt.Sprintf("%s|%s|%s|%s|%d|%d|%d",
+			rnkName(g.faculty), rnkName(g.specialization), rnkName(g.department), rnkNormalize(g.snr),
+			g.yearOfEnrollment, g.sequenceNumber, g.groupType))
 	}
-	slices.Sort(groups)
-	groups = slices.Compact(groups)
-	return strings.ToLower(fmt.Sprintf("%d\x00%s\x00%s\x00%s\x00%d\x00%d",
-		r.term, rnkNormalize(r.section), rnkNormalize(r.discipline), strings.Join(groups, ";"), r.workType, r.laborHours))
+	slices.Sort(keys)
+	return slices.Compact(keys)
 }
 
 // checkDuplicateKeys ключ строки в файле уникален: на каждую строку повтора ошибка ячейки
@@ -477,7 +490,7 @@ func (p *rnkParser) checkDuplicateKeys() {
 		value := "строки " + strings.Join(nums, ", ")
 		for _, i := range idx {
 			row := p.rows[i]
-			p.errs.AddErr(models.NewCellError(models.ErrDuplicateRecordKey, row.term,
+			p.errs.AddErr(NewCellError(models.ErrDuplicateRecordKey, row.term,
 				rnkCellName(row.rowNum-1, p.cols.discipline), value))
 		}
 	}
@@ -614,7 +627,7 @@ func (p *rnkParser) fail(err error, r, c int) {
 	} else {
 		c = 0
 	}
-	p.errs.AddErr(models.NewCellError(err, p.term, rnkCellName(r, c), value))
+	p.errs.AddErr(NewCellError(err, p.term, rnkCellName(r, c), value))
 }
 
 // rnkCellName адрес ячейки по индексам с нуля: (0, 0) это A1
@@ -631,92 +644,44 @@ func rnkNormalize(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// rnkHashGroup группа в хеше: справочники именами
-type rnkHashGroup struct {
-	Faculty          string `json:"faculty,omitempty"`
-	Specialization   string `json:"specialization"`
-	Department       string `json:"department,omitempty"`
-	Snr              string `json:"snr,omitempty"`
-	YearOfEnrollment int    `json:"yearOfEnrollment"`
-	SequenceNumber   int    `json:"sequenceNumber,omitempty"`
-	GroupType        string `json:"groupType"`
+// rnkName имя справочника так, как его хранят модели: нижний регистр, пробелы схлопнуты
+func rnkName(s string) string {
+	return strings.ToLower(rnkNormalize(s))
 }
 
-// rnkHashRow строка в хеше: всё разобранное, кроме номера строки листа
+// rnkHashRow строка в хеше: только то, что сервис хранит. Подраздел, номер строки листа и вид шапки
+// не входят; справочники именами в том виде, в каком их хранят модели, enum'ы числами
 type rnkHashRow struct {
-	Term        int            `json:"term"`
-	Section     string         `json:"section"`
-	Discipline  string         `json:"discipline"`
-	Groups      []rnkHashGroup `json:"groups"`
-	WorkType    string         `json:"workType"`
-	LaborHours  int            `json:"laborHours"`
-	Students    [2]float64     `json:"students"`
-	Hours       map[string]int `json:"hours"`
-	Rates       *[2]float64    `json:"rates,omitempty"`
-	HourlyHours *[2]float64    `json:"hourlyHours,omitempty"`
-	CostRub     *int           `json:"costRub,omitempty"`
+	Term        int                       `json:"term"`
+	Discipline  string                    `json:"discipline"`
+	Groups      []string                  `json:"groups"`
+	WorkType    int                       `json:"workType"`
+	LaborHours  int                       `json:"laborHours"`
+	Students    [2]int                    `json:"students"`
+	Hours       map[models.RecordType]int `json:"hours"`
+	Rates       *[2]float64               `json:"rates,omitempty"`
+	HourlyHours *[2]int                   `json:"hourlyHours,omitempty"`
+	CostRub     *int                      `json:"costRub,omitempty"`
 }
 
-// rnkHash SHA-256 (hex) разобранных строк. Строки сортируются, поэтому порядок строк,
-// номера страниц и штамп даты на хеш не влияют
-func rnkHash(format rnkFormat, rows []rnkRow) (string, error) {
-	pair := func(b *models.BudgetContract) *[2]float64 {
-		if b == nil {
-			return nil
-		}
-		return &[2]float64{b.Budget(), b.Contract()}
-	}
-
+// rnkHash SHA-256 (hex) бизнес-данных разобранных строк: файлы с одними данными считаются одинаковыми.
+// Строки сортируются, поэтому порядок строк, номера страниц и штамп даты на хеш не влияют
+func rnkHash(rows []rnkRow) (string, error) {
 	encoded := make([]json.RawMessage, 0, len(rows))
 	for _, row := range rows {
-		workType, err := row.workType.String()
-		if err != nil {
-			return "", err
-		}
-		groups := make([]rnkHashGroup, 0, len(row.groups))
-		for _, g := range row.groups {
-			groupType, err := g.groupType.String()
-			if err != nil {
-				return "", err
-			}
-			groups = append(groups, rnkHashGroup{
-				Faculty:          g.faculty,
-				Specialization:   g.specialization,
-				Department:       g.department,
-				Snr:              g.snr,
-				YearOfEnrollment: g.yearOfEnrollment,
-				SequenceNumber:   g.sequenceNumber,
-				GroupType:        groupType,
-			})
-		}
-		hours := map[string]int{}
-		for rt, v := range row.plan.Hours() {
-			name, err := rt.String()
-			if err != nil {
-				return "", err
-			}
-			hours[name] = v
-		}
 		students := row.plan.Students()
 		dto := rnkHashRow{
 			Term:        int(row.term),
-			Section:     row.section,
-			Discipline:  row.discipline,
-			Groups:      groups,
-			WorkType:    workType,
+			Discipline:  rnkName(row.discipline),
+			Groups:      rnkGroupKeys(row.groups),
+			WorkType:    int(row.workType),
 			LaborHours:  row.laborHours,
-			Students:    [2]float64{students.Budget(), students.Contract()},
-			Hours:       hours,
-			Rates:       pair(row.plan.Rates()),
-			HourlyHours: pair(row.plan.HourlyHours()),
+			Students:    [2]int{students.Budget(), students.Contract()},
+			Hours:       row.plan.Hours(),
+			Rates:       rnkPair(row.plan.Rates()),
+			HourlyHours: rnkPair(row.plan.HourlyHours()),
 			CostRub:     row.plan.CostRub(),
 		}
-		// группы внутри строки тоже без учёта порядка
-		slices.SortFunc(dto.Groups, func(a, b rnkHashGroup) int {
-			x, _ := json.Marshal(a)
-			y, _ := json.Marshal(b)
-			return bytes.Compare(x, y)
-		})
 		b, err := json.Marshal(dto)
 		if err != nil {
 			return "", err
@@ -725,13 +690,17 @@ func rnkHash(format rnkFormat, rows []rnkRow) (string, error) {
 	}
 	slices.SortFunc(encoded, func(a, b json.RawMessage) int { return bytes.Compare(a, b) })
 
-	data, err := json.Marshal(struct {
-		Format int               `json:"format"`
-		Rows   []json.RawMessage `json:"rows"`
-	}{Format: int(format), Rows: encoded})
+	data, err := json.Marshal(encoded)
 	if err != nil {
 		return "", err
 	}
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:]), nil
+}
+
+func rnkPair[T int | float64](b *models.BudgetContract[T]) *[2]T {
+	if b == nil {
+		return nil
+	}
+	return &[2]T{b.Budget(), b.Contract()}
 }
