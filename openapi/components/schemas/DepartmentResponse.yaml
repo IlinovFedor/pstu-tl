@@ -1,0 +1,4 @@
+description: Модель кафедры для ответов
+allOf:
+  - $ref: ./EntityId.yaml
+  - $ref: ./DepartmentData.yaml

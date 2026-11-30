@@ -40,6 +40,8 @@ type logSetKey struct{}
 
 type fakeLogSetRepo struct {
 	sets map[uuid.UUID]models.LogSet
+	// changes число логов операции во всех таблицах; ставит newFakes
+	changes func(logSetID uuid.UUID) int
 }
 
 func newFakeLogSetRepo() *fakeLogSetRepo {
@@ -59,15 +61,28 @@ func (f *fakeLogSetRepo) GetLogSet(_ context.Context, id uuid.UUID) (*models.Log
 	return &ls, nil
 }
 
-func (f *fakeLogSetRepo) GetLogSetsByYear(_ context.Context, yearID *uuid.UUID) ([]models.LogSet, error) {
-	var res []models.LogSet
+func (f *fakeLogSetRepo) GetLogSetsByYear(_ context.Context, yearID *uuid.UUID) ([]models.LogSetFeedItem, error) {
+	var res []models.LogSetFeedItem
 	for _, ls := range f.sets {
 		y := ls.YearID()
 		if (y == nil && yearID == nil) || (y != nil && yearID != nil && *y == *yearID) {
-			res = append(res, ls)
+			res = append(res, models.NewLogSetFeedItem(ls, f.changes(ls.ID())))
 		}
 	}
-	return sortByID(res), nil
+	res = sortByID(res)
+	slices.Reverse(res)
+	return res, nil
+}
+
+// logCountIn число логов операции logSetID в таблице
+func logCountIn[D any](t *fakeTable[D], logSetID uuid.UUID) int {
+	var n int
+	for _, l := range t.logs {
+		if l.LogSetID() == logSetID {
+			n++
+		}
+	}
+	return n
 }
 
 // --- Транзакции ---
@@ -230,15 +245,6 @@ func (f *fakeYearRepo) GetYear(_ context.Context, id uuid.UUID) (*models.Year, e
 	return models.NewYear(id, d), nil
 }
 
-func (f *fakeYearRepo) GetYearByName(_ context.Context, name int) (*models.Year, error) {
-	for id, d := range f.rows {
-		if d.Name() == name {
-			return models.NewYear(id, d), nil
-		}
-	}
-	return nil, models.ErrUnknownYear
-}
-
 // seed год без лога: фикстура теста
 func (f *fakeYearRepo) seed(name int) uuid.UUID {
 	id := uuid.NewV7()
@@ -257,6 +263,23 @@ type fakeTeacherRepo struct {
 
 func (f *fakeTeacherRepo) InsertTeacher(ctx context.Context, t *models.Teacher) error {
 	return f.insert(ctx, t.ID(), t.Data())
+}
+
+func (f *fakeTeacherRepo) GetTeachersByIDs(_ context.Context, ids []uuid.UUID, _ bool) ([]models.Teacher, error) {
+	var res []models.Teacher
+	for _, id := range ids {
+		if d, ok := f.rows[id]; ok {
+			res = append(res, *models.NewTeacher(id, d))
+		}
+	}
+	return res, nil
+}
+
+// seed преподаватель без LogSet, как будто он уже был
+func (f *fakeTeacherRepo) seed() uuid.UUID {
+	id := uuid.NewV7()
+	f.rows[id] = models.NewTeacherData("преподаватель", models.TeacherJobAssistant, models.WageFull, nil)
+	return id
 }
 
 func (f *fakeTeacherRepo) GetTeacher(_ context.Context, id uuid.UUID) (*models.Teacher, error) {
@@ -500,6 +523,15 @@ func newFakes() *fakes {
 		fileImports:     &fakeFileImportRepo{fakeTable: newFakeTable[models.FileImportData](sets, models.ErrFileNotFound), years: map[uuid.UUID]uuid.UUID{}},
 		fileExports:     newFakeTable[models.FileExportData](sets, models.ErrFileNotFound),
 		fileReports:     newFakeTable[models.FileReportData](sets, models.ErrFileNotFound),
+	}
+	sets.changes = func(id uuid.UUID) int {
+		return logCountIn(f.years.fakeTable, id) + logCountIn(f.faculties.fakeTable, id) +
+			logCountIn(f.departments.fakeTable, id) + logCountIn(f.disciplines, id) +
+			logCountIn(f.specializations, id) + logCountIn(f.groups.fakeTable, id) +
+			logCountIn(f.teachers.fakeTable, id) + logCountIn(f.users, id) +
+			logCountIn(f.records.fakeTable, id) + logCountIn(f.distributions.fakeTable, id) +
+			logCountIn(f.fileImports.fakeTable, id) + logCountIn(f.fileExports, id) +
+			logCountIn(f.fileReports, id)
 	}
 	f.tx = &fakeTransactor{logSets: sets, repos: []txRepo{
 		sets, f.years, f.faculties, f.departments, f.disciplines, f.specializations, f.groups, f.teachers,

@@ -1,0 +1,60 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetYearTeachers
+  tags:
+    - Year's teachers
+  summary: Получить список преподавателей и их калькуляции
+  responses:
+    '200':
+      description: |
+        Сводная ведомость ППС. Строки по преподавателям - `Calculations` каждого. Отдаются живые преподаватели и удалённые, у которых есть часы в распределении записей года (с `deletedAt`, иначе их часы не увидеть)
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - summaryTier1
+              - summaryTier2
+              - summaryTier3
+              - summaryOverall
+              - summaryIncomplete
+              - summaryTeachers
+            properties:
+              summaryTier1:
+                description: Сумма строк `summaryTeachers` ассистентов и ст. преподавателей (стоимость часа заочников `extHourlyWageTier1`)
+                $ref: ../components/schemas/Calculations.yaml
+              summaryTier2:
+                description: Сумма строк `summaryTeachers` доцентов (`extHourlyWageTier2`)
+                $ref: ../components/schemas/Calculations.yaml
+              summaryTier3:
+                description: Сумма строк `summaryTeachers` профессоров и зав. кафедрой (`extHourlyWageTier3`)
+                $ref: ../components/schemas/Calculations.yaml
+              summaryOverall:
+                description: Сумма всех строк `summaryTeachers`, включая удалённых преподавателей
+                $ref: ../components/schemas/Calculations.yaml
+              summaryIncomplete:
+                description: |
+                  Нераспределённые часы года: по каждой живой записи и виду нагрузки план минус распределено, если план больше (перераспределение не вычитается), по формам и семестрам как у преподавателя. `calculatedWage` - эти часы очников и аспирантуры, делённые на `wageNormalHours`; `partTimeCostYearly` и `wageDiffHours` равны 0 (зависят от преподавателя); `extraHoursTerm*` и `extraWage` равны 0
+                $ref: ../components/schemas/Calculations.yaml
+              summaryTeachers:
+                type: array
+                items:
+                  allOf:
+                    - $ref: ../components/schemas/TeacherResponse.yaml
+                    - $ref: ../components/schemas/Calculations.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

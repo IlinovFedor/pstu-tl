@@ -1,0 +1,13 @@
+description: Базовая модель преподавателя. Имя хранится в нижнем регистре без пробелов по краям. Должность и ставка не привязаны к году - калькуляции всех лет, в том числе прошлых, считаются по текущим значениям; эталон прошлых лет - файлы экспорта
+type: object
+required:
+  - job
+  - name
+  - wage
+properties:
+  job:
+    $ref: ./TeacherJob.yaml
+  name:
+    type: string
+  wage:
+    $ref: ./TeacherWage.yaml

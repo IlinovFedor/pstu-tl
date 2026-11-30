@@ -1,0 +1,50 @@
+get:
+  operationId: GetYears
+  parameters:
+    - $ref: ../components/parameters/ShowDeleted.yaml
+  summary: Получить список учебных годов
+  tags:
+    - Years
+  responses:
+    '200':
+      description: Список годов
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/YearResponse.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+post:
+  operationId: CreateYear
+  summary: Создать новый год
+  description: Номер года (`name`) не уникален, годы различаются по `id`
+  tags:
+    - Years
+  requestBody:
+    description: Данные нового года
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/YearRequest.yaml
+  responses:
+    '201':
+      description: Год создан
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/YearResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

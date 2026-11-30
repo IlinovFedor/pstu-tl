@@ -1,0 +1,4 @@
+description: Состояние кафедры (DepartmentData)
+allOf:
+  - $ref: ./DepartmentBase.yaml
+  - $ref: ./SoftDeleted.yaml

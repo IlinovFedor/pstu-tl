@@ -1,0 +1,5 @@
+description: Группа студентов для ответов
+allOf:
+  - $ref: ./EntityId.yaml
+  - $ref: ./StudentGroupData.yaml
+  - $ref: ./GroupDisplay.yaml

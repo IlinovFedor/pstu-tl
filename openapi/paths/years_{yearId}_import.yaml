@@ -1,0 +1,128 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+post:
+  operationId: ImportFile
+  summary: Импорт РНК из XLS.
+  description: |
+    Одна транзакция, две операции (LogSet). Справочники и группы, которых ещё нет, создаются операцией `create` без года (лента справочников); если ничего нового не создано, этой операции нет. Файл и записи идут в операцию `import` года, поэтому удаление файла откатывает только записи, а справочники остаются. Распределение преподавателей (`Distribution`) импорт не читает и не меняет.
+
+    Запись ищется в году по ключу: семестр + дисциплина + набор групп + тип + труд. Студенты в ключ не входят. Живые и удалённые записи равны, найденная удалённая запись восстанавливается с тем же id. Ключ уникален: две строки файла с одним ключом это ошибка строки `ErrDuplicateRecordKey` на каждой из них.
+
+    | `mode` | Запись есть | Нет записи |
+    |---|---|---|
+    | `replace` | заменить | создать |
+    | `increment`, значение со знаком плюс | прибавить | создать |
+    | `increment`, значение со знаком минус | вычесть (часы ниже нуля это ошибка ячейки) | ошибка ячейки |
+
+    Если в году несколько записей с ключом строки (возможно после отката), это ошибка строки `ErrDuplicateRecordKey`. Для `increment` план найденной удалённой записи считается нулевым.
+
+    `zeroForms` (галочки «обнулить строки, которых нет в файле») допустимы только при `replace`; записи выбранной формы обучения, которых нет в файле, получают `deletedAt`. Галочка при `increment` или на форму, которой нет в файле, это 400 `codeInvalidImportOptions`.
+
+    Отсутствующие сущности в каталогах системы (факультеты, специальности, группы, кафедры, дисциплины) добавляются; найденные по имени (группы - по ключу) не меняются.
+  tags:
+    - Import
+  requestBody:
+    description: |
+      Файл РНК и выбор пользователя.
+
+      Файл `.xls` (РНК, «Расчёт нагрузок кафедры»): лист `Page 1`, таблица разбита на страницы, шапка повторяется на каждой странице. Внутри файла нет признака «текущий» или «прирост», его задаёт параметр `mode`. Допустимы три вида шапки.
+
+      ### 1. Студенты, ставки
+
+      | Наименование дисциплины | Тип | Труд. | Группа | Курс | Студентов | лекций | практик | КСР | лаборат. | экзамены | зачеты | КР и КП | контр. раб. | уч. прак. | ВКР | ГЭК | рец. ВКР | Итого | Ставок: бюджет | Ставок: контракт |
+      |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+
+      ### 2. Студенты, рубли (прирост заочников)
+
+      Те же колонки, что в виде 1, но после «Итого» одна колонка «Объем стоимости курса на год, руб» вместо двух колонок ставок.
+
+      ### 3. Аспиранты
+
+      | Наименование дисциплины | Тип | Труд. | Программа | Кафедра | СНР | Курс | Аспирантов | лекций | практик | КСР | лаборат. | экзамены | зачеты | НКР | ГЭК | рец. НКР | Итого | Ставок: бюджет | Ставок: контракт |
+      |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+
+      Студенты записаны как `бюджет+контракт` (`21+1`, `-4+0`, `0+-5`). Группа: `ЭТФ АСУ -21-1,2б` (факультет, специальность, год, номера, тип). Строка-заголовок вроде «Дисциплины МИР» задаёт подраздел для строк под ней; подраздел нужен только разбору (в «ИГА (почасовой фонд)» вместо ставок почасовые часы) и в запись не сохраняется.
+    required: true
+    content:
+      multipart/form-data:
+        schema:
+          type: object
+          required:
+            - file
+            - mode
+          properties:
+            file:
+              type: string
+              format: binary
+            mode:
+              $ref: ../components/schemas/ImportMode.yaml
+            zeroForms:
+              description: Формы обучения, для которых обнуляются строки, отсутствующие в файле. Только при `mode=replace`. По умолчанию пусто.
+              type: array
+              items:
+                $ref: ../components/schemas/StudyForm.yaml
+        encoding:
+          zeroForms:
+            explode: true
+  responses:
+    '201':
+      description: Файл загружен. Возвращены файл, операция `import` и счётчики изменённых записей
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/FileImportResult.yaml
+    '400':
+      description: Некорректные параметры (`mode`, `zeroForms`) - `codeInvalidImportOptions`; файл не читается как РНК, в нём нет строк или есть ошибки разбора и сопоставления - `codeInvalidFileData`, ошибки ячеек и строк перечислены в `cells`.
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/ImportError.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      description: Год не найден
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/Error.yaml
+    '409':
+      description: Среди неудалённых файлов года уже есть файл с тем же `hash` (хеш разобранных строк, см. `FileImportData.hash`), `code = codeDuplicateFileData` (`ErrDuplicateFileData`). Файлы, которые отличаются только порядком строк, разбивкой на страницы или штампом даты, считаются дублями. Режим и `zeroForms` в хеш не входят.
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/Error.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+get:
+  operationId: GetImportedFiles
+  parameters:
+    - $ref: ../components/parameters/ShowDeleted.yaml
+  summary: Список текущих импортированных файлов
+  tags:
+    - Import
+  responses:
+    '200':
+      description: Данные файлов
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/FileImportResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

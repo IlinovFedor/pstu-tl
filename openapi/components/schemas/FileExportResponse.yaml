@@ -1,0 +1,11 @@
+description: Файл экспорта в учебном году
+allOf:
+  - $ref: ./EntityId.yaml
+  - type: object
+    required:
+      - yearId
+    properties:
+      yearId:
+        type: string
+        format: uuid
+  - $ref: ./SoftDeleted.yaml

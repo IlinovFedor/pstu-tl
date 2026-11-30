@@ -1,0 +1,28 @@
+description: Группа аспирантов
+type: object
+required:
+  - specializationId
+  - departmentId
+  - snr
+  - yearOfEnrollment
+  - groupType
+properties:
+  specializationId:
+    description: Программа (специальность аспирантуры)
+    type: string
+    format: uuid
+  departmentId:
+    type: string
+    format: uuid
+  snr:
+    description: СНР, строкой как в РНК
+    type: string
+  yearOfEnrollment:
+    description: Год набора, четыре цифры. Равен году учебного года минус курс плюс 1
+    type: integer
+    minimum: 1000
+    maximum: 9999
+  groupType:
+    type: string
+    enum:
+      - асп

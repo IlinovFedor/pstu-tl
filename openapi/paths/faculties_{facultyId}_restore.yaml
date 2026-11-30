@@ -1,0 +1,29 @@
+parameters:
+  - name: facultyId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+post:
+  summary: Восстановить факультет
+  operationId: RestoreFaculty
+  tags:
+    - Catalog faculties
+  responses:
+    '200':
+      description: Факультет восстановлен
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/FacultyResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

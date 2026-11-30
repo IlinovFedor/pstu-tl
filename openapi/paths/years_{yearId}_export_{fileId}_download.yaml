@@ -1,0 +1,36 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  - name: fileId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: DownloadExportedFile
+  summary: Скачать файл экспорта
+  tags:
+    - Export
+  responses:
+    '200':
+      description: XLSX файл
+      content:
+        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+          schema:
+            type: string
+            format: binary
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

@@ -1,0 +1,36 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  - name: fileId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: DownloadImportedFile
+  summary: Скачать файл импорта
+  tags:
+    - Import
+  responses:
+    '200':
+      description: Исходный XLS файл РНК под именем, с которым его загрузили
+      content:
+        application/vnd.ms-excel:
+          schema:
+            type: string
+            format: binary
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

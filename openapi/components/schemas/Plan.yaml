@@ -1,0 +1,28 @@
+description: План строки РНК. В приросте все значения со знаком
+type: object
+required:
+  - students
+  - hours
+  - rates
+  - hourlyHours
+  - costRub
+properties:
+  students:
+    $ref: ./StudentsAmount.yaml
+  hours:
+    $ref: ./PlanHours.yaml
+  rates:
+    description: Ставки. null в почасовом фонде и у заочников с рублями
+    oneOf:
+      - $ref: ./Rates.yaml
+      - type: 'null'
+  hourlyHours:
+    description: Почасовые часы, только «ИГА (почасовой фонд)»
+    oneOf:
+      - $ref: ./HourlyHours.yaml
+      - type: 'null'
+  costRub:
+    description: Объём стоимости курса на год, руб. Только прирост заочников с рублями
+    type:
+      - integer
+      - 'null'

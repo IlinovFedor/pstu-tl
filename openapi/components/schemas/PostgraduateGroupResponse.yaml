@@ -1,0 +1,5 @@
+description: Группа аспирантов для ответов
+allOf:
+  - $ref: ./EntityId.yaml
+  - $ref: ./PostgraduateGroupData.yaml
+  - $ref: ./GroupDisplay.yaml

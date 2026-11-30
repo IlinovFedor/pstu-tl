@@ -1,0 +1,10 @@
+description: Ставки бюджет + контракт
+type: object
+required:
+  - budget
+  - contract
+properties:
+  budget:
+    type: number
+  contract:
+    type: number

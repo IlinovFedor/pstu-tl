@@ -1,0 +1,55 @@
+description: |
+  Запись (строка РНК в учебном году) для ответов. Связанные сущности приходят сразу с именами (`EntityRef`), клиент не ищет их в справочниках. Распределение записи приходит вместе с ней; `distributedHours`, `isComplete` и `issues` сервер считает при чтении, они не хранятся. Данные записи для запросов - `RecordRequest`, хранимое состояние - `RecordData`
+allOf:
+  - $ref: ./EntityId.yaml
+  - type: object
+    required:
+      - yearId
+      - term
+      - discipline
+      - groups
+      - workType
+      - laborHours
+      - plan
+      - teachersHours
+      - distributedHours
+      - isComplete
+      - flagged
+      - issues
+    properties:
+      yearId:
+        type: string
+        format: uuid
+      term:
+        $ref: ./Term.yaml
+      discipline:
+        $ref: ./EntityRef.yaml
+      groups:
+        type: array
+        items:
+          $ref: ./RecordGroupResponse.yaml
+      workType:
+        $ref: ./WorkType.yaml
+      laborHours:
+        description: Колонка «Труд.»
+        type: integer
+      plan:
+        $ref: ./Plan.yaml
+      teachersHours:
+        description: Назначения преподавателей по видам нагрузки (`DistributionData.teachersHours`); пусто, пока распределение не правили
+        $ref: ./DistributionHours.yaml
+      distributedHours:
+        description: Распределённые часы по видам - сумма `hours` всех назначений вида, включая доп. нагрузку и часы удалённых преподавателей. Виды без назначений опускаются
+        $ref: ./PlanHours.yaml
+      isComplete:
+        description: Запись распределена полностью - по каждому виду нагрузки распределённые часы равны плановым (`distributedHours` совпадает с `plan.hours`). У удалённой записи считается так же, но в полноту дисциплины она не входит
+        type: boolean
+      flagged:
+        description: Ручная пометка «требует внимания» (`DistributionData.flagged`), общая для всех пользователей
+        type: boolean
+      issues:
+        description: Мягкие ошибки записи. Сервер считает их при чтении, не хранит; операции из-за них не блокируются. Пустой массив - ошибок нет
+        type: array
+        items:
+          $ref: ./RecordIssue.yaml
+  - $ref: ./SoftDeleted.yaml

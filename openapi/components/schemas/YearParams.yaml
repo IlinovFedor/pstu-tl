@@ -1,0 +1,24 @@
+description: Параметры учебного года, которые можно менять
+type: object
+required:
+  - wageNormalHours
+  - extHourlyWageTier1
+  - extHourlyWageTier2
+  - extHourlyWageTier3
+  - wageTolerance
+properties:
+  wageNormalHours:
+    type: integer
+    description: Норма часов на ставку
+  extHourlyWageTier1:
+    type: integer
+    description: Стоимость 1 часа заочников для ассистентов и ст. пр
+  extHourlyWageTier2:
+    type: integer
+    description: Стоимость 1 часа заочников для доцентов
+  extHourlyWageTier3:
+    type: integer
+    description: Стоимость 1 часа заочников для профессоров
+  wageTolerance:
+    type: integer
+    description: Какое отклонение по часам от ставки считается ОК

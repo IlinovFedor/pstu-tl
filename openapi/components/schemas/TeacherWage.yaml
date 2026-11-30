@@ -1,0 +1,6 @@
+description: Ставка преподавателя
+type: number
+enum:
+  - 0.25
+  - 0.5
+  - 1

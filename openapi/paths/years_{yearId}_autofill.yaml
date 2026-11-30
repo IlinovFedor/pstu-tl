@@ -1,0 +1,47 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+post:
+  operationId: Autofill
+  tags:
+    - Auto
+  summary: Автозаполнение нагрузки с другого года по преподавателям
+  description: Переносит распределение преподавателей `teacherIds` (без параметра - всех) из года `sourceYearId` в записи года `yearId` одной операцией `autofill` этого года. План записей не меняется. Откат - как у любой операции (`POST /log-sets/{logSetId}/revert`).
+  parameters:
+    - name: sourceYearId
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: teacherIds
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+          format: uuid
+  responses:
+    '200':
+      description: Нагрузка перенесена, возвращена новая операция
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/LogSet.yaml
+    '204':
+      description: Менять нечего, операция не создана
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

@@ -26,6 +26,23 @@ type LogStores struct {
 	FileReports     LogStore[models.FileReportData]
 }
 
+// LogSetChanges изменения одной операции по доменам
+type LogSetChanges struct {
+	Faculties       []models.Log[models.FacultyData]
+	Departments     []models.Log[models.DepartmentData]
+	Disciplines     []models.Log[models.DisciplineData]
+	Specializations []models.Log[models.SpecializationData]
+	Groups          []models.Log[models.GroupData]
+	Teachers        []models.Log[models.TeacherData]
+	Years           []models.Log[models.YearData]
+	Users           []models.Log[models.UserData]
+	Records         []models.Log[models.RecordData]
+	Distributions   []models.Log[models.DistributionData]
+	FileImports     []models.Log[models.FileImportData]
+	FileExports     []models.Log[models.FileExportData]
+	FileReports     []models.Log[models.FileReportData]
+}
+
 // domainReverter откатывает логи одного домена в LogSet logSetID
 type domainReverter func(ctx context.Context, logSetID uuid.UUID) error
 
@@ -36,6 +53,7 @@ type domainReverter func(ctx context.Context, logSetID uuid.UUID) error
 type LogSetService struct {
 	transactor  Transactor
 	logSets     LogSetRepository
+	stores      LogStores
 	fileImports LogStore[models.FileImportData]
 	reverters   []domainReverter
 
@@ -68,6 +86,7 @@ func NewLogSetService(transactor Transactor, logSets LogSetRepository, s LogStor
 	return &LogSetService{
 		transactor:  transactor,
 		logSets:     logSets,
+		stores:      s,
 		fileImports: s.FileImports,
 		reverters: []domainReverter{
 			reverterOf(s.Faculties, markDeleted[models.FacultyData]),
@@ -120,13 +139,48 @@ func reverterOf[D any](store LogStore[D], uncreate func(D) D) domainReverter {
 	}
 }
 
-// GetLogSets лента операций года по порядку; yearID nil - правки справочников
-func (s *LogSetService) GetLogSets(ctx context.Context, yearID *uuid.UUID) ([]models.LogSet, error) {
+// GetLogSets лента операций года от новых к старым, с числом изменений; yearID nil - правки справочников
+func (s *LogSetService) GetLogSets(ctx context.Context, yearID *uuid.UUID) ([]models.LogSetFeedItem, error) {
 	return s.logSets.GetLogSetsByYear(ctx, yearID)
 }
 
-func (s *LogSetService) GetLogSet(ctx context.Context, id uuid.UUID) (*models.LogSet, error) {
-	return s.logSets.GetLogSet(ctx, id)
+// GetLogSet операция и все её изменения во всех доменах
+func (s *LogSetService) GetLogSet(ctx context.Context, id uuid.UUID) (*models.LogSet, *LogSetChanges, error) {
+	logSet, err := s.logSets.GetLogSet(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	var c LogSetChanges
+	st := s.stores
+	for _, load := range []func() error{
+		logsOf(ctx, st.Faculties, id, &c.Faculties),
+		logsOf(ctx, st.Departments, id, &c.Departments),
+		logsOf(ctx, st.Disciplines, id, &c.Disciplines),
+		logsOf(ctx, st.Specializations, id, &c.Specializations),
+		logsOf(ctx, st.Groups, id, &c.Groups),
+		logsOf(ctx, st.Teachers, id, &c.Teachers),
+		logsOf(ctx, st.Years, id, &c.Years),
+		logsOf(ctx, st.Users, id, &c.Users),
+		logsOf(ctx, st.Records, id, &c.Records),
+		logsOf(ctx, st.Distributions, id, &c.Distributions),
+		logsOf(ctx, st.FileImports, id, &c.FileImports),
+		logsOf(ctx, st.FileExports, id, &c.FileExports),
+		logsOf(ctx, st.FileReports, id, &c.FileReports),
+	} {
+		if err := load(); err != nil {
+			return nil, nil, err
+		}
+	}
+	return logSet, &c, nil
+}
+
+// logsOf загрузка логов одного домена в операции logSetID в dst
+func logsOf[D any](ctx context.Context, store LogStore[D], logSetID uuid.UUID, dst *[]models.Log[D]) func() error {
+	return func() error {
+		logs, err := store.GetLogsByLogSet(ctx, logSetID)
+		*dst = logs
+		return err
+	}
 }
 
 // Revert откатывает LogSet и возвращает LogSet отката. Операции над файлами перенаправляются:

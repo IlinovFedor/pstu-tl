@@ -1,0 +1,104 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+post:
+  operationId: CreateReports
+  tags:
+    - Reports
+  summary: Сформировать отчеты по преподавателям
+  parameters:
+    - name: include
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+    - name: exclude
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+    - name: isProject
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+    - name: overwrite
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+  responses:
+    '201':
+      description: Список данных о файлах отчетов
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - files
+              - teachers
+            properties:
+              files:
+                type: array
+                items:
+                  $ref: ../components/schemas/FileReportResponse.yaml
+              teachers:
+                type: array
+                items:
+                  $ref: ../components/schemas/TeacherResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+get:
+  operationId: GetReports
+  parameters:
+    - $ref: ../components/parameters/ShowDeleted.yaml
+  summary: Список текущих файлов отчетов
+  tags:
+    - Reports
+  responses:
+    '200':
+      description: Данные файлов
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - files
+              - teachers
+            properties:
+              files:
+                type: array
+                items:
+                  $ref: ../components/schemas/FileReportResponse.yaml
+              teachers:
+                type: array
+                items:
+                  $ref: ../components/schemas/TeacherResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

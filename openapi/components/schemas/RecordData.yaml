@@ -1,0 +1,4 @@
+description: Состояние записи (RecordData). Удалённая запись не считается в нагрузке
+allOf:
+  - $ref: ./RecordRequest.yaml
+  - $ref: ./SoftDeleted.yaml

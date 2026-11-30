@@ -1,0 +1,39 @@
+parameters:
+  - name: logSetId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+post:
+  operationId: RevertLogSet
+  summary: Откатить операцию
+  description: |
+    Единственная ручка отката для всех доменов. Ставит каждой сущности, которую трогала операция, её состояние до операции (`prev`) целиком, во всех доменах одной новой операцией `revert`. Сущности, созданные операцией, получают `deletedAt` от текущего состояния; распределение, впервые записанное операцией, становится пустым.
+
+    Вершину не проверяет: более поздние правки тех же сущностей перезаписываются без предупреждения, но остаются в истории. Откат тоже можно откатить (повтор изменения).
+
+    Операции над файлами импорта перенаправляются: откат `import` и `fileRestore` удаляет файл (операция `fileDelete`), откат `fileDelete` его восстанавливает (`fileRestore`). Если файл уже в нужном состоянии - 400.
+
+    Откат вернул бы записи ключ, который занят другой записью года, - 409 `codeDuplicateRecordKey`; операцию нельзя откатить по состоянию данных - 409 `codeCannotRevert`. В обоих случаях ничего не меняется.
+  tags:
+    - Log sets
+  responses:
+    '200':
+      description: Операция отката
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/LogSet.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '409':
+      $ref: ../components/responses/Conflict.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

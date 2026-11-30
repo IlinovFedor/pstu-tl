@@ -1,0 +1,76 @@
+parameters:
+  - name: specializationId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  summary: Получить данные специальности
+  operationId: GetSpecialization
+  tags:
+    - Catalog specializations
+  responses:
+    '200':
+      description: Данные специальности
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/SpecializationResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+put:
+  summary: Изменить данные специальности
+  operationId: UpdateSpecialization
+  tags:
+    - Catalog specializations
+  requestBody:
+    description: Новые данные специальности
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/SpecializationRequest.yaml
+  responses:
+    '200':
+      description: Новые данные специальности
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/SpecializationResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+delete:
+  summary: Удалить специальность
+  operationId: DeleteSpecialization
+  tags:
+    - Catalog specializations
+  responses:
+    '204':
+      description: Специальность удалена
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

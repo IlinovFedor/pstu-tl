@@ -35,8 +35,9 @@ type LogStore[D any] interface {
 type LogSetRepository interface {
 	// GetLogSet возвращает models.ErrUnknownLogSet, если операции нет
 	GetLogSet(ctx context.Context, id uuid.UUID) (*models.LogSet, error)
-	// GetLogSetsByYear лента операций по порядку id; yearID nil - правки справочников
-	GetLogSetsByYear(ctx context.Context, yearID *uuid.UUID) ([]models.LogSet, error)
+	// GetLogSetsByYear лента операций от новых к старым (по убыванию id) с числом логов каждой во всех
+	// доменах; yearID nil - правки справочников
+	GetLogSetsByYear(ctx context.Context, yearID *uuid.UUID) ([]models.LogSetFeedItem, error)
 }
 
 // CalculationRepository интерфейс для работы с калькуляциями по преподавателям
@@ -47,7 +48,6 @@ type CalculationRepository interface {
 
 	GetCalculationsOverall(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
 	GetCalculationsIncomplete(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
-	GetCalculationsErrors(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
 
 	GetCalculationsTeacher(ctx context.Context, yearID uuid.UUID, id uuid.UUID) (models.Calculation, error)
 }
@@ -202,8 +202,6 @@ type YearRepository interface {
 	InsertYear(ctx context.Context, year *models.Year) error
 	// GetYear возвращает models.ErrUnknownYear, если года нет
 	GetYear(ctx context.Context, id uuid.UUID) (*models.Year, error)
-	// GetYearByName возвращает models.ErrUnknownYear, если года нет
-	GetYearByName(ctx context.Context, name int) (*models.Year, error)
 	GetYears(ctx context.Context, showDeleted bool) ([]models.Year, error)
 }
 

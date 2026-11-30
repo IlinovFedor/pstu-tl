@@ -1,0 +1,15 @@
+description: Изменение дисциплины в одной операции. `entityType = discipline`
+allOf:
+  - $ref: ./LogChangeBase.yaml
+  - type: object
+    required:
+      - prev
+      - new
+    properties:
+      prev:
+        description: Состояние до операции; `null`, если дисциплина создана в ней
+        oneOf:
+          - $ref: ./DisciplineData.yaml
+          - type: 'null'
+      new:
+        $ref: ./DisciplineData.yaml

@@ -1,0 +1,51 @@
+get:
+  summary: Получить список групп в системе
+  operationId: GetGroups
+  parameters:
+    - $ref: ../components/parameters/ShowDeleted.yaml
+  tags:
+    - Catalog groups
+  responses:
+    '200':
+      description: Список всех групп в системе
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/GroupResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+post:
+  summary: Создать группу
+  operationId: CreateGroup
+  tags:
+    - Catalog groups
+  requestBody:
+    description: Данные новой группы
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/GroupRequest.yaml
+  responses:
+    '201':
+      description: Данные новой группы
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/GroupResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

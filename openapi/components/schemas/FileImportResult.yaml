@@ -1,0 +1,12 @@
+description: Результат импорта РНК. Что изменилось - в операции `logSetId` (`GET /log-sets/{logSetId}`)
+type: object
+required:
+  - file
+  - logSetId
+properties:
+  file:
+    $ref: ./FileImportResponse.yaml
+  logSetId:
+    description: Операция `import` года, в которой записаны файл и записи. Справочники, созданные импортом, идут в отдельную операцию `create` без года и сюда не входят
+    type: string
+    format: uuid

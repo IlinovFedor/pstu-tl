@@ -1,0 +1,7 @@
+description: Общая часть записи истории сущности (LogEntry) - операция без списка изменений
+type: object
+required:
+  - logSet
+properties:
+  logSet:
+    $ref: ./LogSetSummary.yaml

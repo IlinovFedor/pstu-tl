@@ -1,0 +1,34 @@
+description: |
+  Код ошибки. Соответствует ошибкам `models`:
+  - `codeBadRequest` - ErrBadRequest (в том числе повторное удаление, восстановление неудалённого, неверный тип группы);
+  - `codeUnauthorized`, `codeForbidden` - ErrUnauthorized, ErrForbidden;
+  - `codeUnknownYear`, `codeTeacherNotFound`, `codeUnknownGroup`, `codeUnknownDiscipline`, `codeUnknownFaculty`, `codeUnknownSpecialization`, `codeUnknownDepartment`, `codeUnknownUser`, `codeFileNotFound`, `codeUnknownRecord`, `codeUnknownLogSet` - сущность не найдена (ErrUnknown*, ErrTeacherNotFound, ErrFileNotFound);
+  - `codeCannotRevert` - ErrCannotRevert;
+  - `codeDuplicateFileName`, `codeDuplicateFileData` - ErrDuplicateFileName, ErrDuplicateFileData;
+  - `codeInvalidFileData` - ErrInvalidFileData (файл не читается как РНК или в нём нет строк);
+  - `codeInvalidImportOptions` - ErrInvalidImportOptions;
+  - `codeDuplicateRecordKey` - ErrDuplicateRecordKey;
+  - `codeInternal` - внутренняя ошибка сервера (500), подробности только в логах сервера
+type: string
+enum:
+  - codeBadRequest
+  - codeUnauthorized
+  - codeForbidden
+  - codeUnknownYear
+  - codeTeacherNotFound
+  - codeUnknownGroup
+  - codeUnknownDiscipline
+  - codeUnknownFaculty
+  - codeUnknownSpecialization
+  - codeUnknownDepartment
+  - codeUnknownUser
+  - codeFileNotFound
+  - codeUnknownRecord
+  - codeUnknownLogSet
+  - codeCannotRevert
+  - codeDuplicateFileName
+  - codeDuplicateFileData
+  - codeInvalidFileData
+  - codeInvalidImportOptions
+  - codeDuplicateRecordKey
+  - codeInternal

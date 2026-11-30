@@ -1,0 +1,11 @@
+description: Файл индивидуальной нагрузки преподавателя
+allOf:
+  - $ref: ./EntityId.yaml
+  - type: object
+    required:
+      - teacherId
+    properties:
+      teacherId:
+        type: string
+        format: uuid
+  - $ref: ./SoftDeleted.yaml

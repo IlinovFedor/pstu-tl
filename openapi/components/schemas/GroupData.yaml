@@ -1,0 +1,4 @@
+description: Состояние группы (GroupData), студенческой или аспирантской (различаются по `groupType`)
+oneOf:
+  - $ref: ./StudentGroupData.yaml
+  - $ref: ./PostgraduateGroupData.yaml

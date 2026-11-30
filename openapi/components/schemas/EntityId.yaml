@@ -1,0 +1,8 @@
+description: Идентификатор сущности (UUID v7)
+type: object
+required:
+  - id
+properties:
+  id:
+    type: string
+    format: uuid

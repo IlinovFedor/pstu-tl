@@ -1,0 +1,4 @@
+description: Модель года для ответов. Все ссылки на год (`yearId`) идут по `id`
+allOf:
+  - $ref: ./EntityId.yaml
+  - $ref: ./YearData.yaml

@@ -1,0 +1,24 @@
+description: |
+  Вид операции:
+  - `create`, `update`, `delete`, `restore` - создание, правка, мягкое удаление и восстановление сущности человеком;
+  - `batchEdit` - массовая правка распределения;
+  - `import` - импорт файла РНК (файл и записи года);
+  - `fileDelete`, `fileRestore` - удаление и восстановление файла импорта (откат LogSet импорта или удаления);
+  - `revert` - откат другой операции;
+  - `autofill` - автозаполнение распределения с другого года (`POST /years/{yearId}/autofill`);
+  - `autoremove` - удаление нагрузки преподавателей из распределения года (`POST /years/{yearId}/autoremove`).
+
+  Справочники и группы, созданные импортом, идут в отдельную операцию `create` без года
+type: string
+enum:
+  - create
+  - update
+  - delete
+  - restore
+  - batchEdit
+  - import
+  - fileDelete
+  - fileRestore
+  - revert
+  - autofill
+  - autoremove

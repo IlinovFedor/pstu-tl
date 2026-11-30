@@ -1,0 +1,13 @@
+description: |
+  Одна операция (LogSet) со всеми её изменениями. Может затрагивать сущности разных доменов: каждая изменённая сущность получает ровно одно изменение (`changes`) в этой операции.
+allOf:
+  - $ref: ./LogSetSummary.yaml
+  - type: object
+    required:
+      - changes
+    properties:
+      changes:
+        description: Изменённые сущности, по одной на сущность. Порядок не гарантирован. Лог пишется и тогда, когда состояние не изменилось (`prev` равен `new`)
+        type: array
+        items:
+          $ref: ./LogChange.yaml

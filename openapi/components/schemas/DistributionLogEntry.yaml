@@ -1,0 +1,4 @@
+description: Изменение распределения записи в одной операции, для истории сущности. `entity` - запись
+allOf:
+  - $ref: ./LogEntryBase.yaml
+  - $ref: ./DistributionLogChange.yaml

@@ -1,0 +1,77 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetYear
+  summary: Получить конфиг года
+  tags:
+    - Years
+  responses:
+    '200':
+      description: Конфиг года
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/YearResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+put:
+  operationId: UpdateYear
+  summary: Перезаписать конфиг года
+  description: Номер года (`name`) не меняется.
+  tags:
+    - Years
+  requestBody:
+    description: Новые параметры года
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/YearUpdateRequest.yaml
+  responses:
+    '200':
+      description: Параметры года перезаписаны
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/YearResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+delete:
+  operationId: DeleteYear
+  summary: Удалить учебный год
+  tags:
+    - Years
+  responses:
+    '204':
+      description: Год удален
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

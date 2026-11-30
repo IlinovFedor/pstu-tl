@@ -32,15 +32,38 @@ type DistributionBatch struct {
 
 // DistributionService распределение часов записей по преподавателям. Каждый вызов - один LogSet года
 // записей; откат через LogSetService. Права (IsAdminOrEditor) проверяет вызывающий слой. Записи сервис
-// не меняет. Часы больше плана и распределение на удалённой записи разрешены
+// не меняет. Часы больше плана, распределение на удалённой записи и на удалённого преподавателя разрешены;
+// несуществующий преподаватель - models.ErrTeacherNotFound
 type DistributionService struct {
 	transactor       Transactor
 	recordsRepo      RecordsRepository
 	distributionRepo DistributionRepository
+	teacherRepo      TeacherRepository
 }
 
-func NewDistributionService(transactor Transactor, recordsRepo RecordsRepository, distributionRepo DistributionRepository) *DistributionService {
-	return &DistributionService{transactor: transactor, recordsRepo: recordsRepo, distributionRepo: distributionRepo}
+func NewDistributionService(transactor Transactor, recordsRepo RecordsRepository, distributionRepo DistributionRepository, teacherRepo TeacherRepository) *DistributionService {
+	return &DistributionService{transactor: transactor, recordsRepo: recordsRepo, distributionRepo: distributionRepo, teacherRepo: teacherRepo}
+}
+
+// ensureTeachersExist проверяет, что преподаватели есть (удалённые тоже подходят)
+func (s *DistributionService) ensureTeachersExist(ctx context.Context, ids []uuid.UUID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	teachers, err := s.teacherRepo.GetTeachersByIDs(ctx, ids, true)
+	if err != nil {
+		return err
+	}
+	found := make(map[uuid.UUID]bool, len(teachers))
+	for _, t := range teachers {
+		found[t.ID()] = true
+	}
+	for _, id := range ids {
+		if !found[id] {
+			return fmt.Errorf("%w: %v", models.ErrTeacherNotFound, id)
+		}
+	}
+	return nil
 }
 
 // GetDistribution распределение записи; пустое, если его ещё нет
@@ -67,6 +90,15 @@ func (s *DistributionService) SetDistribution(ctx context.Context, recordID uuid
 	if err != nil {
 		return nil, err
 	}
+	var teacherIDs []uuid.UUID
+	for _, hs := range data.TeachersHours() {
+		for _, th := range hs {
+			teacherIDs = append(teacherIDs, th.TeacherID())
+		}
+	}
+	if err := s.ensureTeachersExist(ctx, teacherIDs); err != nil {
+		return nil, err
+	}
 	yearID := record.YearID()
 	_, err = inLogSet(ctx, s.transactor, models.LogSetKindUpdate, &yearID, func(ctx context.Context) error {
 		return s.distributionRepo.SetStates(ctx, map[uuid.UUID]models.DistributionData{recordID: data})
@@ -85,6 +117,11 @@ func (s *DistributionService) BatchEdit(ctx context.Context, batch DistributionB
 	}
 	if batch.AssignTeacher != nil && batch.ClearAssignments {
 		return nil, fmt.Errorf("%w: cannot assign and clear in one batch", models.ErrBadRequest)
+	}
+	if batch.AssignTeacher != nil {
+		if err := s.ensureTeachersExist(ctx, []uuid.UUID{*batch.AssignTeacher}); err != nil {
+			return nil, err
+		}
 	}
 
 	// цели по записям в порядке первого появления

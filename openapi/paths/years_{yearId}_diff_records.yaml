@@ -1,0 +1,65 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetDiffsRecords
+  tags:
+    - Diff
+  summary: Записи за оба года по дисциплине
+  parameters:
+    - name: targetYearId
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: disciplineId
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    '200':
+      description: Живые записи дисциплины за оба года с распределением
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - currentYear
+              - targetYear
+              - discipline
+              - currentRecords
+              - targetRecords
+            properties:
+              currentYear:
+                $ref: ../components/schemas/YearResponse.yaml
+              targetYear:
+                $ref: ../components/schemas/YearResponse.yaml
+              discipline:
+                $ref: ../components/schemas/EntityRef.yaml
+              currentRecords:
+                description: Записи дисциплины в текущем году (`yearId`)
+                type: array
+                items:
+                  $ref: ../components/schemas/RecordResponse.yaml
+              targetRecords:
+                description: Записи дисциплины в целевом году (`targetYearId`)
+                type: array
+                items:
+                  $ref: ../components/schemas/RecordResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

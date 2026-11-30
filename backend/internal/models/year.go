@@ -5,7 +5,7 @@ import (
 	"uuid"
 )
 
-// YearData состояние учебного года. name - год начала (2023), уникален
+// YearData состояние учебного года. name - год начала (2023), не уникален: годы различаются по id
 type YearData struct {
 	name               int
 	wageNormalHours    int

@@ -1,0 +1,59 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetYearDisciplines
+  summary: Получить список дисциплин в году
+  description: Дополнительно отображаются назначенные преподаватели, ошибочность и завершенность
+  tags:
+    - Year's disciplines
+  responses:
+    '200':
+      description: |
+        Дисциплины, у которых в году есть живые записи или удалённые записи с непустым распределением (иначе удалённую запись с распределением не подсветить). Удалённая дисциплина справочника тоже отдаётся по этому правилу, с `deletedAt`
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              allOf:
+                - $ref: ../components/schemas/DisciplineResponse.yaml
+                - type: object
+                  required:
+                    - planHoursTotal
+                    - distributedHoursTotal
+                    - isComplete
+                    - hasErrors
+                    - teachers
+                  properties:
+                    planHoursTotal:
+                      description: Сумма плановых часов всех видов по живым записям дисциплины в году
+                      type: integer
+                    distributedHoursTotal:
+                      description: Сумма распределённых часов всех видов по живым записям дисциплины в году (`distributedHours` записей, перераспределение не вычитается)
+                      type: integer
+                    isComplete:
+                      description: Дисциплина распределена полностью - план дисциплины равен распределённым часам, то есть у каждой живой записи дисциплины `isComplete = true`. Удалённые записи не учитываются
+                      type: boolean
+                    hasErrors:
+                      description: Есть что подсветить - хотя бы у одной записи дисциплины из ответа `/years/{yearId}/disciplines/{disciplineId}` (живой или удалённой с распределением) непустые `issues`. Пометка `flagged` сюда не входит. Недораспределение сюда не входит, его показывает `isComplete`
+                      type: boolean
+                    teachers:
+                      description: Преподаватели с часами в живых записях дисциплины в году, без повторов
+                      type: array
+                      items:
+                        $ref: ../components/schemas/EntityRef.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

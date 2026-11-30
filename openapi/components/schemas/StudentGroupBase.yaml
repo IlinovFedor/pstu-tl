@@ -1,0 +1,24 @@
+description: Группа студентов (`ЭТФ АСУ -21-1б`)
+type: object
+required:
+  - facultyId
+  - specializationId
+  - yearOfEnrollment
+  - sequenceNumber
+  - groupType
+properties:
+  facultyId:
+    type: string
+    format: uuid
+  specializationId:
+    type: string
+    format: uuid
+  yearOfEnrollment:
+    description: Год набора, четыре цифры (2021)
+    type: integer
+    minimum: 1000
+    maximum: 9999
+  sequenceNumber:
+    type: integer
+  groupType:
+    $ref: ./StudentGroupType.yaml

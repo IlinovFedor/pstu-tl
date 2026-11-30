@@ -1,0 +1,15 @@
+description: Изменение преподавателя в одной операции. `entityType = teacher`
+allOf:
+  - $ref: ./LogChangeBase.yaml
+  - type: object
+    required:
+      - prev
+      - new
+    properties:
+      prev:
+        description: Состояние до операции; `null`, если преподаватель создан в ней
+        oneOf:
+          - $ref: ./TeacherData.yaml
+          - type: 'null'
+      new:
+        $ref: ./TeacherData.yaml

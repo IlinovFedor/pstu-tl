@@ -1,0 +1,11 @@
+description: Мягкое удаление. Удалённые объекты возвращаются только при запросе удалённых
+type: object
+required:
+  - deletedAt
+properties:
+  deletedAt:
+    description: Время удаления; `null`, если объект не удалён
+    type:
+      - string
+      - 'null'
+    format: date-time

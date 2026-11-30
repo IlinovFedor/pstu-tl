@@ -1,0 +1,10 @@
+description: Общие поля пользователя. Имя хранится в нижнем регистре без пробелов по краям
+type: object
+required:
+  - name
+  - role
+properties:
+  name:
+    type: string
+  role:
+    $ref: ./UserRole.yaml

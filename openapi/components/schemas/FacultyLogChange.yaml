@@ -1,0 +1,15 @@
+description: Изменение факультета в одной операции. `entityType = faculty`
+allOf:
+  - $ref: ./LogChangeBase.yaml
+  - type: object
+    required:
+      - prev
+      - new
+    properties:
+      prev:
+        description: Состояние до операции; `null`, если факультет создан в ней
+        oneOf:
+          - $ref: ./FacultyData.yaml
+          - type: 'null'
+      new:
+        $ref: ./FacultyData.yaml

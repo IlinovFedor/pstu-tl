@@ -1,0 +1,32 @@
+parameters:
+  - name: recordId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetRecordHistory
+  tags:
+    - Records
+  summary: История записи
+  description: Изменения записи по порядку операций (импорт, правки, удаление, откаты); у каждого состояние до и после. Распределение сюда не входит
+  responses:
+    '200':
+      description: История записи
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/RecordLogEntry.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

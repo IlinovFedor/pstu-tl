@@ -57,6 +57,20 @@ func (l LogSet) IsFileKind() bool {
 	return l.kind == LogSetKindImport || l.kind == LogSetKindFileDelete || l.kind == LogSetKindFileRestore
 }
 
+// LogSetFeedItem операция в ленте: LogSet и число изменённых сущностей во всех доменах
+type LogSetFeedItem struct {
+	LogSet
+	changesCount int
+}
+
+func NewLogSetFeedItem(logSet LogSet, changesCount int) LogSetFeedItem {
+	return LogSetFeedItem{LogSet: logSet, changesCount: changesCount}
+}
+
+func (i LogSetFeedItem) ChangesCount() int {
+	return i.changesCount
+}
+
 // Log изменение одной сущности в одном LogSet: состояние до и после. Только читается,
 // пишут триггеры БД. D - Data домена (TeacherData, RecordData, ...)
 type Log[D any] struct {

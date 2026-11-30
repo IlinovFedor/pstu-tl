@@ -1,0 +1,15 @@
+description: Изменение записи в одной операции. `entityType = record`
+allOf:
+  - $ref: ./LogChangeBase.yaml
+  - type: object
+    required:
+      - prev
+      - new
+    properties:
+      prev:
+        description: Состояние до операции; `null`, если запись создана в ней
+        oneOf:
+          - $ref: ./RecordData.yaml
+          - type: 'null'
+      new:
+        $ref: ./RecordData.yaml

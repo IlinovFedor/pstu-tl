@@ -1,0 +1,19 @@
+description: Назначение преподавателя на вид нагрузки записи. В запросах преподаватель задаётся `teacherId`, в ответах сервер добавляет `teacher` с именем
+type: object
+required:
+  - teacherId
+  - hours
+  - isExtra
+properties:
+  teacherId:
+    type: string
+    format: uuid
+  teacher:
+    description: Преподаватель с именем, равен `teacherId`. Только в ответах (в них есть всегда, в том числе у удалённого преподавателя); в запросах не передаётся и игнорируется
+    readOnly: true
+    $ref: ./EntityRef.yaml
+  hours:
+    type: integer
+  isExtra:
+    description: Доп. нагрузка
+    type: boolean

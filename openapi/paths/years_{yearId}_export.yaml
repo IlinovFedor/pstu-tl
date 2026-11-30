@@ -1,0 +1,55 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+post:
+  operationId: ExportFile
+  tags:
+    - Export
+  summary: Создание файла экспорта
+  responses:
+    '201':
+      description: Данные нового файла
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/FileExportResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+get:
+  operationId: GetExportedFiles
+  parameters:
+    - $ref: ../components/parameters/ShowDeleted.yaml
+  summary: Список текущих файлов экспорта
+  tags:
+    - Export
+  responses:
+    '200':
+      description: Данные файлов
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/FileExportResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

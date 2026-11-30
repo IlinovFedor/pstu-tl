@@ -1,0 +1,4 @@
+description: Изменение пользователя в одной операции, для истории сущности. Смена пароля в историю не попадает
+allOf:
+  - $ref: ./LogEntryBase.yaml
+  - $ref: ./UserLogChange.yaml

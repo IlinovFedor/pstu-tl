@@ -1,0 +1,58 @@
+parameters:
+  - name: recordId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetDistribution
+  tags:
+    - Distribution
+  summary: Получить распределение часов записи
+  responses:
+    '200':
+      description: Распределение (пустое, если его ещё не правили)
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/Distribution.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+put:
+  operationId: UpdateDistribution
+  tags:
+    - Distribution
+  summary: Заменить распределение часов записи
+  description: Перезаписывает распределение целиком, одна операция `update` года записи. Распределение пишут только люди; импорт, удаление и восстановление файла его не трогают. Преподаватель, которого нет, - 404 `codeTeacherNotFound`; удалённый преподаватель допустим.
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/DistributionData.yaml
+  responses:
+    '200':
+      description: Новое распределение
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/Distribution.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

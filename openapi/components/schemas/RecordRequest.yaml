@@ -1,0 +1,27 @@
+description: |
+  Данные записи без метки удаления (создание и правка человеком). Ключ записи: семестр + дисциплина + набор пар группа/подгруппа (без учёта порядка и повторов) + тип + труд. Ключ уникален в учебном году среди живых и удалённых записей; студенты в ключ не входят
+type: object
+required:
+  - term
+  - disciplineId
+  - groups
+  - workType
+  - laborHours
+  - plan
+properties:
+  term:
+    $ref: ./Term.yaml
+  disciplineId:
+    type: string
+    format: uuid
+  groups:
+    type: array
+    items:
+      $ref: ./RecordGroup.yaml
+  workType:
+    $ref: ./WorkType.yaml
+  laborHours:
+    description: Колонка «Труд.»
+    type: integer
+  plan:
+    $ref: ./Plan.yaml

@@ -1,0 +1,65 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  - name: fileId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetImportedFile
+  summary: Получить данные о файле импорта
+  tags:
+    - Import
+  responses:
+    '200':
+      description: Данные о файле
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/FileImportResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+delete:
+  operationId: DeleteImportedFile
+  summary: Удалить файл импорта
+  description: |
+    Откат операции импорта файла новой операцией `fileDelete`: файл получает `deletedAt`, записи файла возвращаются к состоянию до импорта (созданные импортом записи получают `deletedAt`). Справочники (операция без года) и распределение не трогаются. Удалить можно любой файл, а не только последний.
+
+    Более поздние правки тех же записей (людьми или другим файлом) перезаписываются без предупреждения, но остаются в истории, и удаление можно откатить (`POST .../restore`).
+
+    Файл уже удалён - 400. Откат вернул бы записи ключ, который занят другой записью года, - 409 `codeDuplicateRecordKey`, ничего не меняется.
+  tags:
+    - Import
+  responses:
+    '200':
+      description: Файл удалён, возвращена новая операция
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/LogSet.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '409':
+      $ref: ../components/responses/Conflict.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

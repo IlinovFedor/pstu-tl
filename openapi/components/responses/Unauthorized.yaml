@@ -1,0 +1,5 @@
+description: Пользователь не авторизован (нет сессии)
+content:
+  application/json:
+    schema:
+      $ref: ../schemas/Error.yaml

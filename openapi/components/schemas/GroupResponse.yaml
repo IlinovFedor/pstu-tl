@@ -1,0 +1,4 @@
+description: Модель группы для ответов, студенческая или аспирантская (различаются по `groupType`). `displayName` считает сервер
+oneOf:
+  - $ref: ./StudentGroupResponse.yaml
+  - $ref: ./PostgraduateGroupResponse.yaml

@@ -1,0 +1,5 @@
+description: Недостаточно прав для выполнения операции
+content:
+  application/json:
+    schema:
+      $ref: ../schemas/Error.yaml

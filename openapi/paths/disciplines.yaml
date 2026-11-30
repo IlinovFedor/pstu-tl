@@ -1,0 +1,51 @@
+get:
+  summary: Получить список дисциплин в системе
+  operationId: GetDisciplines
+  parameters:
+    - $ref: ../components/parameters/ShowDeleted.yaml
+  tags:
+    - Catalog disciplines
+  responses:
+    '200':
+      description: Список всех дисциплин в системе
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/DisciplineResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+post:
+  summary: Создать дисциплину в системе
+  operationId: CreateDiscipline
+  tags:
+    - Catalog disciplines
+  requestBody:
+    description: Данные новой дисциплины
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/DisciplineRequest.yaml
+  responses:
+    '201':
+      description: Данные новой дисциплины
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/DisciplineResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

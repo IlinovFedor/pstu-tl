@@ -1,0 +1,4 @@
+description: Изменение преподавателя в одной операции, для истории сущности
+allOf:
+  - $ref: ./LogEntryBase.yaml
+  - $ref: ./TeacherLogChange.yaml

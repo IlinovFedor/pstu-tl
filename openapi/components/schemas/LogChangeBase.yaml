@@ -1,0 +1,10 @@
+description: Общая часть изменения одной сущности в операции - тип и сама сущность
+type: object
+required:
+  - entityType
+  - entity
+properties:
+  entityType:
+    $ref: ./LogEntityType.yaml
+  entity:
+    $ref: ./EntityRef.yaml

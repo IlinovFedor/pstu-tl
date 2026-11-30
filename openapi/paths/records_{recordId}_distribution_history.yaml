@@ -1,0 +1,32 @@
+parameters:
+  - name: recordId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetDistributionHistory
+  tags:
+    - Distribution
+  summary: История распределения записи
+  description: Изменения распределения по порядку операций; у каждого состояние до и после
+  responses:
+    '200':
+      description: История распределения
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/DistributionLogEntry.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

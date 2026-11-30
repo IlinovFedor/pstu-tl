@@ -1,0 +1,5 @@
+description: Внутренняя ошибка сервера, `code = codeInternal`
+content:
+  application/json:
+    schema:
+      $ref: ../schemas/Error.yaml

@@ -1,0 +1,4 @@
+description: Модель факультета для ответов
+allOf:
+  - $ref: ./EntityId.yaml
+  - $ref: ./FacultyData.yaml

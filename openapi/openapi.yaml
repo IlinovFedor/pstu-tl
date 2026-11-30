@@ -1,0 +1,196 @@
+openapi: 3.1.0
+info:
+  title: pstu-tl
+  description: Система распределения учебной нагрузки
+  version: 1.0.0
+tags:
+  - name: Auth
+    description: Авторизация
+  - name: Catalog teachers
+    description: Управление справочником преподавателей
+  - name: Catalog groups
+    description: Управление справочником учебных групп
+  - name: Catalog disciplines
+    description: Управление справочником дисциплин
+  - name: Catalog faculties
+    description: Управление справочником факультетов
+  - name: Catalog departments
+    description: Управление справочником кафедр (кафедры аспирантов)
+  - name: Catalog specializations
+    description: Управление справочником специальностей
+  - name: Catalog users
+    description: Управление пользователями
+  - name: Years
+    description: Управление справочником учебных годов
+  - name: Import
+    description: Управление данными импорта
+  - name: Export
+    description: Управление данными экспорта
+  - name: Reports
+    description: Управление отчетами по преподавателям
+  - name: Auto
+    description: Автоматизации (автозаполнение, автоудаление)
+  - name: Diff
+    description: Сравнение по годам
+  - name: Year's disciplines
+    description: Просмотр нагрузки по дисциплинам
+  - name: Year's teachers
+    description: Просмотр нагрузки по преподавателям
+  - name: Log sets
+    description: Операции (LogSet) всех доменов и их откат. История отдельной сущности - ручки `.../history`
+  - name: Records
+    description: Управление записями (строками РНК)
+  - name: Distribution
+    description: Распределение часов записей по преподавателям
+servers:
+  - url: http://0.0.0.0:9774/api/v1
+security:
+  - cookieAuth: []
+paths:
+  /auth/login:
+    $ref: paths/auth_login.yaml
+  /auth/logout:
+    $ref: paths/auth_logout.yaml
+  /auth/me:
+    $ref: paths/auth_me.yaml
+  /faculties:
+    $ref: paths/faculties.yaml
+  /faculties/{facultyId}:
+    $ref: paths/faculties_{facultyId}.yaml
+  /faculties/{facultyId}/restore:
+    $ref: paths/faculties_{facultyId}_restore.yaml
+  /faculties/{facultyId}/history:
+    $ref: paths/faculties_{facultyId}_history.yaml
+  /departments:
+    $ref: paths/departments.yaml
+  /departments/{departmentId}:
+    $ref: paths/departments_{departmentId}.yaml
+  /departments/{departmentId}/restore:
+    $ref: paths/departments_{departmentId}_restore.yaml
+  /departments/{departmentId}/history:
+    $ref: paths/departments_{departmentId}_history.yaml
+  /specializations:
+    $ref: paths/specializations.yaml
+  /specializations/{specializationId}:
+    $ref: paths/specializations_{specializationId}.yaml
+  /specializations/{specializationId}/restore:
+    $ref: paths/specializations_{specializationId}_restore.yaml
+  /specializations/{specializationId}/history:
+    $ref: paths/specializations_{specializationId}_history.yaml
+  /teachers:
+    $ref: paths/teachers.yaml
+  /teachers/{teacherId}:
+    $ref: paths/teachers_{teacherId}.yaml
+  /teachers/{teacherId}/restore:
+    $ref: paths/teachers_{teacherId}_restore.yaml
+  /teachers/{teacherId}/history:
+    $ref: paths/teachers_{teacherId}_history.yaml
+  /groups:
+    $ref: paths/groups.yaml
+  /groups/{groupId}:
+    $ref: paths/groups_{groupId}.yaml
+  /groups/{groupId}/restore:
+    $ref: paths/groups_{groupId}_restore.yaml
+  /groups/{groupId}/history:
+    $ref: paths/groups_{groupId}_history.yaml
+  /disciplines:
+    $ref: paths/disciplines.yaml
+  /disciplines/{disciplineId}:
+    $ref: paths/disciplines_{disciplineId}.yaml
+  /disciplines/{disciplineId}/restore:
+    $ref: paths/disciplines_{disciplineId}_restore.yaml
+  /disciplines/{disciplineId}/history:
+    $ref: paths/disciplines_{disciplineId}_history.yaml
+  /users:
+    $ref: paths/users.yaml
+  /users/create-users-for-teachers:
+    $ref: paths/users_create-users-for-teachers.yaml
+  /users/{userId}:
+    $ref: paths/users_{userId}.yaml
+  /users/{userId}/restore:
+    $ref: paths/users_{userId}_restore.yaml
+  /users/{userId}/history:
+    $ref: paths/users_{userId}_history.yaml
+  /users/{userId}/change-password:
+    $ref: paths/users_{userId}_change-password.yaml
+  /years:
+    $ref: paths/years.yaml
+  /years/{yearId}:
+    $ref: paths/years_{yearId}.yaml
+  /years/{yearId}/restore:
+    $ref: paths/years_{yearId}_restore.yaml
+  /years/{yearId}/history:
+    $ref: paths/years_{yearId}_history.yaml
+  /years/{yearId}/import:
+    $ref: paths/years_{yearId}_import.yaml
+  /years/{yearId}/import/{fileId}:
+    $ref: paths/years_{yearId}_import_{fileId}.yaml
+  /years/{yearId}/import/{fileId}/download:
+    $ref: paths/years_{yearId}_import_{fileId}_download.yaml
+  /years/{yearId}/import/{fileId}/restore:
+    $ref: paths/years_{yearId}_import_{fileId}_restore.yaml
+  /years/{yearId}/import/{fileId}/history:
+    $ref: paths/years_{yearId}_import_{fileId}_history.yaml
+  /years/{yearId}/export:
+    $ref: paths/years_{yearId}_export.yaml
+  /years/{yearId}/export/{fileId}:
+    $ref: paths/years_{yearId}_export_{fileId}.yaml
+  /years/{yearId}/export/{fileId}/download:
+    $ref: paths/years_{yearId}_export_{fileId}_download.yaml
+  /years/{yearId}/export/{fileId}/restore:
+    $ref: paths/years_{yearId}_export_{fileId}_restore.yaml
+  /years/{yearId}/reports:
+    $ref: paths/years_{yearId}_reports.yaml
+  /years/{yearId}/reports/{fileId}:
+    $ref: paths/years_{yearId}_reports_{fileId}.yaml
+  /years/{yearId}/reports/{fileId}/download:
+    $ref: paths/years_{yearId}_reports_{fileId}_download.yaml
+  /years/{yearId}/reports/{fileId}/restore:
+    $ref: paths/years_{yearId}_reports_{fileId}_restore.yaml
+  /years/{yearId}/reports/download-zip:
+    $ref: paths/years_{yearId}_reports_download-zip.yaml
+  /years/{yearId}/autofill:
+    $ref: paths/years_{yearId}_autofill.yaml
+  /years/{yearId}/autoremove:
+    $ref: paths/years_{yearId}_autoremove.yaml
+  /years/{yearId}/diff:
+    $ref: paths/years_{yearId}_diff.yaml
+  /years/{yearId}/diff/records:
+    $ref: paths/years_{yearId}_diff_records.yaml
+  /years/{yearId}/disciplines:
+    $ref: paths/years_{yearId}_disciplines.yaml
+  /years/{yearId}/disciplines/{disciplineId}:
+    $ref: paths/years_{yearId}_disciplines_{disciplineId}.yaml
+  /years/{yearId}/teachers:
+    $ref: paths/years_{yearId}_teachers.yaml
+  /years/{yearId}/teachers/{teacherId}:
+    $ref: paths/years_{yearId}_teachers_{teacherId}.yaml
+  /years/{yearId}/records:
+    $ref: paths/years_{yearId}_records.yaml
+  /years/{yearId}/distributions:
+    $ref: paths/years_{yearId}_distributions.yaml
+  /records/batch:
+    $ref: paths/records_batch.yaml
+  /records/{recordId}:
+    $ref: paths/records_{recordId}.yaml
+  /records/{recordId}/restore:
+    $ref: paths/records_{recordId}_restore.yaml
+  /records/{recordId}/history:
+    $ref: paths/records_{recordId}_history.yaml
+  /records/{recordId}/distribution:
+    $ref: paths/records_{recordId}_distribution.yaml
+  /records/{recordId}/distribution/history:
+    $ref: paths/records_{recordId}_distribution_history.yaml
+  /log-sets:
+    $ref: paths/log-sets.yaml
+  /log-sets/{logSetId}:
+    $ref: paths/log-sets_{logSetId}.yaml
+  /log-sets/{logSetId}/revert:
+    $ref: paths/log-sets_{logSetId}_revert.yaml
+components:
+  securitySchemes:
+    cookieAuth:
+      description: Сессия пользователя в куке `session`, её ставит `POST /auth/login` и снимает `POST /auth/logout`
+      type: apiKey
+      in: cookie
+      name: session

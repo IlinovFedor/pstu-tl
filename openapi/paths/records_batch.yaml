@@ -1,0 +1,64 @@
+put:
+  operationId: BatchRecordsEdit
+  summary: Пакетное изменение распределения
+  description: |
+    Работает с парами «запись + вид нагрузки» (`items`). Весь запрос это одна операция `batchEdit` года, по одному логу на каждое изменившееся распределение. Записи не меняются.
+
+    Нужно задать хотя бы одно из `assignTeacherId`, `clearAssignments`, `setFlagged`; `assignTeacherId` и `clearAssignments` вместе нельзя (400).
+
+    - `assignTeacherId`: назначения вида каждой пары заменяются одним этим преподавателем на все плановые часы вида записи; `assignIsExtra` помечает эти часы доп. нагрузкой.
+    - `clearAssignments`: снять все назначения вида каждой пары.
+    - `setFlagged`: поставить или снять пометку `flagged` у записей из `items` (пометка относится к записи целиком, вид пары не важен).
+
+    Все записи из `items` должны быть из одного учебного года (400). `assignTeacherId`, которого нет, - 404 `codeTeacherNotFound`; удалённый преподаватель допустим. Если правка ничего не меняет, операция не создаётся и `logSet` равен `null`.
+  tags:
+    - Distribution
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              minItems: 1
+              items:
+                $ref: ../components/schemas/RecordTypePair.yaml
+            assignTeacherId:
+              type: string
+              format: uuid
+            assignIsExtra:
+              type: boolean
+              default: false
+            clearAssignments:
+              type: boolean
+              default: false
+            setFlagged:
+              type: boolean
+  responses:
+    '200':
+      description: Операция правки; `logSet` равен `null`, если ничего не изменилось
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - logSet
+            properties:
+              logSet:
+                oneOf:
+                  - $ref: ../components/schemas/LogSet.yaml
+                  - type: 'null'
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
