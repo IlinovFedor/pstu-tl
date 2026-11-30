@@ -1869,11 +1869,11 @@ paths:
                 explode: true
       responses:
         '201':
-          description: Информация об импортированном файле
+          description: Файл загружен. Возвращены файл, операция `import` и счётчики изменённых записей
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/FileImportResponse'
+                $ref: '#/components/schemas/FileImportResult'
         '400':
           description: Некорректные параметры (`mode`, `zeroForms`) - `codeInvalidImportOptions`; файл не читается как РНК, в нём нет строк или есть ошибки разбора и сопоставления - `codeInvalidFileData`, ошибки ячеек и строк перечислены в `cells`.
           content:
@@ -1891,7 +1891,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: Точный дубль файла (по хешу содержимого) среди неудалённых файлов года, `code = codeDuplicateFileData` (`ErrDuplicateFileData`). Режим в хеш не входит.
+          description: Среди неудалённых файлов года уже есть файл с тем же `hash` (хеш разобранных строк, см. `FileImportData.hash`), `code = codeDuplicateFileData` (`ErrDuplicateFileData`). Файлы, которые отличаются только порядком строк, разбивкой на страницы или штампом даты, считаются дублями. Режим и `zeroForms` в хеш не входят.
           content:
             application/json:
               schema:
@@ -2580,6 +2580,7 @@ paths:
       tags:
         - Auto
       summary: Автозаполнение нагрузки с другого года по преподавателям
+      description: Переносит распределение преподавателей `teacherIds` (без параметра - всех) из года `sourceYearId` в записи года `yearId` одной операцией `autofill` этого года. План записей не меняется. Откат - как у любой операции (`POST /log-sets/{logSetId}/revert`).
       parameters:
         - name: sourceYearId
           in: query
@@ -2626,6 +2627,7 @@ paths:
       tags:
         - Auto
       summary: Удалить нагрузку преподавателя
+      description: Убирает часы преподавателей `teacherIds` из распределения всех записей года одной операцией `autoremove` этого года. Записи и их план не меняются. Откат - как у любой операции (`POST /log-sets/{logSetId}/revert`).
       parameters:
         - name: teacherIds
           in: query
@@ -3466,9 +3468,9 @@ paths:
       operationId: GetLogSets
       summary: Лента операций
       description: |
-        Операции года по порядку `id` (UUID v7), включая изменения самого года. Без `yearId` - лента справочников (операции с `yearId = null`), в том числе справочники, созданные импортом.
+        Операции года, включая изменения самого года. Без `yearId` - лента справочников (операции с `yearId = null`), в том числе справочники, созданные импортом.
 
-        Что именно изменила операция, видно в истории сущностей (`.../history`).
+        Сортировка от новых к старым по `id` (UUID v7). Пагинация курсором: первая страница без `before`, следующая - с `before` = `id` последней операции предыдущей страницы. Страница короче `limit` - конец ленты. Каждая операция приходит со списком изменений (`changes`), как в `GET /log-sets/{logSetId}`.
       tags:
         - Log sets
       parameters:
@@ -3479,9 +3481,25 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: before
+          in: query
+          required: false
+          description: Id операции-курсора. Возвращаются операции строго старше неё (`id < before`); сама операция может быть из другой ленты или уже не существовать. Без параметра - с самой новой
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          description: Наибольшее число операций в ответе. Вне диапазона - 400
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
       responses:
         '200':
-          description: Операции
+          description: Операции от новых к старым
           content:
             application/json:
               schema:
@@ -3508,11 +3526,12 @@ paths:
     get:
       operationId: GetLogSet
       summary: Получить операцию
+      description: Операция со всеми изменениями (`changes`) во всех доменах
       tags:
         - Log sets
       responses:
         '200':
-          description: Операция
+          description: Операция с изменениями
           content:
             application/json:
               schema:
@@ -3997,7 +4016,8 @@ components:
               description: Имя загруженного файла
               type: string
             hash:
-              description: Хеш разобранных строк (не байтов файла)
+              description: |
+                SHA-256 (hex) разобранных строк файла, а не его байтов. В хеш входят данные строк (семестр, дисциплина, группы, тип, труд, студенты, часы, ставки, почасовые часы, стоимость); строки сортируются, поэтому порядок строк, разбивка на страницы и штамп даты на хеш не влияют. Режим и `zeroForms` в хеш не входят. По нему импорт отклоняет дубль среди неудалённых файлов года (409 `codeDuplicateFileData`)
               type: string
             mode:
               $ref: '#/components/schemas/ImportMode'
@@ -4019,6 +4039,35 @@ components:
               type: string
               format: uuid
         - $ref: '#/components/schemas/FileImportData'
+
+    FileImportResult:
+      description: Результат импорта РНК. Счётчики относятся к записям года в операции `import`; записи, которые импорт не изменил, не считаются
+      type: object
+      required:
+        - file
+        - logSetId
+        - created
+        - updated
+        - zeroed
+      properties:
+        file:
+          $ref: '#/components/schemas/FileImportResponse'
+        logSetId:
+          description: Операция `import` года, в которой записаны файл и записи. Справочники, созданные импортом, идут в отдельную операцию `create` без года и сюда не входят
+          type: string
+          format: uuid
+        created:
+          description: Создано новых записей
+          type: integer
+          minimum: 0
+        updated:
+          description: Изменено существующих записей, в том числе восстановленных удалённых
+          type: integer
+          minimum: 0
+        zeroed:
+          description: Записей, удалённых галочками `zeroForms` (их не было в файле). При `increment` всегда 0
+          type: integer
+          minimum: 0
 
     FileExportResponse:
       description: Файл экспорта в учебном году
@@ -4399,32 +4448,34 @@ components:
         - `batchEdit` - массовая правка распределения;
         - `import` - импорт файла РНК (файл и записи года);
         - `fileDelete`, `fileRestore` - удаление и восстановление файла импорта (откат LogSet импорта или удаления);
-        - `revert` - откат другой операции.
+        - `revert` - откат другой операции;
+        - `autofill` - автозаполнение распределения с другого года (`POST /years/{yearId}/autofill`);
+        - `autoremove` - удаление нагрузки преподавателей из распределения года (`POST /years/{yearId}/autoremove`).
 
         Справочники и группы, созданные импортом, идут в отдельную операцию `create` без года
       type: string
-      enum: [ create, update, delete, restore, batchEdit, import, fileDelete, fileRestore, revert ]
+      enum: [ create, update, delete, restore, batchEdit, import, fileDelete, fileRestore, revert, autofill, autoremove ]
 
-    LogSet:
+    LogSetSummary:
       description: |
-        Одна операция (LogSet). Может затрагивать сущности разных доменов: каждая изменённая сущность получает ровно один лог этой операции. Время операции берётся из UUID v7 `id`, он же задаёт порядок операций.
+        Операция (LogSet) без списка изменений: кто, когда, что и в какой ленте. Входит в запись истории сущности (`*LogEntry`); полная операция с изменениями - `LogSet`.
 
         Операции справочников (факультеты, кафедры, специальности, дисциплины, группы, преподаватели, пользователи) глобальные: у них `yearId = null`. Операции записей, распределения, файлов и самого года относятся к году.
       type: object
       required:
         - id
-        - actorId
+        - author
         - kind
         - yearId
         - revertsLogSetId
       properties:
         id:
+          description: UUID v7. Время создания операции извлекается из `id` (отдельного поля времени нет), он же задаёт порядок операций
           type: string
           format: uuid
-        actorId:
-          description: Пользователь, сделавший изменение
-          type: string
-          format: uuid
+        author:
+          description: Пользователь, сделавший изменение. Удалённый пользователь тоже приходит с именем
+          $ref: '#/components/schemas/EntityRef'
         kind:
           $ref: '#/components/schemas/LogSetKind'
         yearId:
@@ -4436,23 +4487,77 @@ components:
           type: [ string, 'null' ]
           format: uuid
 
-    LogEntryBase:
-      description: Общая часть записи истории сущности (LogEntry) - операция и сущность
+    LogSet:
+      description: |
+        Одна операция (LogSet) со всеми её изменениями. Может затрагивать сущности разных доменов: каждая изменённая сущность получает ровно одно изменение (`changes`) в этой операции.
+      allOf:
+        - $ref: '#/components/schemas/LogSetSummary'
+        - type: object
+          required:
+            - changes
+          properties:
+            changes:
+              description: Изменённые сущности, по одной на сущность. Порядок не гарантирован. Лог пишется и тогда, когда состояние не изменилось (`prev` равен `new`)
+              type: array
+              items:
+                $ref: '#/components/schemas/LogChange'
+
+    LogEntityType:
+      description: |
+        Тип сущности в изменении и что сервер кладёт в `entity.name` (имя по состоянию после операции, `new`):
+        - `faculty`, `department`, `specialization`, `discipline`, `teacher`, `user` - `name`;
+        - `group` - `displayName` группы (`ЭТФ АСУ -21-1б`);
+        - `year` - номер года (`name`) строкой;
+        - `record`, `distribution` - дисциплина и группы записи (`Математика, ЭТФ АСУ -21-1б`); `entity.id` у распределения - id записи;
+        - `fileImport` - имя загруженного файла.
+      type: string
+      enum: [ faculty, department, specialization, discipline, teacher, group, user, year, record, distribution, fileImport ]
+
+    LogChangeBase:
+      description: Общая часть изменения одной сущности в операции - тип и сама сущность
       type: object
       required:
-        - logSet
-        - entityId
+        - entityType
+        - entity
       properties:
-        logSet:
-          $ref: '#/components/schemas/LogSet'
-        entityId:
-          type: string
-          format: uuid
+        entityType:
+          $ref: '#/components/schemas/LogEntityType'
+        entity:
+          $ref: '#/components/schemas/EntityRef'
 
-    FacultyLogEntry:
-      description: Изменение факультета в одной операции
+    LogChange:
+      description: Изменение одной сущности в операции, состояние до (`prev`) и после (`new`). Форма состояния зависит от `entityType`
+      oneOf:
+        - $ref: '#/components/schemas/FacultyLogChange'
+        - $ref: '#/components/schemas/DepartmentLogChange'
+        - $ref: '#/components/schemas/DisciplineLogChange'
+        - $ref: '#/components/schemas/SpecializationLogChange'
+        - $ref: '#/components/schemas/TeacherLogChange'
+        - $ref: '#/components/schemas/GroupLogChange'
+        - $ref: '#/components/schemas/UserLogChange'
+        - $ref: '#/components/schemas/YearLogChange'
+        - $ref: '#/components/schemas/RecordLogChange'
+        - $ref: '#/components/schemas/DistributionLogChange'
+        - $ref: '#/components/schemas/FileImportLogChange'
+      discriminator:
+        propertyName: entityType
+        mapping:
+          faculty: '#/components/schemas/FacultyLogChange'
+          department: '#/components/schemas/DepartmentLogChange'
+          discipline: '#/components/schemas/DisciplineLogChange'
+          specialization: '#/components/schemas/SpecializationLogChange'
+          teacher: '#/components/schemas/TeacherLogChange'
+          group: '#/components/schemas/GroupLogChange'
+          user: '#/components/schemas/UserLogChange'
+          year: '#/components/schemas/YearLogChange'
+          record: '#/components/schemas/RecordLogChange'
+          distribution: '#/components/schemas/DistributionLogChange'
+          fileImport: '#/components/schemas/FileImportLogChange'
+
+    FacultyLogChange:
+      description: Изменение факультета в одной операции. `entityType = faculty`
       allOf:
-        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/LogChangeBase'
         - type: object
           required:
             - prev
@@ -4465,10 +4570,10 @@ components:
                 - type: 'null'
             new:
               $ref: '#/components/schemas/FacultyData'
-    DepartmentLogEntry:
-      description: Изменение кафедры в одной операции
+    DepartmentLogChange:
+      description: Изменение кафедры в одной операции. `entityType = department`
       allOf:
-        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/LogChangeBase'
         - type: object
           required:
             - prev
@@ -4481,10 +4586,10 @@ components:
                 - type: 'null'
             new:
               $ref: '#/components/schemas/DepartmentData'
-    DisciplineLogEntry:
-      description: Изменение дисциплины в одной операции
+    DisciplineLogChange:
+      description: Изменение дисциплины в одной операции. `entityType = discipline`
       allOf:
-        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/LogChangeBase'
         - type: object
           required:
             - prev
@@ -4497,10 +4602,10 @@ components:
                 - type: 'null'
             new:
               $ref: '#/components/schemas/DisciplineData'
-    SpecializationLogEntry:
-      description: Изменение специальности в одной операции
+    SpecializationLogChange:
+      description: Изменение специальности в одной операции. `entityType = specialization`
       allOf:
-        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/LogChangeBase'
         - type: object
           required:
             - prev
@@ -4513,10 +4618,10 @@ components:
                 - type: 'null'
             new:
               $ref: '#/components/schemas/SpecializationData'
-    TeacherLogEntry:
-      description: Изменение преподавателя в одной операции
+    TeacherLogChange:
+      description: Изменение преподавателя в одной операции. `entityType = teacher`
       allOf:
-        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/LogChangeBase'
         - type: object
           required:
             - prev
@@ -4529,10 +4634,10 @@ components:
                 - type: 'null'
             new:
               $ref: '#/components/schemas/TeacherData'
-    GroupLogEntry:
-      description: Изменение группы в одной операции
+    GroupLogChange:
+      description: Изменение группы в одной операции. `entityType = group`
       allOf:
-        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/LogChangeBase'
         - type: object
           required:
             - prev
@@ -4545,10 +4650,10 @@ components:
                 - type: 'null'
             new:
               $ref: '#/components/schemas/GroupData'
-    UserLogEntry:
-      description: Изменение пользователя в одной операции. Смена пароля в историю не попадает
+    UserLogChange:
+      description: Изменение пользователя в одной операции. Смена пароля в историю не попадает. `entityType = user`
       allOf:
-        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/LogChangeBase'
         - type: object
           required:
             - prev
@@ -4561,10 +4666,10 @@ components:
                 - type: 'null'
             new:
               $ref: '#/components/schemas/UserData'
-    YearLogEntry:
-      description: Изменение учебного года в одной операции
+    YearLogChange:
+      description: Изменение учебного года в одной операции. `entityType = year`
       allOf:
-        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/LogChangeBase'
         - type: object
           required:
             - prev
@@ -4577,10 +4682,10 @@ components:
                 - type: 'null'
             new:
               $ref: '#/components/schemas/YearData'
-    RecordLogEntry:
-      description: Изменение записи в одной операции
+    RecordLogChange:
+      description: Изменение записи в одной операции. `entityType = record`
       allOf:
-        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/LogChangeBase'
         - type: object
           required:
             - prev
@@ -4593,10 +4698,10 @@ components:
                 - type: 'null'
             new:
               $ref: '#/components/schemas/RecordData'
-    DistributionLogEntry:
-      description: Изменение распределения записи в одной операции. `entityId` - id записи
+    DistributionLogChange:
+      description: Изменение распределения записи в одной операции. `entity` - запись. `entityType = distribution`
       allOf:
-        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/LogChangeBase'
         - type: object
           required:
             - prev
@@ -4609,10 +4714,10 @@ components:
                 - type: 'null'
             new:
               $ref: '#/components/schemas/DistributionData'
-    FileImportLogEntry:
-      description: Изменение файла импорта в одной операции (импорт, удаление, восстановление)
+    FileImportLogChange:
+      description: Изменение файла импорта в одной операции (импорт, удаление, восстановление). `entityType = fileImport`
       allOf:
-        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/LogChangeBase'
         - type: object
           required:
             - prev
@@ -4625,6 +4730,71 @@ components:
                 - type: 'null'
             new:
               $ref: '#/components/schemas/FileImportData'
+
+    LogEntryBase:
+      description: Общая часть записи истории сущности (LogEntry) - операция без списка изменений
+      type: object
+      required:
+        - logSet
+      properties:
+        logSet:
+          $ref: '#/components/schemas/LogSetSummary'
+
+    FacultyLogEntry:
+      description: Изменение факультета в одной операции, для истории сущности
+      allOf:
+        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/FacultyLogChange'
+    DepartmentLogEntry:
+      description: Изменение кафедры в одной операции, для истории сущности
+      allOf:
+        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/DepartmentLogChange'
+    DisciplineLogEntry:
+      description: Изменение дисциплины в одной операции, для истории сущности
+      allOf:
+        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/DisciplineLogChange'
+    SpecializationLogEntry:
+      description: Изменение специальности в одной операции, для истории сущности
+      allOf:
+        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/SpecializationLogChange'
+    TeacherLogEntry:
+      description: Изменение преподавателя в одной операции, для истории сущности
+      allOf:
+        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/TeacherLogChange'
+    GroupLogEntry:
+      description: Изменение группы в одной операции, для истории сущности
+      allOf:
+        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/GroupLogChange'
+    UserLogEntry:
+      description: Изменение пользователя в одной операции, для истории сущности. Смена пароля в историю не попадает
+      allOf:
+        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/UserLogChange'
+    YearLogEntry:
+      description: Изменение учебного года в одной операции, для истории сущности
+      allOf:
+        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/YearLogChange'
+    RecordLogEntry:
+      description: Изменение записи в одной операции, для истории сущности
+      allOf:
+        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/RecordLogChange'
+    DistributionLogEntry:
+      description: Изменение распределения записи в одной операции, для истории сущности. `entity` - запись
+      allOf:
+        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/DistributionLogChange'
+    FileImportLogEntry:
+      description: Изменение файла импорта в одной операции (импорт, удаление, восстановление), для истории сущности
+      allOf:
+        - $ref: '#/components/schemas/LogEntryBase'
+        - $ref: '#/components/schemas/FileImportLogChange'
 
     Calculations:
       description: Модель калькуляций по преподавателю
