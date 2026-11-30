@@ -1,0 +1,53 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  - name: fileId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetReport
+  summary: Получить данные о файле отчета
+  tags:
+    - Reports
+  responses:
+    '200':
+      description: Данные о файле
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/FileReportResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+delete:
+  operationId: DeleteReport
+  summary: Удалить файл отчета
+  tags:
+    - Reports
+  responses:
+    '204':
+      description: Файл удалён
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

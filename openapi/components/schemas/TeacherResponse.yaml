@@ -1,0 +1,4 @@
+description: Модель преподавателя для ответов
+allOf:
+  - $ref: ./EntityId.yaml
+  - $ref: ./TeacherData.yaml

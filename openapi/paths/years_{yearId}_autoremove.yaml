@@ -1,0 +1,41 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+post:
+  operationId: Autoremove
+  tags:
+    - Auto
+  summary: Удалить нагрузку преподавателя
+  description: Убирает часы преподавателей `teacherIds` из распределения всех записей года одной операцией `autoremove` этого года. Записи и их план не меняются. Откат - как у любой операции (`POST /log-sets/{logSetId}/revert`).
+  parameters:
+    - name: teacherIds
+      in: query
+      required: true
+      schema:
+        type: array
+        items:
+          type: string
+          format: uuid
+  responses:
+    '200':
+      description: Нагрузка удалена, возвращена новая операция
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/LogSet.yaml
+    '204':
+      description: Менять нечего, операция не создана
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

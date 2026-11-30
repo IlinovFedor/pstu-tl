@@ -1,0 +1,10 @@
+description: Студенты (аспиранты) бюджет + контракт, целые
+type: object
+required:
+  - budget
+  - contract
+properties:
+  budget:
+    type: integer
+  contract:
+    type: integer

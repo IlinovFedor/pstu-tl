@@ -1,0 +1,4 @@
+description: Состояние группы студентов
+allOf:
+  - $ref: ./StudentGroupBase.yaml
+  - $ref: ./SoftDeleted.yaml

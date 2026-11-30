@@ -1,0 +1,10 @@
+description: Модель года для создания
+allOf:
+  - type: object
+    required:
+      - name
+    properties:
+      name:
+        type: integer
+        description: Год начала (2023), уникален. После создания не меняется
+  - $ref: ./YearParams.yaml

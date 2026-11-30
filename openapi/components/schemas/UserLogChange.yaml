@@ -1,0 +1,15 @@
+description: Изменение пользователя в одной операции. Смена пароля в историю не попадает. `entityType = user`
+allOf:
+  - $ref: ./LogChangeBase.yaml
+  - type: object
+    required:
+      - prev
+      - new
+    properties:
+      prev:
+        description: Состояние до операции; `null`, если пользователь создан в ней
+        oneOf:
+          - $ref: ./UserData.yaml
+          - type: 'null'
+      new:
+        $ref: ./UserData.yaml

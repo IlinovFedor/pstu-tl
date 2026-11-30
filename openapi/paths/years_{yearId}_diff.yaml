@@ -1,0 +1,89 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetDiffs
+  tags:
+    - Diff
+  summary: Сравнительная таблица с другим годом
+  parameters:
+    - name: targetYearId
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    '200':
+      description: |
+        Сравнение текущего года (`yearId`) с целевым (`targetYearId`). Строка - дисциплина в семестре; считаются только живые записи. Дисциплина, перешедшая в другой семестр, даёт две строки: `removed` в старом семестре и `added` в новом
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - currentYear
+              - targetYear
+              - rows
+            properties:
+              currentYear:
+                $ref: ../components/schemas/YearResponse.yaml
+              targetYear:
+                $ref: ../components/schemas/YearResponse.yaml
+              rows:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - discipline
+                    - term
+                    - status
+                    - currentHours
+                    - currentTeachers
+                    - targetHours
+                    - targetTeachers
+                  properties:
+                    discipline:
+                      $ref: ../components/schemas/EntityRef.yaml
+                    term:
+                      $ref: ../components/schemas/Term.yaml
+                    status:
+                      description: |
+                        - `added` - дисциплина в этом семестре есть только в текущем году;
+                        - `removed` - только в целевом году;
+                        - `kept` - в обоих годах
+                      type: string
+                      enum:
+                        - removed
+                        - added
+                        - kept
+                    currentHours:
+                      description: Сумма плановых часов всех видов по записям дисциплины в семестре текущего года; 0 у `removed`
+                      type: integer
+                    currentTeachers:
+                      description: Преподаватели с часами в этих записях текущего года, без повторов; пусто у `removed`
+                      type: array
+                      items:
+                        $ref: ../components/schemas/EntityRef.yaml
+                    targetHours:
+                      description: То же для целевого года; 0 у `added`
+                      type: integer
+                    targetTeachers:
+                      description: То же для целевого года; пусто у `added`
+                      type: array
+                      items:
+                        $ref: ../components/schemas/EntityRef.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

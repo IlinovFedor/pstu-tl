@@ -1,0 +1,11 @@
+description: Операция в ленте (`GET /log-sets`) - `LogSetSummary` и число изменений
+allOf:
+  - $ref: ./LogSetSummary.yaml
+  - type: object
+    required:
+      - changesCount
+    properties:
+      changesCount:
+        description: Число изменённых сущностей (длина `changes` в `LogSet`)
+        type: integer
+        minimum: 0

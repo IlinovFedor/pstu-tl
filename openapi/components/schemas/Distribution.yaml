@@ -1,0 +1,10 @@
+description: Распределение часов записи по преподавателям. Пока его не правили, оно пустое
+allOf:
+  - type: object
+    required:
+      - recordId
+    properties:
+      recordId:
+        type: string
+        format: uuid
+  - $ref: ./DistributionData.yaml

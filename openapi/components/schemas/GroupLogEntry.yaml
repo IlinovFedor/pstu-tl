@@ -1,0 +1,4 @@
+description: Изменение группы в одной операции, для истории сущности
+allOf:
+  - $ref: ./LogEntryBase.yaml
+  - $ref: ./GroupLogChange.yaml

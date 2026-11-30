@@ -1,0 +1,4 @@
+description: Состояние специальности (SpecializationData)
+allOf:
+  - $ref: ./SpecializationBase.yaml
+  - $ref: ./SoftDeleted.yaml

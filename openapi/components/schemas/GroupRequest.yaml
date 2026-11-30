@@ -1,0 +1,4 @@
+description: Модель группы для запросов, студенческая или аспирантская (различаются по `groupType`). Правка может сменить вид группы
+oneOf:
+  - $ref: ./StudentGroupBase.yaml
+  - $ref: ./PostgraduateGroupBase.yaml

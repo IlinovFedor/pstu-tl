@@ -1,0 +1,3 @@
+description: Модель дисциплины для запросов
+allOf:
+  - $ref: ./DisciplineBase.yaml

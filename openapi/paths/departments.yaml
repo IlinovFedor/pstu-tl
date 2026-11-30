@@ -1,0 +1,51 @@
+get:
+  summary: Получить список кафедр в системе
+  operationId: GetDepartments
+  parameters:
+    - $ref: ../components/parameters/ShowDeleted.yaml
+  tags:
+    - Catalog departments
+  responses:
+    '200':
+      description: Список всех кафедр в системе
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/DepartmentResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+post:
+  summary: Создать кафедру
+  operationId: CreateDepartment
+  tags:
+    - Catalog departments
+  requestBody:
+    description: Данные новой кафедры
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/DepartmentRequest.yaml
+  responses:
+    '201':
+      description: Данные новой кафедры
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/DepartmentResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

@@ -1,0 +1,41 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  - name: fileId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+post:
+  summary: Восстановить файл импорта
+  description: |
+    Откат последнего удаления файла новой операцией `fileRestore`: снимает `deletedAt` у файла и возвращает его записи к состоянию после импорта. Более поздние правки тех же записей перезаписываются, но остаются в истории.
+
+    Файл не удалён - 400. Откат вернул бы записи ключ, который занят другой записью года, - 409 `codeDuplicateRecordKey`, ничего не меняется.
+  operationId: RestoreImportedFile
+  tags:
+    - Import
+  responses:
+    '200':
+      description: Файл восстановлен, возвращена новая операция
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/LogSet.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '409':
+      $ref: ../components/responses/Conflict.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

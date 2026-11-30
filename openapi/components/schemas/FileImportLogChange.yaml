@@ -1,0 +1,15 @@
+description: Изменение файла импорта в одной операции (импорт, удаление, восстановление). `entityType = fileImport`
+allOf:
+  - $ref: ./LogChangeBase.yaml
+  - type: object
+    required:
+      - prev
+      - new
+    properties:
+      prev:
+        description: Состояние до операции; `null` у операции импорта
+        oneOf:
+          - $ref: ./FileImportData.yaml
+          - type: 'null'
+      new:
+        $ref: ./FileImportData.yaml

@@ -1,0 +1,13 @@
+post:
+  summary: Выход из системы
+  operationId: Logout
+  description: Сервер снимает куку сессии
+  tags:
+    - Auth
+  responses:
+    '204':
+      description: Успешный выход
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

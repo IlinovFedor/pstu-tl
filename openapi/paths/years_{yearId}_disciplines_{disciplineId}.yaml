@@ -1,0 +1,54 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  - name: disciplineId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetRecordsByYearAndDiscipline
+  summary: Получить список записей по дисциплине
+  tags:
+    - Year's disciplines
+  responses:
+    '200':
+      description: |
+        Записи дисциплины в году с распределением. Отдаются живые записи и удалённые записи с непустым распределением (у них `deletedAt` и issue `deletedRecordWithDistribution`); удалённые без распределения не отдаются. Назначения удалённых преподавателей тоже отдаются (issue `deletedTeacher`)
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - discipline
+              - planHours
+              - distributedHours
+              - records
+            properties:
+              discipline:
+                $ref: ../components/schemas/DisciplineResponse.yaml
+              planHours:
+                description: Плановые часы дисциплины в году по видам - сумма `plan.hours` живых записей
+                $ref: ../components/schemas/PlanHours.yaml
+              distributedHours:
+                description: Распределённые часы дисциплины в году по видам - сумма `distributedHours` живых записей
+                $ref: ../components/schemas/PlanHours.yaml
+              records:
+                type: array
+                items:
+                  $ref: ../components/schemas/RecordResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

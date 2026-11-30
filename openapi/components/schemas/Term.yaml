@@ -1,0 +1,5 @@
+description: Семестр (1й семестр, 2й семестр)
+type: integer
+enum:
+  - 1
+  - 2

@@ -1,0 +1,20 @@
+description: Группа записи в ответе
+type: object
+required:
+  - group
+  - subgroup
+  - course
+properties:
+  group:
+    description: Группа; `name` - `displayName` группы
+    $ref: ./EntityRef.yaml
+  subgroup:
+    description: 0 - обе подгруппы, 1 - первая, 2 - вторая. Из РНК всегда 0
+    type: integer
+    enum:
+      - 0
+      - 1
+      - 2
+  course:
+    description: Курс группы в учебном году записи - номер года (`YearResponse.name`) минус год набора плюс 1
+    type: integer

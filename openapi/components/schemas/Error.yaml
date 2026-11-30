@@ -1,0 +1,9 @@
+description: Модель ошибки
+type: object
+required:
+  - code
+properties:
+  code:
+    $ref: ./ErrorCode.yaml
+  message:
+    type: string

@@ -1,0 +1,16 @@
+description: |
+  Значение колонки «Тип» РНК (в комментарии значение как в файле). Сокращения не расшифровываются
+type: string
+enum:
+  - none
+  - disciplines
+  - disciplinesV
+  - p
+  - pV
+  - miEN
+  - miENV
+  - piNIR
+  - m
+  - u
+  - research
+  - practices

@@ -1,0 +1,36 @@
+post:
+  summary: Вход в систему
+  operationId: Login
+  description: Не требует сессии. При успехе сервер ставит куку сессии `session`
+  security: []
+  tags:
+    - Auth
+  requestBody:
+    description: Имя пользователя и пароль
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required:
+            - username
+            - password
+          properties:
+            username:
+              description: Имя пользователя (`name`)
+              type: string
+            password:
+              type: string
+  responses:
+    '200':
+      description: Успешная авторизация
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/UserResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

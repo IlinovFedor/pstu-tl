@@ -1,0 +1,4 @@
+description: Состояние года (YearData)
+allOf:
+  - $ref: ./YearRequest.yaml
+  - $ref: ./SoftDeleted.yaml

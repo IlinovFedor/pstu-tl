@@ -1,0 +1,11 @@
+description: Пара «запись + вид нагрузки» (DistributionTarget)
+type: object
+required:
+  - recordId
+  - recordType
+properties:
+  recordId:
+    type: string
+    format: uuid
+  recordType:
+    $ref: ./RecordType.yaml

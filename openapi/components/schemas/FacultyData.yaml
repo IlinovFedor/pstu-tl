@@ -1,0 +1,4 @@
+description: Состояние факультета (FacultyData)
+allOf:
+  - $ref: ./FacultyBase.yaml
+  - $ref: ./SoftDeleted.yaml

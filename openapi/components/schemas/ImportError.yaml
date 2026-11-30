@@ -1,0 +1,9 @@
+description: Ошибка импорта. Ошибки разбора перечислены в `cells`
+allOf:
+  - $ref: ./Error.yaml
+  - type: object
+    properties:
+      cells:
+        type: array
+        items:
+          $ref: ./ImportCellError.yaml

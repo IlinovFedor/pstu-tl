@@ -1,0 +1,7 @@
+description: |
+  Форма обучения. Выводится из типа группы: б, с, м - `fullTime`; бз, бзу, сз, сзу, мз - `partTime`; асп - `postgraduate`
+type: string
+enum:
+  - fullTime
+  - partTime
+  - postgraduate

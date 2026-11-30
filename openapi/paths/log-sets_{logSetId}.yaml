@@ -1,0 +1,30 @@
+parameters:
+  - name: logSetId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetLogSet
+  summary: Получить операцию
+  description: Операция со всеми изменениями (`changes`) во всех доменах
+  tags:
+    - Log sets
+  responses:
+    '200':
+      description: Операция с изменениями
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/LogSet.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

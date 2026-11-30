@@ -1,0 +1,32 @@
+description: Часы по видам нагрузки - плановые (`Plan.hours`) или распределённые (`distributedHours`). Только ненулевые; в приросте плана со знаком
+type: object
+additionalProperties: false
+properties:
+  lecture:
+    type: integer
+  practice:
+    type: integer
+  ksr:
+    type: integer
+  lab:
+    type: integer
+  exam:
+    type: integer
+  pass:
+    type: integer
+  courseWork:
+    type: integer
+  controlWork:
+    type: integer
+  studyPractice:
+    type: integer
+  thesis:
+    type: integer
+  gek:
+    type: integer
+  thesisReview:
+    type: integer
+  researchWork:
+    type: integer
+  researchWorkReview:
+    type: integer

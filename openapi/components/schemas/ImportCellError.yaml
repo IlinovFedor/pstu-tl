@@ -1,0 +1,20 @@
+description: Ошибка разбора одной ячейки или строки РНК
+type: object
+required:
+  - term
+  - cell
+  - value
+  - code
+properties:
+  term:
+    $ref: ./Term.yaml
+  cell:
+    description: Адрес ячейки; у ошибок сопоставления строк (`ErrDuplicateRecordKey`, `ErrDecrementWithoutBase`, `ErrPlanBelowZero`) номер строки
+    type: string
+  value:
+    description: Значение ячейки
+    type: string
+  code:
+    description: |
+      Что не так. Ошибки разбора (`rnk`): ErrHeaderNotFound, ErrUnexpectedColumn, ErrUnexpectedTerm, ErrUnexpectedRecordType, ErrUnexpectedWorkType, ErrUnparsableGroupCell, ErrUnparsableStudentsAmount, ErrUnparsableYearOfEnrollment, ErrUnparsableGroupSequenceNumber, ErrUnparsableHours, ErrUnparsableRates, ErrUnparsableCost, ErrUnparsableRow, ErrEmptyDisciplineCol. Ошибки сопоставления с записями года: ErrDuplicateRecordKey, ErrDecrementWithoutBase, ErrPlanBelowZero
+    type: string

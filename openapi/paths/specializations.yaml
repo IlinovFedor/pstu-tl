@@ -1,0 +1,51 @@
+get:
+  summary: Получить список специальностей в системе
+  operationId: GetSpecializations
+  parameters:
+    - $ref: ../components/parameters/ShowDeleted.yaml
+  tags:
+    - Catalog specializations
+  responses:
+    '200':
+      description: Список всех специальностей в системе
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/SpecializationResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+post:
+  summary: Создать специальность
+  operationId: CreateSpecialization
+  tags:
+    - Catalog specializations
+  requestBody:
+    description: Данные новой специальности
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/SpecializationRequest.yaml
+  responses:
+    '201':
+      description: Данные новой специальности
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/SpecializationResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

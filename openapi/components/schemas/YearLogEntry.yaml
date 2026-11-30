@@ -1,0 +1,4 @@
+description: Изменение учебного года в одной операции, для истории сущности
+allOf:
+  - $ref: ./LogEntryBase.yaml
+  - $ref: ./YearLogChange.yaml

@@ -1,0 +1,51 @@
+get:
+  summary: Получить список пользователей системы
+  operationId: GetUsers
+  parameters:
+    - $ref: ../components/parameters/ShowDeleted.yaml
+  tags:
+    - Catalog users
+  responses:
+    '200':
+      description: Список всех пользователей в системе
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/UserResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+post:
+  summary: Создать пользователя
+  operationId: CreateUser
+  tags:
+    - Catalog users
+  requestBody:
+    description: Данные нового пользователя с паролем
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/UserCreateRequest.yaml
+  responses:
+    '201':
+      description: Данные о новом пользователе
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/UserResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

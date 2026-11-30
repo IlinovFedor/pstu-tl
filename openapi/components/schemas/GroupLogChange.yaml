@@ -1,0 +1,15 @@
+description: Изменение группы в одной операции. `entityType = group`
+allOf:
+  - $ref: ./LogChangeBase.yaml
+  - type: object
+    required:
+      - prev
+      - new
+    properties:
+      prev:
+        description: Состояние до операции; `null`, если группа создана в ней
+        oneOf:
+          - $ref: ./GroupData.yaml
+          - type: 'null'
+      new:
+        $ref: ./GroupData.yaml

@@ -1,0 +1,4 @@
+description: Изменение записи в одной операции, для истории сущности
+allOf:
+  - $ref: ./LogEntryBase.yaml
+  - $ref: ./RecordLogChange.yaml

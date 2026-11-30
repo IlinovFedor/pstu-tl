@@ -1,0 +1,80 @@
+parameters:
+  - name: recordId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetRecord
+  tags:
+    - Records
+  summary: Получить данные записи
+  description: Удалённые записи тоже возвращаются
+  responses:
+    '200':
+      description: Запись
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/RecordResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+put:
+  operationId: UpdateRecord
+  tags:
+    - Records
+  summary: Изменить запись
+  description: Заменяет данные записи целиком, одна операция `update` года. Удалённая запись остаётся удалённой, распределение не меняется. Новый ключ, занятый другой записью года, это 409 `codeDuplicateRecordKey`.
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/RecordRequest.yaml
+  responses:
+    '200':
+      description: Новые данные записи
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/RecordResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '409':
+      $ref: ../components/responses/Conflict.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+delete:
+  operationId: DeleteRecord
+  tags:
+    - Records
+  summary: Удалить запись
+  description: Ставит `deletedAt`, одна операция `delete` года. Распределение остаётся и в нагрузку не считается, пока запись удалена. Запись уже удалена - 400.
+  responses:
+    '204':
+      description: Запись удалена
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

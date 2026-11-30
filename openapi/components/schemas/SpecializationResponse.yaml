@@ -1,0 +1,4 @@
+description: Модель специальности для ответов
+allOf:
+  - $ref: ./EntityId.yaml
+  - $ref: ./SpecializationData.yaml

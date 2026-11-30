@@ -1,0 +1,16 @@
+get:
+  summary: Получить текущего пользователя
+  operationId: GetMe
+  tags:
+    - Auth
+  responses:
+    '200':
+      description: Текущий пользователь
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/UserResponse.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

@@ -1,0 +1,78 @@
+parameters:
+  - name: userId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  summary: Получить данные пользователя
+  operationId: GetUser
+  tags:
+    - Catalog users
+  responses:
+    '200':
+      description: Данные пользователя
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/UserResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+put:
+  summary: Изменить данные пользователя
+  operationId: UpdateUser
+  description: Пароль здесь не меняется, для этого `POST /users/{userId}/change-password`
+  tags:
+    - Catalog users
+  requestBody:
+    description: Новые данные пользователя
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/UserRequest.yaml
+  responses:
+    '200':
+      description: Новые данные пользователя
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/UserResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+delete:
+  summary: Удалить пользователя
+  description: Мягкое удаление, удалённый пользователь не может войти
+  operationId: DeleteUser
+  tags:
+    - Catalog users
+  responses:
+    '204':
+      description: Пользователь удален
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

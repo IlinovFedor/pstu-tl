@@ -1,0 +1,10 @@
+description: Модель пользователя для создания
+allOf:
+  - $ref: ./UserRequest.yaml
+  - type: object
+    required:
+      - password
+    properties:
+      password:
+        description: Начальный пароль
+        type: string

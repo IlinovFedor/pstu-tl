@@ -1,0 +1,4 @@
+description: Состояние дисциплины (DisciplineData)
+allOf:
+  - $ref: ./DisciplineBase.yaml
+  - $ref: ./SoftDeleted.yaml

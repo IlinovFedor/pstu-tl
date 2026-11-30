@@ -1,0 +1,76 @@
+parameters:
+  - name: disciplineId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  summary: Получить данные дисциплины
+  operationId: GetDiscipline
+  tags:
+    - Catalog disciplines
+  responses:
+    '200':
+      description: Данные дисциплины
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/DisciplineResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+put:
+  summary: Изменить данные дисциплины
+  operationId: UpdateDiscipline
+  tags:
+    - Catalog disciplines
+  requestBody:
+    description: Новые данные дисциплины
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/DisciplineRequest.yaml
+  responses:
+    '200':
+      description: Новые данные дисциплины
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/DisciplineResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+delete:
+  summary: Удалить дисциплину
+  operationId: DeleteDiscipline
+  tags:
+    - Catalog disciplines
+  responses:
+    '204':
+      description: Дисциплина удалена
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

@@ -1,0 +1,76 @@
+parameters:
+  - name: facultyId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  summary: Получить данные факультета
+  operationId: GetFaculty
+  tags:
+    - Catalog faculties
+  responses:
+    '200':
+      description: Данные факультета
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/FacultyResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+put:
+  summary: Изменить данные факультета
+  operationId: UpdateFaculty
+  tags:
+    - Catalog faculties
+  requestBody:
+    description: Новые данные факультета
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/FacultyRequest.yaml
+  responses:
+    '200':
+      description: Новые данные факультета
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/FacultyResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+delete:
+  summary: Удалить факультет
+  operationId: DeleteFaculty
+  tags:
+    - Catalog faculties
+  responses:
+    '204':
+      description: Факультет удален
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

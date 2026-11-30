@@ -1,0 +1,33 @@
+description: |
+  Операция (LogSet) без списка изменений: кто, когда, что и в какой ленте. Входит в запись истории сущности (`*LogEntry`); полная операция с изменениями - `LogSet`.
+
+  Операции справочников (факультеты, кафедры, специальности, дисциплины, группы, преподаватели, пользователи) глобальные: у них `yearId = null`. Операции записей, распределения, файлов и самого года относятся к году.
+type: object
+required:
+  - id
+  - author
+  - kind
+  - yearId
+  - revertsLogSetId
+properties:
+  id:
+    description: UUID v7. Время создания операции извлекается из `id` (отдельного поля времени нет), он же задаёт порядок операций
+    type: string
+    format: uuid
+  author:
+    description: Пользователь, сделавший изменение. Удалённый пользователь тоже приходит с именем
+    $ref: ./EntityRef.yaml
+  kind:
+    $ref: ./LogSetKind.yaml
+  yearId:
+    description: Год операции; `null` у операций справочников
+    type:
+      - string
+      - 'null'
+    format: uuid
+  revertsLogSetId:
+    description: Операция, которую откатывает эта (`revert`, `fileDelete`, `fileRestore`); `null` у остальных. Только для аудита
+    type:
+      - string
+      - 'null'
+    format: uuid

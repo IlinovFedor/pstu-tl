@@ -1,0 +1,24 @@
+description: Состояние файла РНК (FileImportData)
+allOf:
+  - type: object
+    required:
+      - name
+      - hash
+      - mode
+      - zeroForms
+    properties:
+      name:
+        description: Имя загруженного файла
+        type: string
+      hash:
+        description: |
+          SHA-256 (hex) разобранных строк файла, а не его байтов. В хеш входят данные строк (семестр, дисциплина, группы, тип, труд, студенты, часы, ставки, почасовые часы, стоимость); строки сортируются, поэтому порядок строк, разбивка на страницы и штамп даты на хеш не влияют. Режим и `zeroForms` в хеш не входят. По нему импорт отклоняет дубль среди неудалённых файлов года (409 `codeDuplicateFileData`)
+        type: string
+      mode:
+        $ref: ./ImportMode.yaml
+      zeroForms:
+        description: Формы, для которых при загрузке отмечено «обнулить строки, которых нет в файле». Пусто при `increment`
+        type: array
+        items:
+          $ref: ./StudyForm.yaml
+  - $ref: ./SoftDeleted.yaml

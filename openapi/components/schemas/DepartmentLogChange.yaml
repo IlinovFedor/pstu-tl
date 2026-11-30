@@ -1,0 +1,15 @@
+description: Изменение кафедры в одной операции. `entityType = department`
+allOf:
+  - $ref: ./LogChangeBase.yaml
+  - type: object
+    required:
+      - prev
+      - new
+    properties:
+      prev:
+        description: Состояние до операции; `null`, если кафедра создана в ней
+        oneOf:
+          - $ref: ./DepartmentData.yaml
+          - type: 'null'
+      new:
+        $ref: ./DepartmentData.yaml

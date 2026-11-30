@@ -1,0 +1,50 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  - name: teacherId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetRecordsByYearAndTeacher
+  summary: Получить список записей по преподавателю
+  tags:
+    - Year's teachers
+  responses:
+    '200':
+      description: |
+        Записи года, в которых у преподавателя есть часы, с распределением целиком (видны и другие преподаватели записи). Отдаются живые записи и удалённые записи с распределением (issue `deletedRecordWithDistribution`). Удалённый преподаватель тоже отдаётся, с `deletedAt`
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - teacher
+              - calculations
+              - records
+            properties:
+              teacher:
+                $ref: ../components/schemas/TeacherResponse.yaml
+              calculations:
+                description: Калькуляция преподавателя в году, как его строка в `/years/{yearId}/teachers`
+                $ref: ../components/schemas/Calculations.yaml
+              records:
+                type: array
+                items:
+                  $ref: ../components/schemas/RecordResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

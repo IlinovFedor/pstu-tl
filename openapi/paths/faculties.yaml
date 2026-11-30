@@ -1,0 +1,51 @@
+get:
+  summary: Получить список факультетов в системе
+  operationId: GetFaculties
+  parameters:
+    - $ref: ../components/parameters/ShowDeleted.yaml
+  tags:
+    - Catalog faculties
+  responses:
+    '200':
+      description: Список всех факультетов в системе
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/FacultyResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+post:
+  summary: Создать факультет
+  operationId: CreateFaculty
+  tags:
+    - Catalog faculties
+  requestBody:
+    description: Данные нового факультета
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/FacultyRequest.yaml
+  responses:
+    '201':
+      description: Данные нового факультета
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/FacultyResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

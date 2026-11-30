@@ -1,0 +1,15 @@
+description: Изменение специальности в одной операции. `entityType = specialization`
+allOf:
+  - $ref: ./LogChangeBase.yaml
+  - type: object
+    required:
+      - prev
+      - new
+    properties:
+      prev:
+        description: Состояние до операции; `null`, если специальность создана в ней
+        oneOf:
+          - $ref: ./SpecializationData.yaml
+          - type: 'null'
+      new:
+        $ref: ./SpecializationData.yaml

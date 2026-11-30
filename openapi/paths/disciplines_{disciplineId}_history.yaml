@@ -1,0 +1,32 @@
+parameters:
+  - name: disciplineId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  summary: История дисциплины
+  description: Изменения по порядку операций; у каждого состояние до и после
+  operationId: GetDisciplineHistory
+  tags:
+    - Catalog disciplines
+  responses:
+    '200':
+      description: История дисциплины
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/DisciplineLogEntry.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

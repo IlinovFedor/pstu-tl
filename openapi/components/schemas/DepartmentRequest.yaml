@@ -1,0 +1,3 @@
+description: Модель кафедры для запросов
+allOf:
+  - $ref: ./DepartmentBase.yaml

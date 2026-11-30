@@ -1,0 +1,7 @@
+name: showDeleted
+in: query
+required: false
+description: Вернуть и мягко удалённые объекты
+schema:
+  type: boolean
+  default: false

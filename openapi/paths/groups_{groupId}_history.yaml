@@ -1,0 +1,32 @@
+parameters:
+  - name: groupId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  summary: История группы
+  description: Изменения по порядку операций; у каждого состояние до и после
+  operationId: GetGroupHistory
+  tags:
+    - Catalog groups
+  responses:
+    '200':
+      description: История группы
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/GroupLogEntry.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

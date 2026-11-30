@@ -1,0 +1,4 @@
+description: Изменение файла импорта в одной операции (импорт, удаление, восстановление), для истории сущности
+allOf:
+  - $ref: ./LogEntryBase.yaml
+  - $ref: ./FileImportLogChange.yaml

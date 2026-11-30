@@ -1,0 +1,18 @@
+description: |
+  Вид нагрузки, одна колонка часов РНК (в комментарии заголовок колонки)
+type: string
+enum:
+  - lecture
+  - practice
+  - ksr
+  - lab
+  - exam
+  - pass
+  - courseWork
+  - controlWork
+  - studyPractice
+  - thesis
+  - gek
+  - thesisReview
+  - researchWork
+  - researchWorkReview

@@ -1,0 +1,34 @@
+get:
+  operationId: GetLogSets
+  summary: Лента операций
+  description: |
+    Операции года, включая изменения самого года. Без `yearId` - лента справочников (операции с `yearId = null`), в том числе справочники, созданные импортом.
+
+    Сортировка от новых к старым по `id` (UUID v7), без пагинации. Операции приходят без списка изменений (импорт может затронуть тысячи записей), только с их числом `changesCount`; изменения - в `GET /log-sets/{logSetId}`.
+  tags:
+    - Log sets
+  parameters:
+    - name: yearId
+      in: query
+      required: false
+      description: Id года. Без него - операции справочников
+      schema:
+        type: string
+        format: uuid
+  responses:
+    '200':
+      description: Операции от новых к старым
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/LogSetFeedItem.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

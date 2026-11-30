@@ -1,0 +1,7 @@
+description: Базовая модель факультета. Имя хранится в нижнем регистре без пробелов по краям
+type: object
+required:
+  - name
+properties:
+  name:
+    type: string

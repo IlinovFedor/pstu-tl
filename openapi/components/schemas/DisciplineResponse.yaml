@@ -1,0 +1,4 @@
+description: Модель дисциплины для ответов
+allOf:
+  - $ref: ./EntityId.yaml
+  - $ref: ./DisciplineData.yaml

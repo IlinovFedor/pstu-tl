@@ -1,0 +1,10 @@
+description: Пользователь, созданный для преподавателя, с временным паролем
+allOf:
+  - $ref: ./UserResponse.yaml
+  - type: object
+    required:
+      - password
+    properties:
+      password:
+        description: Временный пароль. Отдаётся один раз, только в ответе `CreateUsersForTeachers`
+        type: string
