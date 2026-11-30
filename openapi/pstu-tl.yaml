@@ -2856,7 +2856,8 @@ paths:
             format: uuid
       responses:
         '200':
-          description: Таблица по (дисциплинам, часам)/преподавателям
+          description: |
+            Сравнение текущего года (`yearId`) с целевым (`targetYearId`). Строка - дисциплина в семестре; считаются только живые записи. Дисциплина, перешедшая в другой семестр, даёт две строки: `removed` в старом семестре и `added` в новом
           content:
             application/json:
               schema:
@@ -2884,33 +2885,35 @@ paths:
                         - targetTeachers
                       properties:
                         discipline:
-                          $ref: '#/components/schemas/DisciplineResponse'
+                          $ref: '#/components/schemas/EntityRef'
                         term:
-                          description: Номер семестра. 0 - оба.
-                          type: integer
-                          enum:
-                            - 0
-                            - 1
-                            - 2
+                          $ref: '#/components/schemas/Term'
                         status:
+                          description: |
+                            - `added` - дисциплина в этом семестре есть только в текущем году;
+                            - `removed` - только в целевом году;
+                            - `kept` - в обоих годах
                           type: string
                           enum:
                             - removed
                             - added
                             - kept
                         currentHours:
+                          description: Сумма плановых часов всех видов по записям дисциплины в семестре текущего года; 0 у `removed`
                           type: integer
                         currentTeachers:
+                          description: Преподаватели с часами в этих записях текущего года, без повторов; пусто у `removed`
                           type: array
                           items:
-                            type: string
-
+                            $ref: '#/components/schemas/EntityRef'
                         targetHours:
+                          description: То же для целевого года; 0 у `added`
                           type: integer
                         targetTeachers:
+                          description: То же для целевого года; пусто у `added`
                           type: array
                           items:
-                            type: string
+                            $ref: '#/components/schemas/EntityRef'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2952,7 +2955,7 @@ paths:
             format: uuid
       responses:
         '200':
-          description: Список записей
+          description: Живые записи дисциплины за оба года с распределением
           content:
             application/json:
               schema:
@@ -2960,35 +2963,26 @@ paths:
                 required:
                   - currentYear
                   - targetYear
-                  - teachers
-                  - groups
-                  - disciplines
-                  - records
+                  - discipline
+                  - currentRecords
+                  - targetRecords
                 properties:
                   currentYear:
                     $ref: '#/components/schemas/YearResponse'
                   targetYear:
                     $ref: '#/components/schemas/YearResponse'
-                  records:
+                  discipline:
+                    $ref: '#/components/schemas/EntityRef'
+                  currentRecords:
+                    description: Записи дисциплины в текущем году (`yearId`)
                     type: array
                     items:
-                      $ref: '#/components/schemas/RecordBase'
-                  groups:
+                      $ref: '#/components/schemas/RecordResponse'
+                  targetRecords:
+                    description: Записи дисциплины в целевом году (`targetYearId`)
                     type: array
                     items:
-                      $ref: '#/components/schemas/GroupResponse'
-                  disciplines:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/DisciplineResponse'
-                  teachers:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/TeacherResponse'
-                  distributions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Distribution'
+                      $ref: '#/components/schemas/RecordResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3018,7 +3012,8 @@ paths:
         - Year's disciplines
       responses:
         '200':
-          description: Список дисциплин, назначенных на них преподавателей, ошибочность, завершенность
+          description: |
+            Дисциплины, у которых в году есть живые записи или удалённые записи с непустым распределением (иначе удалённую запись с распределением не подсветить). Удалённая дисциплина справочника тоже отдаётся по этому правилу, с `deletedAt`
           content:
             application/json:
               schema:
@@ -3028,19 +3023,29 @@ paths:
                     - $ref: '#/components/schemas/DisciplineResponse'
                     - type: object
                       required:
-                        - hasErrors
+                        - planHoursTotal
+                        - distributedHoursTotal
                         - isComplete
-                        - teachersNames
+                        - hasErrors
+                        - teachers
                       properties:
-                        hasErrors:
-                          type: boolean
+                        planHoursTotal:
+                          description: Сумма плановых часов всех видов по живым записям дисциплины в году
+                          type: integer
+                        distributedHoursTotal:
+                          description: Сумма распределённых часов всех видов по живым записям дисциплины в году (`distributedHours` записей, перераспределение не вычитается)
+                          type: integer
                         isComplete:
+                          description: Дисциплина распределена полностью - план дисциплины равен распределённым часам, то есть у каждой живой записи дисциплины `isComplete = true`. Удалённые записи не учитываются
                           type: boolean
-                        teachersNames:
+                        hasErrors:
+                          description: Есть что подсветить - хотя бы у одной записи дисциплины из ответа `/years/{yearId}/disciplines/{disciplineId}` (живой или удалённой с распределением) непустые `issues` или `flagged = true`. Недораспределение сюда не входит, его показывает `isComplete`
+                          type: boolean
+                        teachers:
+                          description: Преподаватели с часами в живых записях дисциплины в году, без повторов
                           type: array
                           items:
-                            type:
-                              string
+                            $ref: '#/components/schemas/EntityRef'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3075,38 +3080,30 @@ paths:
         - Year's disciplines
       responses:
         '200':
-          description: Список записей
+          description: |
+            Записи дисциплины в году с распределением. Отдаются живые записи и удалённые записи с непустым распределением (у них `deletedAt` и issue `deletedRecordWithDistribution`); удалённые без распределения не отдаются. Назначения удалённых преподавателей тоже отдаются (issue `deletedTeacher`)
           content:
             application/json:
               schema:
                 type: object
                 required:
+                  - discipline
+                  - planHours
+                  - distributedHours
                   - records
-                  - groups
-                  - teachers
-                  - disciplines
-                  - distributions
                 properties:
+                  discipline:
+                    $ref: '#/components/schemas/DisciplineResponse'
+                  planHours:
+                    description: Плановые часы дисциплины в году по видам - сумма `plan.hours` живых записей
+                    $ref: '#/components/schemas/PlanHours'
+                  distributedHours:
+                    description: Распределённые часы дисциплины в году по видам - сумма `distributedHours` живых записей
+                    $ref: '#/components/schemas/PlanHours'
                   records:
                     type: array
                     items:
-                      $ref: '#/components/schemas/RecordBase'
-                  groups:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/GroupResponse'
-                  disciplines:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/DisciplineResponse'
-                  teachers:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/TeacherResponse'
-                  distributions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Distribution'
+                      $ref: '#/components/schemas/RecordResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3135,7 +3132,8 @@ paths:
       summary: Получить список преподавателей и их калькуляции
       responses:
         '200':
-          description: Сводная ведомость ППС
+          description: |
+            Сводная ведомость ППС. Строки по преподавателям - `Calculations` каждого. Отдаются живые преподаватели и удалённые, у которых есть часы в распределении записей года (с `deletedAt`, иначе их часы не увидеть)
           content:
             application/json:
               schema:
@@ -3150,16 +3148,24 @@ paths:
                   - summaryTeachers
                 properties:
                   summaryTier1:
+                    description: Сумма строк `summaryTeachers` ассистентов и ст. преподавателей (стоимость часа заочников `extHourlyWageTier1`)
                     $ref: '#/components/schemas/Calculations'
                   summaryTier2:
+                    description: Сумма строк `summaryTeachers` доцентов (`extHourlyWageTier2`)
                     $ref: '#/components/schemas/Calculations'
                   summaryTier3:
+                    description: Сумма строк `summaryTeachers` профессоров и зав. кафедрой (`extHourlyWageTier3`)
                     $ref: '#/components/schemas/Calculations'
                   summaryOverall:
+                    description: Сумма всех строк `summaryTeachers`, включая удалённых преподавателей
                     $ref: '#/components/schemas/Calculations'
                   summaryIncomplete:
+                    description: |
+                      Нераспределённые часы года: по каждой живой записи и виду нагрузки план минус распределено, если план больше (перераспределение не вычитается), по формам и семестрам как у преподавателя. `calculatedWage` - эти часы очников и аспирантуры, делённые на `wageNormalHours`; `partTimeCostYearly` и `wageDiffHours` равны 0 (зависят от преподавателя); `*ExtraHours*` равны 0
                     $ref: '#/components/schemas/Calculations'
                   summaryErrors:
+                    description: |
+                      Плановые часы живых записей года с пометкой `flagged`, по формам и семестрам как у преподавателя (сколько часов под вопросом). Эти часы при этом считаются в нагрузке назначенных преподавателей. `calculatedWage` - часы очников и аспирантуры, делённые на `wageNormalHours`; `partTimeCostYearly`, `wageDiffHours` и `*ExtraHours*` равны 0
                     $ref: '#/components/schemas/Calculations'
                   summaryTeachers:
                     type: array
@@ -3201,38 +3207,26 @@ paths:
         - Year's teachers
       responses:
         '200':
-          description: Список записей
+          description: |
+            Записи года, в которых у преподавателя есть часы, с распределением целиком (видны и другие преподаватели записи). Отдаются живые записи и удалённые записи с распределением (issue `deletedRecordWithDistribution`). Удалённый преподаватель тоже отдаётся, с `deletedAt`
           content:
             application/json:
               schema:
                 type: object
                 required:
+                  - teacher
+                  - calculations
                   - records
-                  - groups
-                  - teachers
-                  - disciplines
-                  - distributions
                 properties:
+                  teacher:
+                    $ref: '#/components/schemas/TeacherResponse'
+                  calculations:
+                    description: Калькуляция преподавателя в году, как его строка в `/years/{yearId}/teachers`
+                    $ref: '#/components/schemas/Calculations'
                   records:
                     type: array
                     items:
-                      $ref: '#/components/schemas/RecordBase'
-                  groups:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/GroupResponse'
-                  teachers:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/TeacherResponse'
-                  disciplines:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/DisciplineResponse'
-                  distributions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Distribution'
+                      $ref: '#/components/schemas/RecordResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3263,13 +3257,13 @@ paths:
         - $ref: '#/components/parameters/ShowDeleted'
       responses:
         '200':
-          description: Записи года
+          description: Записи года с распределением
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/RecordBase'
+                  $ref: '#/components/schemas/RecordResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4058,7 +4052,7 @@ components:
       type: number
       enum: [ 0.25, 0.5, 1 ]
     TeacherBase:
-      description: Базовая модель преподавателя. Имя хранится в нижнем регистре без пробелов по краям
+      description: Базовая модель преподавателя. Имя хранится в нижнем регистре без пробелов по краям. Должность и ставка не привязаны к году - калькуляции всех лет, в том числе прошлых, считаются по текущим значениям; эталон прошлых лет - файлы экспорта
       type: object
       required:
         - job
@@ -4168,18 +4162,35 @@ components:
       oneOf:
         - $ref: '#/components/schemas/StudentGroupData'
         - $ref: '#/components/schemas/PostgraduateGroupData'
+    GroupDisplay:
+      description: Поля группы, которые сервер считает при чтении (не хранятся)
+      type: object
+      required:
+        - displayName
+        - course
+      properties:
+        displayName:
+          description: |
+            Имя группы для показа, оно же `name` в `EntityRef` группы. У студентов: факультет, специальность, две последние цифры года набора, номер и тип (`ЭТФ АСУ -21-1б`). У аспирантов: программа, кафедра, СНР и две последние цифры года набора; точный формат задаёт сервер
+          type: string
+        course:
+          description: |
+            Курс группы в текущем учебном году: год начала текущего учебного года по календарю сервера (учебный год начинается 1 сентября) минус год набора плюс 1. Не ограничивается сроком обучения: у выпущенных групп больше срока, у будущего набора 0 и меньше. Курс в конкретном учебном году приходит в записях (`RecordGroupResponse.course`)
+          type: integer
     StudentGroupResponse:
       description: Группа студентов для ответов
       allOf:
         - $ref: '#/components/schemas/EntityId'
         - $ref: '#/components/schemas/StudentGroupData'
+        - $ref: '#/components/schemas/GroupDisplay'
     PostgraduateGroupResponse:
       description: Группа аспирантов для ответов
       allOf:
         - $ref: '#/components/schemas/EntityId'
         - $ref: '#/components/schemas/PostgraduateGroupData'
+        - $ref: '#/components/schemas/GroupDisplay'
     GroupResponse:
-      description: Модель группы для ответов, студенческая или аспирантская (различаются по `groupType`)
+      description: Модель группы для ответов, студенческая или аспирантская (различаются по `groupType`). `displayName` и `course` считает сервер
       oneOf:
         - $ref: '#/components/schemas/StudentGroupResponse'
         - $ref: '#/components/schemas/PostgraduateGroupResponse'
@@ -4480,7 +4491,7 @@ components:
           type: integer
 
     PlanHours:
-      description: Плановые часы по видам нагрузки. Только ненулевые; в приросте со знаком
+      description: Часы по видам нагрузки - плановые (`Plan.hours`) или распределённые (`distributedHours`). Только ненулевые; в приросте плана со знаком
       type: object
       additionalProperties: false
       properties:
@@ -4591,45 +4602,95 @@ components:
         - $ref: '#/components/schemas/RecordRequest'
         - $ref: '#/components/schemas/SoftDeleted'
 
-    RecordBase:
-      description: Базовая модель записи (строка РНК в учебном году)
+    RecordGroupResponse:
+      description: Группа записи в ответе
+      type: object
+      required:
+        - group
+        - subgroup
+        - course
+      properties:
+        group:
+          description: Группа; `name` - `displayName` группы
+          $ref: '#/components/schemas/EntityRef'
+        subgroup:
+          description: 0 - обе подгруппы, 1 - первая, 2 - вторая. Из РНК всегда 0
+          type: integer
+          enum: [ 0, 1, 2 ]
+        course:
+          description: Курс группы в учебном году записи - номер года (`YearResponse.name`) минус год набора плюс 1
+          type: integer
+
+    RecordIssue:
+      description: |
+        Мягкая ошибка записи. Сервер считает её при чтении, не хранит; операции из-за неё не блокируются, клиент только подсвечивает запись:
+        - `overDistributed` - хотя бы по одному виду нагрузки распределено больше плана (`distributedHours` больше `plan.hours` этого вида);
+        - `deletedTeacher` - часть часов записи назначена удалённому преподавателю (часы считаются в нагрузке, пока назначение не снимут);
+        - `deletedRecordWithDistribution` - запись удалена, а распределение у неё непустое: эти часы не считаются в нагрузке, пока запись не восстановят или назначения не снимут.
+
+        Недораспределение ошибкой не считается: его показывает `isComplete = false`
+      type: string
+      enum:
+        - overDistributed
+        - deletedTeacher
+        - deletedRecordWithDistribution
+
+    RecordResponse:
+      description: |
+        Запись (строка РНК в учебном году) для ответов. Связанные сущности приходят сразу с именами (`EntityRef`), клиент не ищет их в справочниках. Распределение записи приходит вместе с ней; `distributedHours`, `isComplete` и `issues` сервер считает при чтении, они не хранятся. Данные записи для запросов - `RecordRequest`, хранимое состояние - `RecordData`
       allOf:
         - $ref: '#/components/schemas/EntityId'
         - type: object
           required:
             - yearId
+            - term
+            - discipline
+            - groups
+            - workType
+            - laborHours
+            - plan
+            - teachersHours
+            - distributedHours
+            - isComplete
+            - flagged
+            - issues
           properties:
             yearId:
               type: string
               format: uuid
-        - $ref: '#/components/schemas/RecordData'
-
-    RecordGroupResponse:
-      description: Группа записи с данными группы
-      allOf:
-        - $ref: '#/components/schemas/RecordGroup'
-        - type: object
-          required:
-            - group
-          properties:
-            group:
-              $ref: '#/components/schemas/GroupResponse'
-
-    RecordResponse:
-      description: Модель записи для ответа
-      allOf:
-        - $ref: '#/components/schemas/RecordBase'
-        - type: object
-          required:
-            - groups
-            - discipline
-          properties:
+            term:
+              $ref: '#/components/schemas/Term'
+            discipline:
+              $ref: '#/components/schemas/EntityRef'
             groups:
               type: array
               items:
                 $ref: '#/components/schemas/RecordGroupResponse'
-            discipline:
-              $ref: '#/components/schemas/DisciplineResponse'
+            workType:
+              $ref: '#/components/schemas/WorkType'
+            laborHours:
+              description: Колонка «Труд.»
+              type: integer
+            plan:
+              $ref: '#/components/schemas/Plan'
+            teachersHours:
+              description: Назначения преподавателей по видам нагрузки (`DistributionData.teachersHours`); пусто, пока распределение не правили
+              $ref: '#/components/schemas/DistributionHours'
+            distributedHours:
+              description: Распределённые часы по видам - сумма `hours` всех назначений вида, включая доп. нагрузку и часы удалённых преподавателей. Виды без назначений опускаются
+              $ref: '#/components/schemas/PlanHours'
+            isComplete:
+              description: Запись распределена полностью - по каждому виду нагрузки распределённые часы равны плановым (`distributedHours` совпадает с `plan.hours`). У удалённой записи считается так же, но в полноту дисциплины она не входит
+              type: boolean
+            flagged:
+              description: Ручная пометка «требует внимания» (`DistributionData.flagged`), общая для всех пользователей
+              type: boolean
+            issues:
+              description: Мягкие ошибки записи. Сервер считает их при чтении, не хранит; операции из-за них не блокируются. Пустой массив - ошибок нет
+              type: array
+              items:
+                $ref: '#/components/schemas/RecordIssue'
+        - $ref: '#/components/schemas/SoftDeleted'
 
     RecordTypePair:
       description: Пара «запись + вид нагрузки» (DistributionTarget)
@@ -4645,7 +4706,7 @@ components:
           $ref: '#/components/schemas/RecordType'
 
     TeacherHours:
-      description: Назначение преподавателя на вид нагрузки записи
+      description: Назначение преподавателя на вид нагрузки записи. В запросах преподаватель задаётся `teacherId`, в ответах сервер добавляет `teacher` с именем
       type: object
       required:
         - teacherId
@@ -4655,6 +4716,10 @@ components:
         teacherId:
           type: string
           format: uuid
+        teacher:
+          description: Преподаватель с именем, равен `teacherId`. Только в ответах (в них есть всегда, в том числе у удалённого преподавателя); в запросах не передаётся и игнорируется
+          readOnly: true
+          $ref: '#/components/schemas/EntityRef'
         hours:
           type: integer
         isExtra:
@@ -4733,7 +4798,7 @@ components:
         teachersHours:
           $ref: '#/components/schemas/DistributionHours'
         flagged:
-          description: Пользователь вручную отметил запись (например, ошибка в данных УМУ). Хранится в распределении, поэтому переживает переимпорт
+          description: Ручная пометка записи «требует внимания» (например, ошибка в данных УМУ), общая для всех пользователей. На расчёт нагрузки не влияет. Хранится в распределении, поэтому переживает переимпорт
           type: boolean
 
     Distribution:
@@ -5104,16 +5169,25 @@ components:
         - $ref: '#/components/schemas/FileImportLogChange'
 
     Calculations:
-      description: Модель калькуляций по преподавателю
+      description: |
+        Калькуляция нагрузки (строка сводной ведомости ППС). Сервер считает её при чтении по живым записям года: распределение удалённых записей не входит, пометка `flagged` на расчёт не влияет. Форма обучения записи - по типу её групп (`StudyForm`). Часы формы - сумма `hours` назначений, включая доп. нагрузку; поля `*ExtraHours*` - та же доп. нагрузка отдельно (входит в часы формы).
+
+        Ставка (`wage`) и должность (`job`) преподавателя не привязаны к году, поэтому прошлые годы считаются по текущим значениям; эталон прошлых лет - файлы экспорта
       type: object
       required:
         - fullTimeHoursTerm1
         - fullTimeHoursTerm2
+        - fullTimeExtraHoursTerm1
+        - fullTimeExtraHoursTerm2
         - postgraduateHoursTerm1
         - postgraduateHoursTerm2
+        - postgraduateExtraHoursTerm1
+        - postgraduateExtraHoursTerm2
         - calculatedWage
         - partTimeHoursTerm1
         - partTimeHoursTerm2
+        - partTimeExtraHoursTerm1
+        - partTimeExtraHoursTerm2
         - partTimeCostYearly
         - wageDiffHours
       properties:
@@ -5123,27 +5197,45 @@ components:
         fullTimeHoursTerm2:
           type: integer
           description: Часы очников 2 сем (основная + доп.)
+        fullTimeExtraHoursTerm1:
+          type: integer
+          description: Из часов очников 1 сем - доп. нагрузка
+        fullTimeExtraHoursTerm2:
+          type: integer
+          description: Из часов очников 2 сем - доп. нагрузка
         postgraduateHoursTerm1:
           type: integer
-          description: Часы аспирантуры 1 сем
+          description: Часы аспирантуры 1 сем (основная + доп.)
         postgraduateHoursTerm2:
           type: integer
-          description: Часы аспирантуры 2 сем
+          description: Часы аспирантуры 2 сем (основная + доп.)
+        postgraduateExtraHoursTerm1:
+          type: integer
+          description: Из часов аспирантуры 1 сем - доп. нагрузка
+        postgraduateExtraHoursTerm2:
+          type: integer
+          description: Из часов аспирантуры 2 сем - доп. нагрузка
         calculatedWage:
           type: number
-          description: Выработанная доля ставки
+          description: Выработанная доля ставки - часы очников и аспирантуры за год, делённые на норму часов на ставку года (`wageNormalHours`)
         partTimeHoursTerm1:
           type: integer
-          description: Часы заочников 1 сем
+          description: Часы заочников 1 сем (основная + доп.)
         partTimeHoursTerm2:
           type: integer
-          description: Часы заочников 2 сем
+          description: Часы заочников 2 сем (основная + доп.)
+        partTimeExtraHoursTerm1:
+          type: integer
+          description: Из часов заочников 1 сем - доп. нагрузка
+        partTimeExtraHoursTerm2:
+          type: integer
+          description: Из часов заочников 2 сем - доп. нагрузка
         partTimeCostYearly:
           type: integer
-          description: Начислено за заочников за год, ₽
+          description: Начислено за заочников за год, ₽ - часы заочников за год, умноженные на стоимость часа по должности (`extHourlyWageTier1`..`extHourlyWageTier3` года)
         wageDiffHours:
           type: integer
-          description: Отклонение от нормы ставки + перегруз, - недобор
+          description: Отклонение от нормы ставки - часы очников и аспирантуры за год минус `wageNormalHours` × `wage`; + перегруз, - недобор. В норме, если по модулю не больше `wageTolerance` года
 
     ErrorCode:
       description: |
