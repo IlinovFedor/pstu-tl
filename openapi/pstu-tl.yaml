@@ -52,12 +52,12 @@ paths:
     post:
       summary: Вход в систему
       operationId: Login
-      description: Не требует сессии. При успехе сервер ставит куку сессии `session`
+      description: Не требует сессии. При успехе сервер ставит куку сессии `session`. Удалённый пользователь войти не может (401)
       security: []
       tags:
         - Auth
       requestBody:
-        description: Имя пользователя и пароль
+        description: Логин и пароль
         required: true
         content:
           application/json:
@@ -68,16 +68,17 @@ paths:
                 - password
               properties:
                 username:
+                  description: Логин пользователя (`username`)
                   type: string
                 password:
                   type: string
       responses:
         '200':
-          description: Успешная авторизация
+          description: Успешная авторизация, текущий пользователь с правами (как в `GET /auth/me`)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UserResponse'
+                $ref: '#/components/schemas/CurrentUserResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -89,6 +90,7 @@ paths:
     post:
       summary: Выход из системы
       operationId: Logout
+      description: Доступно любому вошедшему пользователю. Сервер снимает куку сессии
       tags:
         - Auth
       responses:
@@ -102,15 +104,16 @@ paths:
     get:
       summary: Получить текущего пользователя
       operationId: GetMe
+      description: Доступно любому вошедшему пользователю. Кроме данных пользователя отдаёт его права (`permissions`), по которым клиент прячет кнопки. Права только для показа, сервер проверяет роль на каждой операции сам
       tags:
         - Auth
       responses:
         '200':
-          description: Текущий пользователь
+          description: Текущий пользователь с правами
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UserResponse'
+                $ref: '#/components/schemas/CurrentUserResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -120,6 +123,8 @@ paths:
     get:
       summary: Получить список факультетов в системе
       operationId: GetFaculties
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       parameters:
         - $ref: '#/components/parameters/ShowDeleted'
       tags:
@@ -144,6 +149,8 @@ paths:
     post:
       summary: Создать факультет
       operationId: CreateFaculty
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog faculties
       requestBody:
@@ -180,6 +187,8 @@ paths:
     get:
       summary: Получить данные факультета
       operationId: GetFaculty
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       tags:
         - Catalog faculties
       responses:
@@ -202,6 +211,8 @@ paths:
     put:
       summary: Изменить данные факультета
       operationId: UpdateFaculty
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog faculties
       requestBody:
@@ -231,6 +242,8 @@ paths:
     delete:
       summary: Удалить факультет
       operationId: DeleteFaculty
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog faculties
       responses:
@@ -258,6 +271,8 @@ paths:
     post:
       summary: Восстановить факультет
       operationId: RestoreFaculty
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog faculties
       responses:
@@ -290,6 +305,8 @@ paths:
       summary: История факультета
       description: Изменения по порядку операций; у каждого состояние до и после
       operationId: GetFacultyHistory
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog faculties
       responses:
@@ -316,6 +333,8 @@ paths:
     get:
       summary: Получить список кафедр в системе
       operationId: GetDepartments
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       parameters:
         - $ref: '#/components/parameters/ShowDeleted'
       tags:
@@ -340,6 +359,8 @@ paths:
     post:
       summary: Создать кафедру
       operationId: CreateDepartment
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog departments
       requestBody:
@@ -376,6 +397,8 @@ paths:
     get:
       summary: Получить данные кафедры
       operationId: GetDepartment
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       tags:
         - Catalog departments
       responses:
@@ -398,6 +421,8 @@ paths:
     put:
       summary: Изменить данные кафедры
       operationId: UpdateDepartment
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog departments
       requestBody:
@@ -427,6 +452,8 @@ paths:
     delete:
       summary: Удалить кафедру
       operationId: DeleteDepartment
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog departments
       responses:
@@ -454,6 +481,8 @@ paths:
     post:
       summary: Восстановить кафедру
       operationId: RestoreDepartment
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog departments
       responses:
@@ -486,6 +515,8 @@ paths:
       summary: История кафедры
       description: Изменения по порядку операций; у каждого состояние до и после
       operationId: GetDepartmentHistory
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog departments
       responses:
@@ -512,6 +543,8 @@ paths:
     get:
       summary: Получить список специальностей в системе
       operationId: GetSpecializations
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       parameters:
         - $ref: '#/components/parameters/ShowDeleted'
       tags:
@@ -536,6 +569,8 @@ paths:
     post:
       summary: Создать специальность
       operationId: CreateSpecialization
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog specializations
       requestBody:
@@ -572,6 +607,8 @@ paths:
     get:
       summary: Получить данные специальности
       operationId: GetSpecialization
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       tags:
         - Catalog specializations
       responses:
@@ -594,6 +631,8 @@ paths:
     put:
       summary: Изменить данные специальности
       operationId: UpdateSpecialization
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog specializations
       requestBody:
@@ -623,6 +662,8 @@ paths:
     delete:
       summary: Удалить специальность
       operationId: DeleteSpecialization
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog specializations
       responses:
@@ -650,6 +691,8 @@ paths:
     post:
       summary: Восстановить специальность
       operationId: RestoreSpecialization
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog specializations
       responses:
@@ -682,6 +725,8 @@ paths:
       summary: История специальности
       description: Изменения по порядку операций; у каждого состояние до и после
       operationId: GetSpecializationHistory
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog specializations
       responses:
@@ -708,6 +753,8 @@ paths:
     get:
       summary: Получить список преподавателей в системе
       operationId: GetTeachers
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       parameters:
         - $ref: '#/components/parameters/ShowDeleted'
       tags:
@@ -732,6 +779,8 @@ paths:
     post:
       summary: Создать преподавателя
       operationId: CreateTeacher
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog teachers
       requestBody:
@@ -768,6 +817,8 @@ paths:
     get:
       summary: Получить данные преподавателя
       operationId: GetTeacher
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       tags:
         - Catalog teachers
       responses:
@@ -790,6 +841,8 @@ paths:
     put:
       summary: Изменить данные преподавателя
       operationId: UpdateTeacher
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog teachers
       requestBody:
@@ -819,6 +872,8 @@ paths:
     delete:
       summary: Удалить преподавателя
       operationId: DeleteTeacher
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog teachers
       responses:
@@ -846,6 +901,8 @@ paths:
     post:
       summary: Восстановить преподавателя
       operationId: RestoreTeacher
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog teachers
       responses:
@@ -878,6 +935,8 @@ paths:
       summary: История преподавателя
       description: Изменения по порядку операций; у каждого состояние до и после
       operationId: GetTeacherHistory
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog teachers
       responses:
@@ -904,6 +963,8 @@ paths:
     get:
       summary: Получить список групп в системе
       operationId: GetGroups
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       parameters:
         - $ref: '#/components/parameters/ShowDeleted'
       tags:
@@ -928,6 +989,8 @@ paths:
     post:
       summary: Создать группу
       operationId: CreateGroup
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog groups
       requestBody:
@@ -964,6 +1027,8 @@ paths:
     get:
       summary: Получить данные группы
       operationId: GetGroup
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       tags:
         - Catalog groups
       responses:
@@ -986,6 +1051,8 @@ paths:
     put:
       summary: Изменить данные группы
       operationId: UpdateGroup
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog groups
       requestBody:
@@ -1015,6 +1082,8 @@ paths:
     delete:
       summary: Удалить группу
       operationId: DeleteGroup
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog groups
       responses:
@@ -1042,6 +1111,8 @@ paths:
     post:
       summary: Восстановить группу
       operationId: RestoreGroup
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog groups
       responses:
@@ -1074,6 +1145,8 @@ paths:
       summary: История группы
       description: Изменения по порядку операций; у каждого состояние до и после
       operationId: GetGroupHistory
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog groups
       responses:
@@ -1100,6 +1173,8 @@ paths:
     get:
       summary: Получить список дисциплин в системе
       operationId: GetDisciplines
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       parameters:
         - $ref: '#/components/parameters/ShowDeleted'
       tags:
@@ -1124,6 +1199,8 @@ paths:
     post:
       summary: Создать дисциплину в системе
       operationId: CreateDiscipline
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog disciplines
       requestBody:
@@ -1160,6 +1237,8 @@ paths:
     get:
       summary: Получить данные дисциплины
       operationId: GetDiscipline
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       tags:
         - Catalog disciplines
       responses:
@@ -1182,6 +1261,8 @@ paths:
     put:
       summary: Изменить данные дисциплины
       operationId: UpdateDiscipline
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog disciplines
       requestBody:
@@ -1211,6 +1292,8 @@ paths:
     delete:
       summary: Удалить дисциплину
       operationId: DeleteDiscipline
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog disciplines
       responses:
@@ -1238,6 +1321,8 @@ paths:
     post:
       summary: Восстановить дисциплину
       operationId: RestoreDiscipline
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog disciplines
       responses:
@@ -1270,6 +1355,8 @@ paths:
       summary: История дисциплины
       description: Изменения по порядку операций; у каждого состояние до и после
       operationId: GetDisciplineHistory
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Catalog disciplines
       responses:
@@ -1296,6 +1383,8 @@ paths:
     get:
       summary: Получить список пользователей системы
       operationId: GetUsers
+      security:
+        - cookieAuth: [ admin ]
       parameters:
         - $ref: '#/components/parameters/ShowDeleted'
       tags:
@@ -1320,15 +1409,17 @@ paths:
     post:
       summary: Создать пользователя
       operationId: CreateUser
+      security:
+        - cookieAuth: [ admin ]
       tags:
         - Catalog users
       requestBody:
-        description: Данные нового пользователя
+        description: Данные нового пользователя с паролем
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UserRequest'
+              $ref: '#/components/schemas/UserCreateRequest'
       responses:
         '201':
           description: Данные о новом пользователе
@@ -1342,36 +1433,36 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Логин (`username`) уже занят
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
   /users/create-users-for-teachers:
     post:
       summary: Создание пользователей для преподавателей
-      description: Создание пользователей для преподавателей, чьих учетных записей не существует.
+      description: |
+        Создание пользователей для неудалённых преподавателей, к которым не привязан ни один неудалённый пользователь. Новые пользователи получают роль `teacher`, привязку к своему преподавателю, сгенерированные логин и временный пароль. Все создания - одна операция (LogSet).
+
+        Пароли отдаются только в этом ответе и больше нигде не хранятся в открытом виде
       operationId: CreateUsersForTeachers
+      security:
+        - cookieAuth: [ admin ]
       tags:
         - Catalog users
       responses:
         '201':
-          description: Данные новых пользователей с паролями
+          description: Новые пользователи с временными паролями; пустой массив, если создавать некого
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  type: object
-                  required:
-                    - name
-                    - username
-                    - password
-                  properties:
-                    name:
-                      type: string
-                    username:
-                      type: string
-                    password:
-                      type: string
+                  $ref: '#/components/schemas/CreatedTeacherUser'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1392,6 +1483,8 @@ paths:
     get:
       summary: Получить данные пользователя
       operationId: GetUser
+      security:
+        - cookieAuth: [ admin ]
       tags:
         - Catalog users
       responses:
@@ -1414,6 +1507,9 @@ paths:
     put:
       summary: Изменить данные пользователя
       operationId: UpdateUser
+      security:
+        - cookieAuth: [ admin ]
+      description: Пароль здесь не меняется, для этого `POST /users/{userId}/change-password`
       tags:
         - Catalog users
       requestBody:
@@ -1438,12 +1534,20 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: Логин (`username`) уже занят другим пользователем
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalServerError'
     delete:
       summary: Удалить пользователя
-      description: Мягкое удаление, удалённый пользователь не может войти
+      description: Мягкое удаление, удалённый пользователь не может войти. Его открытые сессии сервер закрывает
       operationId: DeleteUser
+      security:
+        - cookieAuth: [ admin ]
       tags:
         - Catalog users
       responses:
@@ -1471,6 +1575,8 @@ paths:
     post:
       summary: Восстановить пользователя
       operationId: RestoreUser
+      security:
+        - cookieAuth: [ admin ]
       tags:
         - Catalog users
       responses:
@@ -1503,6 +1609,8 @@ paths:
       summary: История пользователя
       description: Изменения по порядку операций; у каждого состояние до и после. Смена пароля в историю не попадает
       operationId: GetUserHistory
+      security:
+        - cookieAuth: [ admin ]
       tags:
         - Catalog users
       responses:
@@ -1536,6 +1644,12 @@ paths:
     post:
       summary: Изменить пароль пользователя
       operationId: ChangeUserPassword
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
+      description: |
+        `admin` меняет пароль любому пользователю. `editor` и `teacher` - только себе (`userId` текущего пользователя), иначе 403.
+
+        Свой пароль меняется с подтверждением текущим (`currentPassword`), неверный текущий пароль - 400. Смена пароля не пишется в историю и не откатывается. Остальные сессии пользователя сервер закрывает
       tags:
         - Catalog users
       requestBody:
@@ -1548,6 +1662,9 @@ paths:
               required:
                 - newPassword
               properties:
+                currentPassword:
+                  description: Текущий пароль. Обязателен, когда пользователь меняет пароль себе; когда `admin` меняет чужой пароль, не передаётся
+                  type: string
                 newPassword:
                   type: string
       responses:
@@ -1571,6 +1688,8 @@ paths:
   /years:
     get:
       operationId: GetYears
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       parameters:
         - $ref: '#/components/parameters/ShowDeleted'
       summary: Получить список учебных годов
@@ -1593,6 +1712,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     post:
       operationId: CreateYear
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Создать новый год
       description: Номер года (`name`) уникален, занятый номер это 409 `codeDuplicateYearName`.
       tags:
@@ -1631,6 +1752,8 @@ paths:
           type: integer
     get:
       operationId: GetYearByName
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       summary: Найти учебный год по номеру
       tags:
         - Years
@@ -1661,6 +1784,8 @@ paths:
           format: uuid
     get:
       operationId: GetYear
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       summary: Получить конфиг года
       tags:
         - Years
@@ -1683,6 +1808,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     put:
       operationId: UpdateYear
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Перезаписать конфиг года
       description: Номер года (`name`) не меняется.
       tags:
@@ -1713,6 +1840,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     delete:
       operationId: DeleteYear
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Удалить учебный год
       tags:
         - Years
@@ -1741,6 +1870,8 @@ paths:
     post:
       summary: Восстановить учебный год
       operationId: RestoreYear
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Years
       responses:
@@ -1773,6 +1904,8 @@ paths:
       summary: История учебного года
       description: Изменения по порядку операций; у каждого состояние до и после
       operationId: GetYearHistory
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Years
       responses:
@@ -1805,6 +1938,8 @@ paths:
           format: uuid
     post:
       operationId: ImportFile
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Импорт РНК из XLS.
       description: |
         Одна транзакция, две операции (LogSet). Справочники и группы, которых ещё нет, создаются операцией `create` без года (лента справочников); если ничего нового не создано, этой операции нет. Файл и записи идут в операцию `import` года, поэтому удаление файла откатывает только записи, а справочники остаются. Распределение преподавателей (`Distribution`) импорт не читает и не меняет.
@@ -1900,6 +2035,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     get:
       operationId: GetImportedFiles
+      security:
+        - cookieAuth: [ admin, editor ]
       parameters:
         - $ref: '#/components/parameters/ShowDeleted'
       summary: Список текущих импортированных файлов
@@ -1940,6 +2077,8 @@ paths:
           format: uuid
     get:
       operationId: GetImportedFile
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Получить данные о файле импорта
       tags:
         - Import
@@ -1962,6 +2101,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     delete:
       operationId: DeleteImportedFile
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Удалить файл импорта
       description: |
         Откат операции импорта файла новой операцией `fileDelete`: файл получает `deletedAt`, записи файла возвращаются к состоянию до импорта (созданные импортом записи получают `deletedAt`). Справочники (операция без года) и распределение не трогаются. Удалить можно любой файл, а не только последний.
@@ -2006,6 +2147,8 @@ paths:
           format: uuid
     get:
       operationId: DownloadImportedFile
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Скачать файл импорта
       tags:
         - Import
@@ -2049,6 +2192,8 @@ paths:
 
         Файл не удалён - 400. Откат вернул бы записи ключ, который занят другой записью года, - 409 `codeDuplicateRecordKey`, ничего не меняется.
       operationId: RestoreImportedFile
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Import
       responses:
@@ -2089,6 +2234,8 @@ paths:
       summary: История файла импорта
       description: Импорт, удаления и восстановления файла по порядку операций. Изменения записей операции не входят, их даёт `GET /records/{recordId}/history`
       operationId: GetImportedFileHistory
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Import
       responses:
@@ -2121,6 +2268,8 @@ paths:
           format: uuid
     post:
       operationId: ExportFile
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Export
       summary: Создание файла экспорта
@@ -2143,6 +2292,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     get:
       operationId: GetExportedFiles
+      security:
+        - cookieAuth: [ admin, editor ]
       parameters:
         - $ref: '#/components/parameters/ShowDeleted'
       summary: Список текущих файлов экспорта
@@ -2183,6 +2334,8 @@ paths:
           format: uuid
     get:
       operationId: GetExportedFile
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Получить данные о файле экспорта
       tags:
         - Export
@@ -2205,6 +2358,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     delete:
       operationId: DeleteExportedFile
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Удалить файл экспорта
       tags:
         - Export
@@ -2237,6 +2392,8 @@ paths:
           format: uuid
     get:
       operationId: DownloadExportedFile
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Скачать файл экспорта
       tags:
         - Export
@@ -2276,6 +2433,8 @@ paths:
     post:
       summary: Восстановить файл экспорта
       operationId: RestoreExportedFile
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Export
       responses:
@@ -2305,6 +2464,8 @@ paths:
           format: uuid
     post:
       operationId: CreateReports
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Reports
       summary: Сформировать отчеты по преподавателям
@@ -2366,6 +2527,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     get:
       operationId: GetReports
+      security:
+        - cookieAuth: [ admin, editor ]
       parameters:
         - $ref: '#/components/parameters/ShowDeleted'
       summary: Список текущих файлов отчетов
@@ -2416,6 +2579,8 @@ paths:
           format: uuid
     get:
       operationId: GetReport
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Получить данные о файле отчета
       tags:
         - Reports
@@ -2438,6 +2603,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     delete:
       operationId: DeleteReport
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Удалить файл отчета
       tags:
         - Reports
@@ -2470,6 +2637,8 @@ paths:
           format: uuid
     get:
       operationId: DownloadReport
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Скачать файл отчета
       tags:
         - Reports
@@ -2509,6 +2678,8 @@ paths:
     post:
       summary: Восстановить файл отчета
       operationId: RestoreReport
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Reports
       responses:
@@ -2538,6 +2709,8 @@ paths:
           format: uuid
     get:
       operationId: DownloadReportsZIP
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Скачать файлы отчетов за определенную дату
       tags:
         - Reports
@@ -2577,6 +2750,8 @@ paths:
           format: uuid
     post:
       operationId: Autofill
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Auto
       summary: Автозаполнение нагрузки с другого года по преподавателям
@@ -2623,6 +2798,8 @@ paths:
           format: uuid
     post:
       operationId: Autoremove
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Auto
       summary: Удалить нагрузку преподавателя
@@ -2663,6 +2840,8 @@ paths:
           format: uuid
     get:
       operationId: GetDiffs
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       tags:
         - Diff
       summary: Сравнительная таблица с другим годом
@@ -2751,6 +2930,8 @@ paths:
           format: uuid
     get:
       operationId: GetDiffsRecords
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       tags:
         - Diff
       summary: Записи за оба года по дисциплине
@@ -2827,6 +3008,8 @@ paths:
           format: uuid
     get:
       operationId: GetYearDisciplines
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       summary: Получить список дисциплин в году
       description: Дополнительно отображаются назначенные преподаватели, ошибочность и завершенность
       tags:
@@ -2883,6 +3066,8 @@ paths:
           format: uuid
     get:
       operationId: GetRecordsByYearAndDiscipline
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       summary: Получить список записей по дисциплине
       tags:
         - Year's disciplines
@@ -2941,6 +3126,8 @@ paths:
           format: uuid
     get:
       operationId: GetYearTeachers
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       tags:
         - Year's teachers
       summary: Получить список преподавателей и их калькуляции
@@ -3005,6 +3192,8 @@ paths:
           format: uuid
     get:
       operationId: GetRecordsByYearAndTeacher
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       summary: Получить список записей по преподавателю
       tags:
         - Year's teachers
@@ -3063,6 +3252,8 @@ paths:
           format: uuid
     get:
       operationId: GetRecords
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       tags:
         - Records
       summary: Получить записи года
@@ -3089,6 +3280,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     post:
       operationId: CreateRecord
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Records
       summary: Создать запись вручную
@@ -3129,6 +3322,8 @@ paths:
           format: uuid
     get:
       operationId: GetDistributions
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       tags:
         - Distribution
       summary: Получить распределения записей года
@@ -3156,6 +3351,8 @@ paths:
   /records/batch:
     put:
       operationId: BatchRecordsEdit
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Пакетное изменение распределения
       description: |
         Работает с парами «запись + вид нагрузки» (`items`). Весь запрос это одна операция `batchEdit` года, по одному логу на каждое изменившееся распределение. Записи не меняются.
@@ -3229,6 +3426,8 @@ paths:
           format: uuid
     get:
       operationId: GetRecord
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       tags:
         - Records
       summary: Получить данные записи
@@ -3252,6 +3451,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     put:
       operationId: UpdateRecord
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Records
       summary: Изменить запись
@@ -3283,6 +3484,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     delete:
       operationId: DeleteRecord
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Records
       summary: Удалить запись
@@ -3311,6 +3514,8 @@ paths:
           format: uuid
     post:
       operationId: RestoreRecord
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Records
       summary: Восстановить запись
@@ -3343,6 +3548,8 @@ paths:
           format: uuid
     get:
       operationId: GetRecordHistory
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Records
       summary: История записи
@@ -3377,6 +3584,8 @@ paths:
           format: uuid
     get:
       operationId: GetDistribution
+      security:
+        - cookieAuth: [ admin, editor, teacher ]
       tags:
         - Distribution
       summary: Получить распределение часов записи
@@ -3399,6 +3608,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
     put:
       operationId: UpdateDistribution
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Distribution
       summary: Заменить распределение часов записи
@@ -3437,6 +3648,8 @@ paths:
           format: uuid
     get:
       operationId: GetDistributionHistory
+      security:
+        - cookieAuth: [ admin, editor ]
       tags:
         - Distribution
       summary: История распределения записи
@@ -3464,6 +3677,8 @@ paths:
   /log-sets:
     get:
       operationId: GetLogSets
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Лента операций
       description: |
         Операции года по порядку `id` (UUID v7), включая изменения самого года. Без `yearId` - лента справочников (операции с `yearId = null`), в том числе справочники, созданные импортом.
@@ -3507,6 +3722,8 @@ paths:
           format: uuid
     get:
       operationId: GetLogSet
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Получить операцию
       tags:
         - Log sets
@@ -3538,6 +3755,8 @@ paths:
           format: uuid
     post:
       operationId: RevertLogSet
+      security:
+        - cookieAuth: [ admin, editor ]
       summary: Откатить операцию
       description: |
         Единственная ручка отката для всех доменов. Ставит каждой сущности, которую трогала операция, её состояние до операции (`prev`) целиком, во всех доменах одной новой операцией `revert`. Сущности, созданные операцией, получают `deletedAt` от текущего состояния; распределение, впервые записанное операцией, становится пустым.
@@ -3572,7 +3791,10 @@ paths:
 components:
   securitySchemes:
     cookieAuth:
-      description: Сессия пользователя в куке `session`, её ставит `POST /auth/login` и снимает `POST /auth/logout`
+      description: |
+        Сессия пользователя в куке `session`, её ставит `POST /auth/login` и снимает `POST /auth/logout`.
+
+        Список у схемы в `security` операции - роли (`UserRole`), которым операция доступна; остальным 403. Пустой список (глобальный `security`) - любой вошедший пользователь
       type: apiKey
       in: cookie
       name: session
@@ -3944,39 +4166,124 @@ components:
         - $ref: '#/components/schemas/PostgraduateGroupResponse'
 
     UserRole:
-      description: Роль пользователя
+      description: |
+        Роль пользователя (`UserRole` в `models`). Роли, которым доступна операция, перечислены в её `security` (`cookieAuth: [роль, …]`):
+        - `admin` - всё, что `editor`, плюс управление пользователями (`/users*`), смена чужих паролей и откат операций над пользователями;
+        - `editor` - правка справочников, годов, записей и распределения, автоматизации, импорт, экспорт, отчёты, история и откат операций;
+        - `teacher` - только просмотр: справочники (кроме пользователей), годы, нагрузка по дисциплинам и преподавателям, записи, распределение, сравнение годов. Может сменить себе пароль
       type: string
       enum: [ admin, editor, teacher ]
     UserBase:
-      description: Базовая модель пользователя. Имя хранится в нижнем регистре без пробелов по краям
+      description: Общие поля пользователя. Имя хранится в нижнем регистре без пробелов по краям
       type: object
       required:
         - name
+        - username
         - role
-        - associatedTeacherId
       properties:
         name:
+          description: Имя для показа (ФИО)
+          type: string
+        username:
+          description: Логин для входа. Уникален среди всех пользователей, включая удалённых, поэтому восстановление не конфликтует
           type: string
         role:
           $ref: '#/components/schemas/UserRole'
-        associatedTeacherId:
-          description: Преподаватель, к которому привязан пользователь; `null`, если не привязан
-          type: [ string, 'null' ]
-          format: uuid
     UserRequest:
-      description: Модель пользователя для запросов
+      description: Модель пользователя для правки. Пароль здесь не меняется, для этого `POST /users/{userId}/change-password`
       allOf:
         - $ref: '#/components/schemas/UserBase'
+        - type: object
+          required:
+            - associatedTeacherId
+          properties:
+            associatedTeacherId:
+              description: Преподаватель, к которому привязан пользователь; `null`, если не привязан
+              type: [ string, 'null' ]
+              format: uuid
+    UserCreateRequest:
+      description: Модель пользователя для создания
+      allOf:
+        - $ref: '#/components/schemas/UserRequest'
+        - type: object
+          required:
+            - password
+          properties:
+            password:
+              description: Начальный пароль
+              type: string
     UserData:
       description: Состояние пользователя (UserData). Хеша пароля здесь нет, его смена в историю не попадает. Удалённый пользователь не может войти
       allOf:
-        - $ref: '#/components/schemas/UserBase'
+        - $ref: '#/components/schemas/UserRequest'
         - $ref: '#/components/schemas/SoftDeleted'
     UserResponse:
-      description: Модель пользователя для ответов
+      description: Модель пользователя для ответов. Привязанный преподаватель отдаётся сразу с именем
       allOf:
         - $ref: '#/components/schemas/EntityId'
-        - $ref: '#/components/schemas/UserData'
+        - $ref: '#/components/schemas/UserBase'
+        - $ref: '#/components/schemas/SoftDeleted'
+        - type: object
+          required:
+            - associatedTeacher
+          properties:
+            associatedTeacher:
+              description: Преподаватель, к которому привязан пользователь, в том числе удалённый; `null`, если не привязан
+              oneOf:
+                - $ref: '#/components/schemas/EntityRef'
+                - type: 'null'
+    CreatedTeacherUser:
+      description: Пользователь, созданный для преподавателя, с временным паролем
+      allOf:
+        - $ref: '#/components/schemas/UserResponse'
+        - type: object
+          required:
+            - password
+          properties:
+            password:
+              description: Временный пароль. Отдаётся один раз, только в ответе `CreateUsersForTeachers`
+              type: string
+    Permission:
+      description: |
+        Право текущего пользователя, по которому клиент показывает или прячет кнопки. Сервер выводит права из роли и сам проверяет роль на каждой операции, права только для показа:
+        - `editDirectories` - создание, правка, удаление и восстановление факультетов, кафедр, специальностей, дисциплин, групп и преподавателей;
+        - `manageYears` - создание, правка параметров, удаление и восстановление учебного года;
+        - `importFiles` - импорт РНК, список, скачивание, удаление и восстановление файлов импорта;
+        - `editRecords` - создание, правка, удаление и восстановление записей;
+        - `editDistribution` - правка распределения записи, пакетная правка, автозаполнение и автоудаление;
+        - `exportFiles` - создание, список, скачивание, удаление и восстановление файлов экспорта;
+        - `createReports` - формирование, список, скачивание, удаление и восстановление отчётов по преподавателям;
+        - `viewHistory` - лента операций, просмотр операции и история сущностей (кроме пользователей);
+        - `revertLogSets` - откат операции. Операции над пользователями откатывает только тот, у кого есть `manageUsers`;
+        - `manageUsers` - пользователи: список, создание (в том числе для всех преподавателей), правка, удаление, восстановление, история, смена чужого пароля.
+
+        По ролям: `admin` - все права; `editor` - все, кроме `manageUsers`; `teacher` - никаких (только просмотр и смена своего пароля)
+      type: string
+      enum:
+        - editDirectories
+        - manageYears
+        - importFiles
+        - editRecords
+        - editDistribution
+        - exportFiles
+        - createReports
+        - viewHistory
+        - revertLogSets
+        - manageUsers
+    CurrentUserResponse:
+      description: Текущий пользователь с правами (`GET /auth/me`, `POST /auth/login`)
+      allOf:
+        - $ref: '#/components/schemas/UserResponse'
+        - type: object
+          required:
+            - permissions
+          properties:
+            permissions:
+              description: Права текущего пользователя, выводятся из роли
+              type: array
+              uniqueItems: true
+              items:
+                $ref: '#/components/schemas/Permission'
 
     ImportMode:
       description: |
