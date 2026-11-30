@@ -47,7 +47,6 @@ type CalculationRepository interface {
 
 	GetCalculationsOverall(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
 	GetCalculationsIncomplete(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
-	GetCalculationsErrors(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
 
 	GetCalculationsTeacher(ctx context.Context, yearID uuid.UUID, id uuid.UUID) (models.Calculation, error)
 }
@@ -202,8 +201,6 @@ type YearRepository interface {
 	InsertYear(ctx context.Context, year *models.Year) error
 	// GetYear возвращает models.ErrUnknownYear, если года нет
 	GetYear(ctx context.Context, id uuid.UUID) (*models.Year, error)
-	// GetYearByName возвращает models.ErrUnknownYear, если года нет
-	GetYearByName(ctx context.Context, name int) (*models.Year, error)
 	GetYears(ctx context.Context, showDeleted bool) ([]models.Year, error)
 }
 

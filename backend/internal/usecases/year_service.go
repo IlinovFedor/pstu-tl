@@ -25,10 +25,6 @@ func (s *YearService) GetYear(ctx context.Context, id uuid.UUID) (*models.Year, 
 	return s.repo.GetYear(ctx, id)
 }
 
-func (s *YearService) GetYearByName(ctx context.Context, name int) (*models.Year, error) {
-	return s.repo.GetYearByName(ctx, name)
-}
-
 func (s *YearService) CreateYear(ctx context.Context,
 	name int, wageNormalHours int, extHourlyWageTier1 int, extHourlyWageTier2 int, extHourlyWageTier3 int, wageTolerance int,
 ) (*models.Year, error) {

@@ -230,15 +230,6 @@ func (f *fakeYearRepo) GetYear(_ context.Context, id uuid.UUID) (*models.Year, e
 	return models.NewYear(id, d), nil
 }
 
-func (f *fakeYearRepo) GetYearByName(_ context.Context, name int) (*models.Year, error) {
-	for id, d := range f.rows {
-		if d.Name() == name {
-			return models.NewYear(id, d), nil
-		}
-	}
-	return nil, models.ErrUnknownYear
-}
-
 // seed год без лога: фикстура теста
 func (f *fakeYearRepo) seed(name int) uuid.UUID {
 	id := uuid.NewV7()
