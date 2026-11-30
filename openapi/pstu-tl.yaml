@@ -1615,36 +1615,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /years/by-name/{name}:
-    parameters:
-      - name: name
-        in: path
-        required: true
-        description: Год начала (2023)
-        schema:
-          type: integer
-    get:
-      operationId: GetYearByName
-      summary: Найти учебный год по номеру
-      tags:
-        - Years
-      responses:
-        '200':
-          description: Конфиг года
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/YearResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
   /years/{yearId}:
     parameters:
       - name: yearId
@@ -2955,7 +2925,6 @@ paths:
                   - summaryTier3
                   - summaryOverall
                   - summaryIncomplete
-                  - summaryErrors
                   - summaryTeachers
                 properties:
                   summaryTier1:
@@ -2973,8 +2942,6 @@ paths:
                   summaryIncomplete:
                     description: |
                       Нераспределённые часы года: по каждой живой записи и виду нагрузки план минус распределено, если план больше (перераспределение не вычитается), по формам и семестрам как у преподавателя. `calculatedWage` - эти часы очников и аспирантуры, делённые на `wageNormalHours`; `partTimeCostYearly` и `wageDiffHours` равны 0 (зависят от преподавателя); `extraHoursTerm*` и `extraWage` равны 0
-                    $ref: '#/components/schemas/Calculations'
-                  summaryErrors:
                     $ref: '#/components/schemas/Calculations'
                   summaryTeachers:
                     type: array
