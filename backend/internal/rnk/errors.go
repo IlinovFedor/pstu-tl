@@ -1,4 +1,4 @@
-package usecases
+package rnk
 
 import (
 	"errors"
@@ -26,11 +26,6 @@ var (
 	ErrUnparsableCost                = errors.New("cannot parse record cost")
 	ErrUnparsableRow                 = errors.New("cannot parse rnk row")
 	ErrEmptyDisciplineCol            = errors.New("empty discipline")
-
-	// Ошибки применения РНК к записям года (ошибка ячейки строки файла)
-
-	ErrDecrementWithoutBase = errors.New("negative increment without matching record")
-	ErrPlanBelowZero        = errors.New("record hours below zero")
 )
 
 type CellError struct {

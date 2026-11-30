@@ -1,7 +1,7 @@
-// Генератор выдуманных РНК для тестов разбора (rnk_parser_test.go).
+// Генератор выдуманных РНК для тестов разбора (parser_test.go).
 //
 // Книги собираются в .xlsx (excelize) и один раз конвертируются LibreOffice в .xls (BIFF8),
-// в git лежат только .xls. Все данные выдуманы. Запуск из backend/internal/usecases/testdata/rnk:
+// в git лежат только .xls. Все данные выдуманы. Запуск из backend/internal/rnk/testdata:
 //
 //	go run ./gen [-soffice /usr/bin/soffice] [-out .]
 package main
@@ -369,7 +369,7 @@ func postgraduate() *book {
 	return b
 }
 
-// withErrors ошибки каждого вида; адреса ячеек проверяет rnk_parser_test.go
+// withErrors ошибки каждого вида; адреса ячеек проверяет parser_test.go
 func withErrors() *book {
 	b := newBook(layoutRates, 1, "01.02.2023 10:00:00", title)
 	b.set(6, 21, "Примечание") // V7: незнакомая колонка

@@ -1,4 +1,4 @@
-package usecases
+package rnk
 
 import (
 	"bytes"
@@ -17,43 +17,37 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/xls"
 )
 
-// Разбор РНК («Расчёт нагрузок кафедры», первый лист .xls).
-//
-// Колонки сопоставляются по заголовкам шапки, а не по номерам. Шапка, строка номеров колонок,
-// штамп даты и «Страница N из M» повторяются на каждой странице и пропускаются.
-// Строки до первой шапки (название вуза, факультета, кафедры) не разбираются.
-
 var (
-	// regexRNKStudents студенты `бюджет+контракт`, в приросте со знаком: `21+1`, `-4+0`, `0+-5`
-	regexRNKStudents = regexp.MustCompile(`^(-?\d+)\+(-?\d+)$`)
-	// regexRNKGroup группа студентов `ЭТФ АСУ -21-1,2б`: факультет, специальность, год, номера, тип
-	regexRNKGroup = regexp.MustCompile(`^([А-яЁё]+) +([А-яЁё\d]+) *-(\d\d)-(\d+(?:,\d+)*)([А-яЁё]+)$`)
-	// regexRNKDisciplineNumber номер строки перед названием дисциплины: `12.`
-	regexRNKDisciplineNumber = regexp.MustCompile(`^\d+\.`)
-	// regexRNKTerm строка семестра: `1й семестр`. Незнакомый семестр (`3й семестр`) это ошибка ячейки
-	regexRNKTerm = regexp.MustCompile(`(?i)^\S+ семестр$`)
-	// regexRNKPage номер страницы `Страница 1 из 23`
-	regexRNKPage = regexp.MustCompile(`(?i)^страница \d+ из \d+$`)
-	// regexRNKDateStamp штамп даты печати `16.05.2023 9:44:25`
-	regexRNKDateStamp = regexp.MustCompile(`^\d{1,2}\.\d{1,2}\.\d{4} \d{1,2}:\d{2}(:\d{2})?$`)
+	// regexStudents студенты `бюджет+контракт`, в приросте со знаком: `21+1`, `-4+0`, `0+-5`
+	regexStudents = regexp.MustCompile(`^(-?\d+)\+(-?\d+)$`)
+	// regexGroup группа студентов `ЭТФ АСУ -21-1,2б`: факультет, специальность, год, номера, тип
+	regexGroup = regexp.MustCompile(`^([А-яЁё]+) +([А-яЁё\d]+) *-(\d\d)-(\d+(?:,\d+)*)([А-яЁё]+)$`)
+	// regexDisciplineNumber номер строки перед названием дисциплины: `12.`
+	regexDisciplineNumber = regexp.MustCompile(`^\d+\.`)
+	// regexTerm строка семестра: `1й семестр`. Незнакомый семестр (`3й семестр`) это ошибка ячейки
+	regexTerm = regexp.MustCompile(`(?i)^\S+ семестр$`)
+	// regexPage номер страницы `Страница 1 из 23`
+	regexPage = regexp.MustCompile(`(?i)^страница \d+ из \d+$`)
+	// regexDateStamp штамп даты печати `16.05.2023 9:44:25`
+	regexDateStamp = regexp.MustCompile(`^\d{1,2}\.\d{1,2}\.\d{4} \d{1,2}:\d{2}(:\d{2})?$`)
 )
 
 const (
-	rnkHeaderDiscipline = "наименование дисциплины"
-	rnkHourlySection    = "ИГА (почасовой фонд)"
+	headerDiscipline = "наименование дисциплины"
+	hourlySection    = "ИГА (почасовой фонд)"
 )
 
-// rnkSectionWords первое слово строки подраздела
-var rnkSectionWords = []string{"дисциплины", "практики", "ига"}
+// sectionWords первое слово строки подраздела
+var sectionWords = []string{"дисциплины", "практики", "ига"}
 
-// rnkHoursColumn колонка часов одного вида
-type rnkHoursColumn struct {
+// hoursColumn колонка часов одного вида
+type hoursColumn struct {
 	col        int
 	recordType models.RecordType
 }
 
-// rnkColumns номера колонок (с нуля) по заголовкам шапки; -1, если колонки нет
-type rnkColumns struct {
+// columns номера колонок (с нуля) по заголовкам шапки; -1, если колонки нет
+type columns struct {
 	discipline int
 	workType   int
 	laborHours int
@@ -67,22 +61,22 @@ type rnkColumns struct {
 	budget     int // «Ставок»: бюджет
 	contract   int // «Ставок»: контракт
 	cost       int // «Объем стоимости курса на год, руб»
-	hours      []rnkHoursColumn
+	hours      []hoursColumn
 }
 
-func newRNKColumns() rnkColumns {
-	return rnkColumns{
+func newColumns() columns {
+	return columns{
 		discipline: -1, workType: -1, laborHours: -1, group: -1, program: -1, department: -1, snr: -1,
 		course: -1, students: -1, total: -1, budget: -1, contract: -1, cost: -1,
 	}
 }
 
-func (c rnkColumns) equal(o rnkColumns) bool {
+func (c columns) equal(o columns) bool {
 	return reflect.DeepEqual(c, o)
 }
 
 // format вид шапки и названия недостающих для него колонок
-func (c rnkColumns) format() (rnkFormat, []string) {
+func (c columns) format() (Format, []string) {
 	var missing []string
 	need := func(col int, name string) {
 		if col < 0 {
@@ -98,50 +92,50 @@ func (c rnkColumns) format() (rnkFormat, []string) {
 		missing = append(missing, "часы по видам")
 	}
 
-	var format rnkFormat
+	var format Format
 	switch {
 	case c.program >= 0 || c.department >= 0 || c.snr >= 0:
-		format = rnkFormatPostgraduate
+		format = FormatPostgraduate
 		need(c.program, "Программа")
 		need(c.department, "Кафедра")
 		need(c.snr, "СНР")
 		need(c.course, "Курс")
 	case c.cost >= 0:
-		format = rnkFormatStudentsRub
+		format = FormatStudentsRub
 		need(c.group, "Группа")
 	default:
-		format = rnkFormatStudentsRates
+		format = FormatStudentsRates
 		need(c.group, "Группа")
 	}
-	if format != rnkFormatStudentsRub {
+	if format != FormatStudentsRub {
 		need(c.budget, "Ставок: бюджет")
 		need(c.contract, "Ставок: контракт")
 	}
 	return format, missing
 }
 
-// rnkParser состояние разбора одного листа
-type rnkParser struct {
+// parser состояние разбора одного листа
+type parser struct {
 	sheet    *xls.Sheet
 	yearName int
-	cols     rnkColumns
-	format   rnkFormat
+	cols     columns
+	format   Format
 	errs     *ParseError
 
 	term    models.Term
 	section string
-	rows    []rnkRow
+	rows    []Row
 }
 
-// parseRNK разбирает первый лист РНК (.xls). Ошибки разбора копятся в *ParseError.
+// Parse разбирает первый лист РНК (.xls). Ошибки разбора копятся в *ParseError.
 // yearName нужен для года набора аспирантов
-func parseRNK(data []byte, yearName int) (*rnkFile, error) {
+func Parse(data []byte, yearName int) (*File, error) {
 	sheet, err := xls.ReadFirstSheet(data)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrCannotOpenXLS, err)
 	}
 
-	p := &rnkParser{
+	p := &parser{
 		sheet:    sheet,
 		yearName: yearName,
 		errs:     NewParseError(nil),
@@ -152,14 +146,14 @@ func parseRNK(data []byte, yearName int) (*rnkFile, error) {
 		return nil, p.errs
 	}
 
-	hash, err := rnkHash(p.rows)
+	hash, err := hashRows(p.rows)
 	if err != nil {
 		return nil, err
 	}
-	return &rnkFile{format: p.format, rows: p.rows, hash: hash}, nil
+	return &File{Format: p.format, Rows: p.rows, Hash: hash}, nil
 }
 
-func (p *rnkParser) parse() {
+func (p *parser) parse() {
 	header := -1
 	for r := range p.sheet.Rows {
 		if p.isHeaderRow(r) {
@@ -174,7 +168,7 @@ func (p *rnkParser) parse() {
 	p.cols = p.parseHeader(header)
 	format, missing := p.cols.format()
 	if len(missing) > 0 {
-		p.errs.AddErr(NewCellError(ErrHeaderNotFound, p.term, rnkCellName(header, 0),
+		p.errs.AddErr(NewCellError(ErrHeaderNotFound, p.term, cellName(header, 0),
 			"нет колонок: "+strings.Join(missing, ", ")))
 		return
 	}
@@ -189,12 +183,12 @@ func (p *rnkParser) parse() {
 			}
 			r++ // строка видов
 		case p.isColumnNumbersRow(r):
-		case regexRNKStudents.MatchString(p.str(r, p.cols.students)):
+		case regexStudents.MatchString(p.str(r, p.cols.students)):
 			p.parseDataRow(r)
 		case p.isTotalRow(r):
 			p.section = ""
-		case p.onlyFirstCell(r) && regexRNKTerm.MatchString(p.str(r, 0)):
-			term, err := rnkTerm(p.str(r, 0))
+		case p.onlyFirstCell(r) && regexTerm.MatchString(p.str(r, 0)):
+			term, err := parseTerm(p.str(r, 0))
 			if err != nil {
 				p.fail(ErrUnexpectedTerm, r, 0)
 				continue
@@ -203,7 +197,7 @@ func (p *rnkParser) parse() {
 			p.section = ""
 		case p.isSectionRow(r):
 			p.section = p.str(r, 0)
-		case p.onlyFirstCell(r) && (regexRNKPage.MatchString(p.str(r, 0)) || regexRNKDateStamp.MatchString(p.str(r, 0))):
+		case p.onlyFirstCell(r) && (regexPage.MatchString(p.str(r, 0)) || regexDateStamp.MatchString(p.str(r, 0))):
 		case p.str(r, p.cols.students) != "":
 			p.fail(ErrUnparsableStudentsAmount, r, p.cols.students)
 		default:
@@ -213,8 +207,8 @@ func (p *rnkParser) parse() {
 }
 
 // parseHeader сопоставляет колонки по строке заголовков r и строке видов r+1
-func (p *rnkParser) parseHeader(r int) rnkColumns {
-	cols := newRNKColumns()
+func (p *parser) parseHeader(r int) columns {
+	cols := newColumns()
 	set := func(dst *int, row, col int) {
 		if *dst >= 0 {
 			p.fail(ErrUnexpectedColumn, row, col)
@@ -227,7 +221,7 @@ func (p *rnkParser) parseHeader(r int) rnkColumns {
 		name := strings.ToLower(p.str(r, c))
 		switch {
 		case name == "":
-		case strings.HasPrefix(name, rnkHeaderDiscipline):
+		case strings.HasPrefix(name, headerDiscipline):
 			set(&cols.discipline, r, c)
 		case name == "тип":
 			set(&cols.workType, r, c)
@@ -266,12 +260,12 @@ func (p *rnkParser) parseHeader(r int) rnkColumns {
 		case "контракт":
 			set(&cols.contract, kinds, c)
 		default:
-			rt, err := rnkRecordType(name)
-			if err != nil || slices.ContainsFunc(cols.hours, func(h rnkHoursColumn) bool { return h.recordType == rt }) {
+			rt, err := parseRecordType(name)
+			if err != nil || slices.ContainsFunc(cols.hours, func(h hoursColumn) bool { return h.recordType == rt }) {
 				p.fail(ErrUnexpectedColumn, kinds, c)
 				continue
 			}
-			cols.hours = append(cols.hours, rnkHoursColumn{col: c, recordType: rt})
+			cols.hours = append(cols.hours, hoursColumn{col: c, recordType: rt})
 		}
 	}
 	if cols.cost >= 0 && (cols.budget >= 0 || cols.contract >= 0) {
@@ -280,7 +274,7 @@ func (p *rnkParser) parseHeader(r int) rnkColumns {
 	return cols
 }
 
-func (p *rnkParser) parseDataRow(r int) {
+func (p *parser) parseDataRow(r int) {
 	before := len(p.errs.Cells())
 	cols := p.cols
 
@@ -288,13 +282,13 @@ func (p *rnkParser) parseDataRow(r int) {
 		p.fail(ErrUnexpectedTerm, r, cols.discipline)
 	}
 
-	discipline := regexRNKDisciplineNumber.ReplaceAllString(p.str(r, cols.discipline), "")
-	discipline = rnkNormalize(discipline)
+	discipline := regexDisciplineNumber.ReplaceAllString(p.str(r, cols.discipline), "")
+	discipline = normalize(discipline)
 	if discipline == "" {
 		p.fail(ErrEmptyDisciplineCol, r, cols.discipline)
 	}
 
-	workType, err := rnkWorkType(p.str(r, cols.workType))
+	workType, err := parseWorkType(p.str(r, cols.workType))
 	if err != nil {
 		p.fail(ErrUnexpectedWorkType, r, cols.workType)
 	}
@@ -304,7 +298,7 @@ func (p *rnkParser) parseDataRow(r int) {
 		p.fail(ErrUnparsableHours, r, cols.laborHours)
 	}
 
-	m := regexRNKStudents.FindStringSubmatch(p.str(r, cols.students))
+	m := regexStudents.FindStringSubmatch(p.str(r, cols.students))
 	budget, errB := strconv.Atoi(m[1])
 	contract, errC := strconv.Atoi(m[2])
 	if errB != nil || errC != nil {
@@ -312,8 +306,8 @@ func (p *rnkParser) parseDataRow(r int) {
 	}
 	students := models.NewBudgetContract(budget, contract)
 
-	var groups []rnkGroup
-	if p.format == rnkFormatPostgraduate {
+	var groups []Group
+	if p.format == FormatPostgraduate {
 		groups = p.parsePostgraduateGroup(r)
 	} else {
 		groups = p.parseStudentGroups(r)
@@ -330,12 +324,12 @@ func (p *rnkParser) parseDataRow(r int) {
 		hours[h.recordType] = v
 	}
 
-	hourly := strings.EqualFold(p.section, rnkHourlySection)
+	hourly := strings.EqualFold(p.section, hourlySection)
 	var rates *models.BudgetContract[float64]
 	var hourlyHours *models.BudgetContract[int]
 	var costRub *int
 	switch {
-	case p.format == rnkFormatStudentsRub:
+	case p.format == FormatStudentsRub:
 		cost, ok := p.int(r, cols.cost)
 		if !ok {
 			p.fail(ErrUnparsableCost, r, cols.cost)
@@ -370,27 +364,27 @@ func (p *rnkParser) parseDataRow(r int) {
 		return
 	}
 	plan := models.NewPlan(students, hours, rates, hourlyHours, costRub)
-	p.rows = append(p.rows, rnkRow{
-		rowNum:     r + 1,
-		term:       p.term,
-		section:    p.section,
-		discipline: discipline,
-		groups:     groups,
-		workType:   workType,
-		laborHours: laborHours,
-		plan:       plan,
+	p.rows = append(p.rows, Row{
+		RowNum:     r + 1,
+		Term:       p.term,
+		Section:    p.section,
+		Discipline: discipline,
+		Groups:     groups,
+		WorkType:   workType,
+		LaborHours: laborHours,
+		Plan:       plan,
 	})
 }
 
 // parseStudentGroups `ЭТФ АСУ -21-1,2б` даёт группы 1 и 2
-func (p *rnkParser) parseStudentGroups(r int) []rnkGroup {
+func (p *parser) parseStudentGroups(r int) []Group {
 	col := p.cols.group
-	m := regexRNKGroup.FindStringSubmatch(p.str(r, col))
+	m := regexGroup.FindStringSubmatch(p.str(r, col))
 	if m == nil {
 		p.fail(ErrUnparsableGroupCell, r, col)
 		return nil
 	}
-	groupType, err := rnkGroupType(m[5])
+	groupType, err := parseGroupType(m[5])
 	if err != nil || groupType == models.GroupTypePostgraduate {
 		p.fail(models.ErrUnexpectedGroupType, r, col)
 		return nil
@@ -401,32 +395,32 @@ func (p *rnkParser) parseStudentGroups(r int) []rnkGroup {
 		return nil
 	}
 
-	var groups []rnkGroup
+	var groups []Group
 	for _, s := range strings.Split(m[4], ",") {
 		n, err := strconv.Atoi(s)
 		if err != nil || n <= 0 {
 			p.fail(ErrUnparsableGroupSequenceNumber, r, col)
 			return nil
 		}
-		groups = append(groups, rnkGroup{
-			faculty:          m[1],
-			specialization:   m[2],
-			yearOfEnrollment: 2000 + year,
-			sequenceNumber:   n,
-			groupType:        groupType,
+		groups = append(groups, Group{
+			Faculty:          m[1],
+			Specialization:   m[2],
+			YearOfEnrollment: 2000 + year,
+			SequenceNumber:   n,
+			GroupType:        groupType,
 		})
 	}
 	return groups
 }
 
 // parsePostgraduateGroup программа, кафедра и СНР из колонок, год набора yearName − курс + 1
-func (p *rnkParser) parsePostgraduateGroup(r int) []rnkGroup {
+func (p *parser) parsePostgraduateGroup(r int) []Group {
 	cols := p.cols
-	g := rnkGroup{
-		specialization: p.str(r, cols.program),
-		department:     p.str(r, cols.department),
-		snr:            p.str(r, cols.snr),
-		groupType:      models.GroupTypePostgraduate,
+	g := Group{
+		Specialization: p.str(r, cols.program),
+		Department:     p.str(r, cols.department),
+		SNR:            p.str(r, cols.snr),
+		GroupType:      models.GroupTypePostgraduate,
 	}
 	ok := true
 	for _, col := range []int{cols.program, cols.department, cols.snr} {
@@ -443,24 +437,24 @@ func (p *rnkParser) parsePostgraduateGroup(r int) []rnkGroup {
 	if !ok {
 		return nil
 	}
-	g.yearOfEnrollment = p.yearName - course + 1
-	return []rnkGroup{g}
+	g.YearOfEnrollment = p.yearName - course + 1
+	return []Group{g}
 }
 
-// rnkRowKey ключ строки: семестр + дисциплина + набор групп + тип + труд, как models.RecordData.Key.
+// rowKey ключ строки: семестр + дисциплина + набор групп + тип + труд, как models.RecordData.Key.
 // Подраздел в ключ не входит. Регистр и повторные пробелы не важны, порядок и повтор групп тоже
-func rnkRowKey(r rnkRow) string {
+func rowKey(r Row) string {
 	return fmt.Sprintf("%d\x00%s\x00%s\x00%d\x00%d",
-		r.term, rnkName(r.discipline), strings.Join(rnkGroupKeys(r.groups), ";"), r.workType, r.laborHours)
+		r.Term, catalogName(r.Discipline), strings.Join(groupKeys(r.Groups), ";"), r.WorkType, r.LaborHours)
 }
 
-// rnkGroupKeys ключи групп строки, отсортированные и без повторов
-func rnkGroupKeys(groups []rnkGroup) []string {
+// groupKeys ключи групп строки, отсортированные и без повторов
+func groupKeys(groups []Group) []string {
 	keys := make([]string, 0, len(groups))
 	for _, g := range groups {
 		keys = append(keys, fmt.Sprintf("%s|%s|%s|%s|%d|%d|%d",
-			rnkName(g.faculty), rnkName(g.specialization), rnkName(g.department), rnkNormalize(g.snr),
-			g.yearOfEnrollment, g.sequenceNumber, g.groupType))
+			catalogName(g.Faculty), catalogName(g.Specialization), catalogName(g.Department), normalize(g.SNR),
+			g.YearOfEnrollment, g.SequenceNumber, g.GroupType))
 	}
 	slices.Sort(keys)
 	return slices.Compact(keys)
@@ -468,11 +462,11 @@ func rnkGroupKeys(groups []rnkGroup) []string {
 
 // checkDuplicateKeys ключ строки в файле уникален: на каждую строку повтора ошибка ячейки
 // в колонке дисциплины, в значении номера всех строк с этим ключом
-func (p *rnkParser) checkDuplicateKeys() {
+func (p *parser) checkDuplicateKeys() {
 	byKey := map[string][]int{}
 	var order []string
 	for i, row := range p.rows {
-		k := rnkRowKey(row)
+		k := rowKey(row)
 		if _, ok := byKey[k]; !ok {
 			order = append(order, k)
 		}
@@ -485,23 +479,23 @@ func (p *rnkParser) checkDuplicateKeys() {
 		}
 		nums := make([]string, len(idx))
 		for j, i := range idx {
-			nums[j] = strconv.Itoa(p.rows[i].rowNum)
+			nums[j] = strconv.Itoa(p.rows[i].RowNum)
 		}
 		value := "строки " + strings.Join(nums, ", ")
 		for _, i := range idx {
 			row := p.rows[i]
-			p.errs.AddErr(NewCellError(models.ErrDuplicateRecordKey, row.term,
-				rnkCellName(row.rowNum-1, p.cols.discipline), value))
+			p.errs.AddErr(NewCellError(models.ErrDuplicateRecordKey, row.Term,
+				cellName(row.RowNum-1, p.cols.discipline), value))
 		}
 	}
 }
 
-func (p *rnkParser) isHeaderRow(r int) bool {
-	return strings.HasPrefix(strings.ToLower(p.str(r, 0)), rnkHeaderDiscipline)
+func (p *parser) isHeaderRow(r int) bool {
+	return strings.HasPrefix(strings.ToLower(p.str(r, 0)), headerDiscipline)
 }
 
 // isColumnNumbersRow строка номеров колонок `1 | 2 | 3 ...` под шапкой
-func (p *rnkParser) isColumnNumbersRow(r int) bool {
+func (p *parser) isColumnNumbersRow(r int) bool {
 	if p.str(r, 0) != "1" {
 		return false
 	}
@@ -522,7 +516,7 @@ func (p *rnkParser) isColumnNumbersRow(r int) bool {
 }
 
 // isTotalRow строка итогов: начинается со слова «Итого» или содержит «итого» в колонке «Итого»
-func (p *rnkParser) isTotalRow(r int) bool {
+func (p *parser) isTotalRow(r int) bool {
 	first := strings.Fields(strings.ToLower(p.str(r, p.cols.discipline)))
 	if len(first) > 0 && strings.TrimRight(first[0], ",.:") == "итого" {
 		return true
@@ -532,9 +526,9 @@ func (p *rnkParser) isTotalRow(r int) bool {
 
 // isSectionRow подраздел: «Дисциплины ...», «Практики», «ИГА», «ИГА (почасовой фонд)».
 // В колонке ставок у почасового фонда бывает «ЧАСОВ»
-func (p *rnkParser) isSectionRow(r int) bool {
+func (p *parser) isSectionRow(r int) bool {
 	first := strings.Fields(strings.ToLower(p.str(r, 0)))
-	if len(first) == 0 || !slices.Contains(rnkSectionWords, first[0]) {
+	if len(first) == 0 || !slices.Contains(sectionWords, first[0]) {
 		return false
 	}
 	for c := 1; c < p.rowLen(r); c++ {
@@ -547,15 +541,15 @@ func (p *rnkParser) isSectionRow(r int) bool {
 	return true
 }
 
-func (p *rnkParser) onlyFirstCell(r int) bool {
+func (p *parser) onlyFirstCell(r int) bool {
 	return p.firstNonEmptyCol(r) == 0 && p.nonEmptyCount(r) == 1
 }
 
-func (p *rnkParser) isEmptyRow(r int) bool {
+func (p *parser) isEmptyRow(r int) bool {
 	return p.nonEmptyCount(r) == 0
 }
 
-func (p *rnkParser) nonEmptyCount(r int) int {
+func (p *parser) nonEmptyCount(r int) int {
 	n := 0
 	for c := range p.rowLen(r) {
 		if p.str(r, c) != "" {
@@ -565,7 +559,7 @@ func (p *rnkParser) nonEmptyCount(r int) int {
 	return n
 }
 
-func (p *rnkParser) firstNonEmptyCol(r int) int {
+func (p *parser) firstNonEmptyCol(r int) int {
 	for c := range p.rowLen(r) {
 		if p.str(r, c) != "" {
 			return c
@@ -574,7 +568,7 @@ func (p *rnkParser) firstNonEmptyCol(r int) int {
 	return 0
 }
 
-func (p *rnkParser) rowLen(r int) int {
+func (p *parser) rowLen(r int) int {
 	if r < 0 || r >= len(p.sheet.Rows) {
 		return 0
 	}
@@ -582,15 +576,15 @@ func (p *rnkParser) rowLen(r int) int {
 }
 
 // str значение ячейки строкой, пробелы схлопнуты; числа в кратчайшей точной записи
-func (p *rnkParser) str(r, c int) string {
+func (p *parser) str(r, c int) string {
 	if c < 0 {
 		return ""
 	}
-	return rnkNormalize(p.sheet.Cell(r, c).String())
+	return normalize(p.sheet.Cell(r, c).String())
 }
 
 // int целое из числовой или строковой ячейки; пустая ячейка это 0
-func (p *rnkParser) int(r, c int) (int, bool) {
+func (p *parser) int(r, c int) (int, bool) {
 	v, ok := p.float(r, c)
 	if !ok || v != math.Trunc(v) || math.Abs(v) > math.MaxInt32 {
 		return 0, false
@@ -599,7 +593,7 @@ func (p *rnkParser) int(r, c int) (int, bool) {
 }
 
 // float число из числовой или строковой ячейки; пустая ячейка это 0
-func (p *rnkParser) float(r, c int) (float64, bool) {
+func (p *parser) float(r, c int) (float64, bool) {
 	if c < 0 {
 		return 0, false
 	}
@@ -620,18 +614,18 @@ func (p *rnkParser) float(r, c int) (float64, bool) {
 	}
 }
 
-func (p *rnkParser) fail(err error, r, c int) {
+func (p *parser) fail(err error, r, c int) {
 	value := ""
 	if c >= 0 {
 		value = p.sheet.Cell(r, c).String()
 	} else {
 		c = 0
 	}
-	p.errs.AddErr(NewCellError(err, p.term, rnkCellName(r, c), value))
+	p.errs.AddErr(NewCellError(err, p.term, cellName(r, c), value))
 }
 
-// rnkCellName адрес ячейки по индексам с нуля: (0, 0) это A1
-func rnkCellName(r, c int) string {
+// cellName адрес ячейки по индексам с нуля: (0, 0) это A1
+func cellName(r, c int) string {
 	var col []byte
 	for n := c + 1; n > 0; n = (n - 1) / 26 {
 		col = append(col, byte('A'+(n-1)%26))
@@ -640,18 +634,18 @@ func rnkCellName(r, c int) string {
 	return string(col) + strconv.Itoa(r+1)
 }
 
-func rnkNormalize(s string) string {
+func normalize(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// rnkName имя справочника так, как его хранят модели: нижний регистр, пробелы схлопнуты
-func rnkName(s string) string {
-	return strings.ToLower(rnkNormalize(s))
+// catalogName имя справочника так, как его хранят модели: нижний регистр, пробелы схлопнуты
+func catalogName(s string) string {
+	return strings.ToLower(normalize(s))
 }
 
-// rnkHashRow строка в хеше: только то, что сервис хранит. Подраздел, номер строки листа и вид шапки
+// hashRow строка в хеше: только то, что сервис хранит. Подраздел, номер строки листа и вид шапки
 // не входят; справочники именами в том виде, в каком их хранят модели, enum'ы числами
-type rnkHashRow struct {
+type hashRow struct {
 	Term        int                       `json:"term"`
 	Discipline  string                    `json:"discipline"`
 	Groups      []string                  `json:"groups"`
@@ -664,23 +658,23 @@ type rnkHashRow struct {
 	CostRub     *int                      `json:"costRub,omitempty"`
 }
 
-// rnkHash SHA-256 (hex) бизнес-данных разобранных строк: файлы с одними данными считаются одинаковыми.
+// hashRows SHA-256 (hex) бизнес-данных разобранных строк: файлы с одними данными считаются одинаковыми.
 // Строки сортируются, поэтому порядок строк, номера страниц и штамп даты на хеш не влияют
-func rnkHash(rows []rnkRow) (string, error) {
+func hashRows(rows []Row) (string, error) {
 	encoded := make([]json.RawMessage, 0, len(rows))
 	for _, row := range rows {
-		students := row.plan.Students()
-		dto := rnkHashRow{
-			Term:        int(row.term),
-			Discipline:  rnkName(row.discipline),
-			Groups:      rnkGroupKeys(row.groups),
-			WorkType:    int(row.workType),
-			LaborHours:  row.laborHours,
+		students := row.Plan.Students()
+		dto := hashRow{
+			Term:        int(row.Term),
+			Discipline:  catalogName(row.Discipline),
+			Groups:      groupKeys(row.Groups),
+			WorkType:    int(row.WorkType),
+			LaborHours:  row.LaborHours,
 			Students:    [2]int{students.Budget(), students.Contract()},
-			Hours:       row.plan.Hours(),
-			Rates:       rnkPair(row.plan.Rates()),
-			HourlyHours: rnkPair(row.plan.HourlyHours()),
-			CostRub:     row.plan.CostRub(),
+			Hours:       row.Plan.Hours(),
+			Rates:       pair(row.Plan.Rates()),
+			HourlyHours: pair(row.Plan.HourlyHours()),
+			CostRub:     row.Plan.CostRub(),
 		}
 		b, err := json.Marshal(dto)
 		if err != nil {
@@ -698,7 +692,7 @@ func rnkHash(rows []rnkRow) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-func rnkPair[T int | float64](b *models.BudgetContract[T]) *[2]T {
+func pair[T int | float64](b *models.BudgetContract[T]) *[2]T {
 	if b == nil {
 		return nil
 	}

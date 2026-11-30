@@ -1,6 +1,7 @@
 package usecases
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -9,6 +10,13 @@ import (
 	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
+	"github.com/IlinovFedor/pstu-tl/internal/rnk"
+)
+
+// Ошибки применения РНК к записям года (ошибка ячейки строки файла)
+var (
+	ErrDecrementWithoutBase = errors.New("negative increment without matching record")
+	ErrPlanBelowZero        = errors.New("record hours below zero")
 )
 
 // Сопоставление строк РНК с записями года. Чистые функции без репозиториев: на входе строки файла
@@ -17,7 +25,7 @@ import (
 // resolvedRow строка РНК после upsert справочников: data содержит id дисциплины и групп и план строки
 // (в «Доп. нагрузке» план это дельта)
 type resolvedRow struct {
-	rnkRow
+	rnk.Row
 	data models.RecordData
 }
 
@@ -66,7 +74,7 @@ func matchRecords(
 	plan := &importPlan{}
 	used := map[uuid.UUID]bool{}
 	seen := map[models.RecordKey]bool{}
-	parseErr := NewParseError(nil)
+	parseErr := rnk.NewParseError(nil)
 	increment := opts.Mode() == models.ImportModeIncrement
 
 	for _, row := range rows {
@@ -97,7 +105,7 @@ func matchRecords(
 		}
 		if record == nil {
 			if minus {
-				parseErr.AddErr(importRowError(row, ErrDecrementWithoutBase, row.discipline))
+				parseErr.AddErr(importRowError(row, ErrDecrementWithoutBase, row.Discipline))
 				continue
 			}
 			data := row.data
@@ -113,7 +121,7 @@ func matchRecords(
 		case !increment:
 			data.SetPlan(rowPlan)
 		case deleted && minus:
-			parseErr.AddErr(importRowError(row, ErrDecrementWithoutBase, row.discipline))
+			parseErr.AddErr(importRowError(row, ErrDecrementWithoutBase, row.Discipline))
 			continue
 		case deleted:
 			data.SetPlan(rowPlan)
@@ -198,15 +206,15 @@ func importDataEqual(a, b models.RecordData) bool {
 }
 
 // importRowError ошибка строки файла. Адрес ячейки это номер строки листа
-func importRowError(row resolvedRow, err error, value string) CellError {
-	return NewCellError(err, row.term, strconv.Itoa(row.rowNum), value)
+func importRowError(row resolvedRow, err error, value string) rnk.CellError {
+	return rnk.NewCellError(err, row.Term, strconv.Itoa(row.RowNum), value)
 }
 
 // importHoursValue значения часов видов types для текста ошибки: `лаборат.=-6`
 func importHoursValue(p models.Plan, types []models.RecordType) string {
 	parts := make([]string, 0, len(types))
 	for _, t := range types {
-		parts = append(parts, fmt.Sprintf("%s=%d", rnkRecordTypeName(t), p.HoursOf(t)))
+		parts = append(parts, fmt.Sprintf("%s=%d", rnk.RecordTypeName(t), p.HoursOf(t)))
 	}
 	return strings.Join(parts, ", ")
 }

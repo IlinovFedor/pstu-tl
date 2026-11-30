@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
+	"github.com/IlinovFedor/pstu-tl/internal/rnk"
 )
 
 // impNow время обнуления галочками в тестах сопоставления
@@ -41,7 +42,7 @@ func impStoredRecord(data models.RecordData, deleted bool) models.Record {
 }
 
 func impResolved(rowNum int, data models.RecordData) resolvedRow {
-	return resolvedRow{rnkRow: rnkRow{rowNum: rowNum, term: data.Term(), discipline: "дисциплина"}, data: data}
+	return resolvedRow{Row: rnk.Row{RowNum: rowNum, Term: data.Term(), Discipline: "дисциплина"}, data: data}
 }
 
 var (
@@ -66,7 +67,7 @@ func impMatchCellError(t *testing.T, rows []resolvedRow, records []models.Record
 	if plan != nil {
 		t.Fatalf("plan must be nil on error, got %+v", plan)
 	}
-	var parseErr *ParseError
+	var parseErr *rnk.ParseError
 	if !errors.As(err, &parseErr) || len(parseErr.Cells()) != 1 {
 		t.Fatalf("want one cell error, got %v", err)
 	}
@@ -198,7 +199,7 @@ func TestMatchRecords_KeyParts(t *testing.T) {
 
 	t.Run("section does not take part in the key", func(t *testing.T) {
 		row := impResolved(1, impKeyData(impLabor, disc, []uuid.UUID{g2, g1}, [2]int{20, 1}, impLabs(10)))
-		row.section = "ИГА (почасовой фонд)"
+		row.Section = "ИГА (почасовой фонд)"
 		got := impSingleChange(t, impMatch(t, []resolvedRow{row}, records, impReplace), stored.ID())
 		if got.Plan().HoursOf(models.RecordTypeLab) != 10 {
 			t.Fatalf("plan must be replaced, got %+v", got.Plan())
@@ -206,9 +207,9 @@ func TestMatchRecords_KeyParts(t *testing.T) {
 	})
 	t.Run("same row in two sections", func(t *testing.T) {
 		mir := impResolved(1, impKeyData(impLabor, disc, []uuid.UUID{g1, g2}, [2]int{20, 1}, impLabs(20)))
-		mir.section = "Дисциплины МИР"
+		mir.Section = "Дисциплины МИР"
 		iga := impResolved(2, impKeyData(impLabor, disc, []uuid.UUID{g2, g1}, [2]int{20, 1}, impLabs(10)))
-		iga.section = "ИГА (почасовой фонд)"
+		iga.Section = "ИГА (почасовой фонд)"
 		impMatchCellError(t, []resolvedRow{mir, iga}, records, impReplace, models.ErrDuplicateRecordKey, "2")
 	})
 	t.Run("other group set", func(t *testing.T) {
@@ -321,7 +322,7 @@ func TestMatchRecords_CollectsAllErrors(t *testing.T) {
 		impResolved(7, impKeyData(3, disc, []uuid.UUID{g}, [2]int{-1, 0}, nil)),
 	}
 	_, err := matchRecords(rows, nil, nil, impIncrement, impNow)
-	var parseErr *ParseError
+	var parseErr *rnk.ParseError
 	if !errors.As(err, &parseErr) || len(parseErr.Cells()) != 2 ||
 		parseErr.Cells()[0].Cell() != "5" || parseErr.Cells()[1].Cell() != "7" {
 		t.Fatalf("want errors in rows 5 and 7, got %v", err)

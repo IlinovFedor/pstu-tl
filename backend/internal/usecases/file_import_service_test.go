@@ -7,28 +7,29 @@ import (
 	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
+	"github.com/IlinovFedor/pstu-tl/internal/rnk"
 )
 
 const impSection = "Дисциплины (модули)"
 
 var (
-	impFullTimeGroup = rnkGroup{faculty: "ЭТФ", specialization: "РИС", yearOfEnrollment: 2020, sequenceNumber: 1, groupType: models.GroupTypeBachelor}
-	impOtherFullTime = rnkGroup{faculty: "ЭТФ", specialization: "АСУ", yearOfEnrollment: 2021, sequenceNumber: 1, groupType: models.GroupTypeBachelor}
-	impPartTimeGroup = rnkGroup{faculty: "ЭТФ", specialization: "РИС", yearOfEnrollment: 2020, sequenceNumber: 1, groupType: models.GroupTypeBachelorPartTime}
-	impPostgradGroup = rnkGroup{specialization: "ИИС", department: "ИТАС", snr: "2.3.1", yearOfEnrollment: 2022, groupType: models.GroupTypePostgraduate}
+	impFullTimeGroup = rnk.Group{Faculty: "ЭТФ", Specialization: "РИС", YearOfEnrollment: 2020, SequenceNumber: 1, GroupType: models.GroupTypeBachelor}
+	impOtherFullTime = rnk.Group{Faculty: "ЭТФ", Specialization: "АСУ", YearOfEnrollment: 2021, SequenceNumber: 1, GroupType: models.GroupTypeBachelor}
+	impPartTimeGroup = rnk.Group{Faculty: "ЭТФ", Specialization: "РИС", YearOfEnrollment: 2020, SequenceNumber: 1, GroupType: models.GroupTypeBachelorPartTime}
+	impPostgradGroup = rnk.Group{Specialization: "ИИС", Department: "ИТАС", SNR: "2.3.1", YearOfEnrollment: 2022, GroupType: models.GroupTypePostgraduate}
 )
 
 // impRow строка РНК: 1й семестр, impSection, тип П, труд 144, один вид часов
-func impRow(rowNum int, discipline string, group rnkGroup, students [2]int, recordType models.RecordType, hours int) rnkRow {
-	return rnkRow{
-		rowNum:     rowNum,
-		term:       models.TermFirst,
-		section:    impSection,
-		discipline: discipline,
-		groups:     []rnkGroup{group},
-		workType:   models.WorkTypeP,
-		laborHours: 144,
-		plan: models.NewPlan(models.NewBudgetContract(students[0], students[1]),
+func impRow(rowNum int, discipline string, group rnk.Group, students [2]int, recordType models.RecordType, hours int) rnk.Row {
+	return rnk.Row{
+		RowNum:     rowNum,
+		Term:       models.TermFirst,
+		Section:    impSection,
+		Discipline: discipline,
+		Groups:     []rnk.Group{group},
+		WorkType:   models.WorkTypeP,
+		LaborHours: 144,
+		Plan: models.NewPlan(models.NewBudgetContract(students[0], students[1]),
 			map[models.RecordType]int{recordType: hours}, nil, nil, nil),
 	}
 }
@@ -40,7 +41,7 @@ type impEnv struct {
 	svc     *FileImportService
 	records *RecordService
 	dist    *DistributionService
-	files   map[string]*rnkFile
+	files   map[string]*rnk.File
 	ctx     context.Context
 }
 
@@ -52,10 +53,10 @@ func newImpEnv() *impEnv {
 		svc:     f.fileImportService(),
 		records: NewRecordService(f.tx, f.years, f.records),
 		dist:    NewDistributionService(f.tx, f.records, f.distributions),
-		files:   map[string]*rnkFile{},
+		files:   map[string]*rnk.File{},
 		ctx:     context.Background(),
 	}
-	e.svc.parse = func(data []byte, yearName int) (*rnkFile, error) {
+	e.svc.parse = func(data []byte, yearName int) (*rnk.File, error) {
 		if yearName != 2023 {
 			return nil, errors.New("wrong year name")
 		}
@@ -69,12 +70,12 @@ func newImpEnv() *impEnv {
 }
 
 // impImport загружает файл name из строк rows (хеш равен имени)
-func (e *impEnv) impImport(name string, opts models.ImportOptions, rows ...rnkRow) (*models.FileImport, error) {
-	e.files[name] = &rnkFile{format: rnkFormatStudentsRates, rows: rows, hash: "hash " + name}
+func (e *impEnv) impImport(name string, opts models.ImportOptions, rows ...rnk.Row) (*models.FileImport, error) {
+	e.files[name] = &rnk.File{Format: rnk.FormatStudentsRates, Rows: rows, Hash: "hash " + name}
 	return e.svc.ImportFile(e.ctx, e.yearID, opts, []byte(name), name+".xls")
 }
 
-func (e *impEnv) impMustImport(t *testing.T, name string, opts models.ImportOptions, rows ...rnkRow) *models.FileImport {
+func (e *impEnv) impMustImport(t *testing.T, name string, opts models.ImportOptions, rows ...rnk.Row) *models.FileImport {
 	t.Helper()
 	fi, err := e.impImport(name, opts, rows...)
 	if err != nil || fi == nil {
@@ -155,7 +156,7 @@ const impPractice = "Преддипломная практика"
 
 // Сценарий строки `1+0`: общий → очники с галочкой «очные» → прирост +48
 func TestImportFile_Scenario1Plus0(t *testing.T) {
-	practice := func(rowNum int, hours int) rnkRow {
+	practice := func(rowNum int, hours int) rnk.Row {
 		return impRow(rowNum, impPractice, impFullTimeGroup, [2]int{1, 0}, models.RecordTypeStudyPractice, hours)
 	}
 	other := impRow(20, "Администрирование информационных систем", impOtherFullTime, [2]int{25, 0}, models.RecordTypeLab, 36)
@@ -274,7 +275,7 @@ func TestImportFile_FailureRollsBackCatalogs(t *testing.T) {
 func TestImportFile_UpsertsDictionaries(t *testing.T) {
 	e := newImpEnv()
 	twoGroups := impRow(1, "Дисциплина", impFullTimeGroup, [2]int{20, 1}, models.RecordTypeLab, 36)
-	twoGroups.groups = []rnkGroup{impFullTimeGroup, impOtherFullTime, impFullTimeGroup}
+	twoGroups.Groups = []rnk.Group{impFullTimeGroup, impOtherFullTime, impFullTimeGroup}
 	pg := impRow(2, "Научные исследования", impPostgradGroup, [2]int{1, 0}, models.RecordTypeResearchWork, 50)
 	fi := e.impMustImport(t, "общий", impReplace, twoGroups, pg, impRow(3, "дисциплина", impPartTimeGroup, [2]int{0, 1}, models.RecordTypeLab, 4))
 
@@ -452,7 +453,7 @@ func TestImportFile_Errors(t *testing.T) {
 
 	t.Run("unknown year", func(t *testing.T) {
 		e := newImpEnv()
-		e.files["общий"] = &rnkFile{rows: []rnkRow{row}, hash: "h"}
+		e.files["общий"] = &rnk.File{Rows: []rnk.Row{row}, Hash: "h"}
 		fi, err := e.svc.ImportFile(e.ctx, uuid.NewV7(), impReplace, []byte("общий"), "общий.xls")
 		if !errors.Is(err, models.ErrUnknownYear) || fi != nil {
 			t.Fatalf("want ErrUnknownYear and nil, got %v, %v", fi, err)
@@ -505,7 +506,7 @@ func TestImportFile_Errors(t *testing.T) {
 		e := newImpEnv()
 		minus := impRow(9, "Без базы", impFullTimeGroup, [2]int{-1, 0}, models.RecordTypeLab, -18)
 		fi, err := e.impImport("прирост", impIncrement, row, minus)
-		var parseErr *ParseError
+		var parseErr *rnk.ParseError
 		if !errors.As(err, &parseErr) || fi != nil || len(parseErr.Cells()) != 1 ||
 			!errors.Is(parseErr.Cells()[0], ErrDecrementWithoutBase) || parseErr.Cells()[0].Cell() != "9" {
 			t.Fatalf("want ErrDecrementWithoutBase in row 9, got %v, %v", fi, err)

@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
+	"github.com/IlinovFedor/pstu-tl/internal/rnk"
 )
 
 // FileImportService загрузка РНК, удаление и восстановление файлов.
@@ -26,8 +27,8 @@ type FileImportService struct {
 	logSets             *LogSetService
 	storage             FileStorage
 
-	// parse разбор файла; nil означает parseRNK. Подменяется в тестах
-	parse func(data []byte, yearName int) (*rnkFile, error)
+	// parse разбор файла; nil означает rnk.Parse. Подменяется в тестах
+	parse func(data []byte, yearName int) (*rnk.File, error)
 }
 
 // ImportFile загружает РНК в год. При любой ошибке возвращает nil.
@@ -52,16 +53,16 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 	}
 	parse := f.parse
 	if parse == nil {
-		parse = parseRNK
+		parse = rnk.Parse
 	}
 	file, err := parse(data, year.Name())
 	if err != nil {
 		return nil, err
 	}
-	if len(file.rows) == 0 {
+	if len(file.Rows) == 0 {
 		return nil, fmt.Errorf("%w: no records found", models.ErrInvalidFileData)
 	}
-	forms, err := file.studyForms()
+	forms, err := file.StudyForms()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", models.ErrInvalidFileData, err)
 	}
@@ -73,10 +74,10 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 
 	defer f.logSets.lockYear(yearID)()
 
-	fileImport := models.NewFileImport(uuid.NewV7(), yearID, models.NewFileImportData(fileName, file.hash, opts, nil))
+	fileImport := models.NewFileImport(uuid.NewV7(), yearID, models.NewFileImportData(fileName, file.Hash, opts, nil))
 	fileStored := false
 	err = f.transactor.WithTx(ctx, func(ctx context.Context) error {
-		_, errFind := f.fileRepo.GetFileImportByHash(ctx, yearID, file.hash)
+		_, errFind := f.fileRepo.GetFileImportByHash(ctx, yearID, file.Hash)
 		switch {
 		case errFind == nil:
 			return models.ErrDuplicateFileData
@@ -84,7 +85,7 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 			return fmt.Errorf("failed to find file import by hash: %w", errFind)
 		}
 
-		rows, groupForms, err := f.resolveCatalogs(ctx, file.rows)
+		rows, groupForms, err := f.resolveCatalogs(ctx, file.Rows)
 		if err != nil {
 			return err
 		}
@@ -132,7 +133,7 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 
 // resolveCatalogs upsert справочников и групп строк в своём LogSet без года. LogSet, в котором
 // ничего не создано, откатывается: найденные сущности логов не пишут, и id в строках остаются верными
-func (f *FileImportService) resolveCatalogs(ctx context.Context, rows []rnkRow) ([]resolvedRow, map[uuid.UUID]models.StudyForm, error) {
+func (f *FileImportService) resolveCatalogs(ctx context.Context, rows []rnk.Row) ([]resolvedRow, map[uuid.UUID]models.StudyForm, error) {
 	var resolved []resolvedRow
 	var forms map[uuid.UUID]models.StudyForm
 	logSet := models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindCreate, nil, nil)
@@ -206,25 +207,25 @@ func upsertIfAny[K comparable](ctx context.Context, items map[K]*K, upsert func(
 
 // resolveRows сохраняет справочники строк пачками (факультеты, специальности и программы, кафедры,
 // дисциплины, затем группы) и подставляет их id в строки. Возвращает и формы обучения групп файла
-func (f *FileImportService) resolveRows(ctx context.Context, rows []rnkRow) ([]resolvedRow, map[uuid.UUID]models.StudyForm, error) {
+func (f *FileImportService) resolveRows(ctx context.Context, rows []rnk.Row) ([]resolvedRow, map[uuid.UUID]models.StudyForm, error) {
 	faculties := map[models.Faculty]*models.Faculty{}
 	specializations := map[models.Specialization]*models.Specialization{}
 	departments := map[models.Department]*models.Department{}
 	disciplines := map[models.Discipline]*models.Discipline{}
 	rowDisciplines := make([]*models.Discipline, len(rows))
-	refs := map[rnkGroup]importGroupRefs{}
+	refs := map[rnk.Group]importGroupRefs{}
 	for i, row := range rows {
-		rowDisciplines[i] = intern(disciplines, models.NewDiscipline(uuid.Nil(), models.NewDisciplineData(row.discipline, nil)))
-		for _, g := range row.groups {
+		rowDisciplines[i] = intern(disciplines, models.NewDiscipline(uuid.Nil(), models.NewDisciplineData(row.Discipline, nil)))
+		for _, g := range row.Groups {
 			if _, ok := refs[g]; ok {
 				continue
 			}
 			r := importGroupRefs{specialization: intern(specializations,
-				models.NewSpecialization(uuid.Nil(), models.NewSpecializationData(g.specialization, nil)))}
-			if g.isPostgraduate() {
-				r.department = intern(departments, models.NewDepartment(uuid.Nil(), models.NewDepartmentData(g.department, nil)))
+				models.NewSpecialization(uuid.Nil(), models.NewSpecializationData(g.Specialization, nil)))}
+			if g.IsPostgraduate() {
+				r.department = intern(departments, models.NewDepartment(uuid.Nil(), models.NewDepartmentData(g.Department, nil)))
 			} else {
-				r.faculty = intern(faculties, models.NewFaculty(uuid.Nil(), models.NewFacultyData(g.faculty, nil)))
+				r.faculty = intern(faculties, models.NewFaculty(uuid.Nil(), models.NewFacultyData(g.Faculty, nil)))
 			}
 			refs[g] = r
 		}
@@ -251,9 +252,9 @@ func (f *FileImportService) resolveRows(ctx context.Context, rows []rnkRow) ([]r
 	forms := map[uuid.UUID]models.StudyForm{}
 	resolved := make([]resolvedRow, 0, len(rows))
 	for i, row := range rows {
-		subgroups := make([]models.GroupSubgroup, 0, len(row.groups))
+		subgroups := make([]models.GroupSubgroup, 0, len(row.Groups))
 		seen := map[uuid.UUID]bool{}
-		for _, g := range row.groups {
+		for _, g := range row.Groups {
 			group := groups[g]
 			form, err := group.GroupType().StudyForm()
 			if err != nil {
@@ -266,16 +267,16 @@ func (f *FileImportService) resolveRows(ctx context.Context, rows []rnkRow) ([]r
 			seen[group.ID()] = true
 			subgroups = append(subgroups, models.NewGroupSubgroup(group.ID(), models.SubgroupTypeBoth))
 		}
-		data := models.NewRecordData(row.term, rowDisciplines[i].ID(), subgroups,
-			row.workType, row.laborHours, row.plan, nil)
-		resolved = append(resolved, resolvedRow{rnkRow: row, data: data})
+		data := models.NewRecordData(row.Term, rowDisciplines[i].ID(), subgroups,
+			row.WorkType, row.LaborHours, row.Plan, nil)
+		resolved = append(resolved, resolvedRow{Row: row, data: data})
 	}
 	return resolved, forms, nil
 }
 
 // upsertGroups сохраняет группы файла одной пачкой. Группы ссылаются на справочники, поэтому строятся
 // после их upsert. Группы РНК с одинаковыми справочниками (разный регистр имён) дают одну группу
-func (f *FileImportService) upsertGroups(ctx context.Context, refs map[rnkGroup]importGroupRefs) (map[rnkGroup]*models.Group, error) {
+func (f *FileImportService) upsertGroups(ctx context.Context, refs map[rnk.Group]importGroupRefs) (map[rnk.Group]*models.Group, error) {
 	type groupKey struct {
 		specializationID uuid.UUID
 		facultyID        uuid.UUID
@@ -287,20 +288,20 @@ func (f *FileImportService) upsertGroups(ctx context.Context, refs map[rnkGroup]
 	}
 	unique := map[groupKey]*models.Group{}
 	var batch []*models.Group
-	groups := make(map[rnkGroup]*models.Group, len(refs))
+	groups := make(map[rnk.Group]*models.Group, len(refs))
 	for g, r := range refs {
-		k := groupKey{specializationID: r.specialization.ID(), snr: g.snr, yearOfEnrollment: g.yearOfEnrollment,
-			sequenceNumber: g.sequenceNumber, groupType: g.groupType}
+		k := groupKey{specializationID: r.specialization.ID(), snr: g.SNR, yearOfEnrollment: g.YearOfEnrollment,
+			sequenceNumber: g.SequenceNumber, groupType: g.GroupType}
 		var data models.GroupData
-		if g.isPostgraduate() {
+		if g.IsPostgraduate() {
 			k.departmentID = r.department.ID()
-			data = models.NewPostgraduateGroupData(k.specializationID, g.yearOfEnrollment,
-				models.NewPostgraduateGroupFields(k.departmentID, g.snr), nil)
+			data = models.NewPostgraduateGroupData(k.specializationID, g.YearOfEnrollment,
+				models.NewPostgraduateGroupFields(k.departmentID, g.SNR), nil)
 		} else {
 			k.facultyID = r.faculty.ID()
 			var err error
-			data, err = models.NewStudentGroupData(k.specializationID, g.yearOfEnrollment, g.groupType,
-				models.NewStudentGroupFields(k.facultyID, g.sequenceNumber), nil)
+			data, err = models.NewStudentGroupData(k.specializationID, g.YearOfEnrollment, g.GroupType,
+				models.NewStudentGroupFields(k.facultyID, g.SequenceNumber), nil)
 			if err != nil {
 				return nil, err
 			}
@@ -446,6 +447,28 @@ func upsertBatch[K comparable, M any](
 	}
 	for i := range batch {
 		*batch[i] = upserted[i]
+	}
+	return nil
+}
+
+// validateImportOptions проверяет режим и галочки без учёта содержимого файла. Галочку на форму,
+// которой нет в файле, проверяет ImportFile после разбора
+func validateImportOptions(o models.ImportOptions) error {
+	switch o.Mode() {
+	case models.ImportModeReplace:
+	case models.ImportModeIncrement:
+		if len(o.ZeroForms()) > 0 {
+			return fmt.Errorf("%w: zero forms are not allowed in increment mode", models.ErrInvalidImportOptions)
+		}
+	default:
+		return fmt.Errorf("%w: unknown mode %d", models.ErrInvalidImportOptions, o.Mode())
+	}
+	for _, f := range o.ZeroForms() {
+		switch f {
+		case models.StudyFormFullTime, models.StudyFormPartTime, models.StudyFormPostgraduate:
+		default:
+			return fmt.Errorf("%w: unknown study form %d", models.ErrInvalidImportOptions, f)
+		}
 	}
 	return nil
 }
