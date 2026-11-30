@@ -45,27 +45,15 @@ tags:
 
 servers:
   - url: 'http://0.0.0.0:9774/api/v1'
+security:
+  - cookieAuth: []
 paths:
-  #  /copypast/errors:
-  #    get:
-  #      responses:
-  #        '400':
-  #          $ref: '#/components/responses/BadRequest'
-  #        '401':
-  #          $ref: '#/components/responses/Unauthorized'
-  #        '403':
-  #          $ref: '#/components/responses/Forbidden'
-  #        '404':
-  #          $ref: '#/components/responses/NotFound'
-  #        '409':
-  #          $ref: '#/components/responses/Conflict'
-  #        '500':
-  #          $ref: '#/components/responses/InternalServerError'
-
   /auth/login:
     post:
       summary: Вход в систему
       operationId: Login
+      description: Не требует сессии. При успехе сервер ставит куку сессии `session`
+      security: []
       tags:
         - Auth
       requestBody:
@@ -151,8 +139,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
     post:
@@ -243,7 +229,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
     delete:
-      summary: Удалить факультета
+      summary: Удалить факультет
       operationId: DeleteFaculty
       tags:
         - Catalog faculties
@@ -349,8 +335,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
     post:
@@ -547,8 +531,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
     post:
@@ -745,8 +727,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
     post:
@@ -763,7 +743,7 @@ paths:
               $ref: '#/components/schemas/TeacherRequest'
       responses:
         '201':
-          description: Данные нового преподавателе
+          description: Данные нового преподавателя
           content:
             application/json:
               schema:
@@ -813,7 +793,7 @@ paths:
       tags:
         - Catalog teachers
       requestBody:
-        description: Новые данные пользователя
+        description: Новые данные преподавателя
         required: true
         content:
           application/json:
@@ -943,8 +923,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
     post:
@@ -1141,8 +1119,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
     post:
@@ -1339,8 +1315,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
     post:
@@ -1398,6 +1372,14 @@ paths:
                       type: string
                     password:
                       type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
   /users/{userId}:
     parameters:
@@ -1558,6 +1540,7 @@ paths:
         - Catalog users
       requestBody:
         description: Новый пароль пользователя
+        required: true
         content:
           application/json:
             schema:
@@ -1568,7 +1551,7 @@ paths:
                 newPassword:
                   type: string
       responses:
-        '201':
+        '200':
           description: Данные пользователя, чей пароль был изменен
           content:
             application/json:
@@ -1611,7 +1594,7 @@ paths:
     post:
       operationId: CreateYear
       summary: Создать новый год
-      description: Номер года (`name`) уникален, занятый номер это 409.
+      description: Номер года (`name`) уникален, занятый номер это 409 `codeDuplicateYearName`.
       tags:
         - Years
       requestBody:
@@ -1989,7 +1972,7 @@ paths:
       tags:
         - Import
       responses:
-        '201':
+        '200':
           description: Файл удалён, возвращена новая операция
           content:
             application/json:
@@ -2069,7 +2052,7 @@ paths:
       tags:
         - Import
       responses:
-        '201':
+        '200':
           description: Файл восстановлен, возвращена новая операция
           content:
             application/json:
@@ -2613,14 +2596,12 @@ paths:
               type: string
               format: uuid
       responses:
-        '201':
-          description: Нагрузка перенесена
+        '200':
+          description: Нагрузка перенесена, возвращена новая операция
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/RecordResponse'
+                $ref: '#/components/schemas/LogSet'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2655,8 +2636,12 @@ paths:
               type: string
               format: uuid
       responses:
-        '201':
-          description: Нагрузка удалена
+        '200':
+          description: Нагрузка удалена, возвращена новая операция
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogSet'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2821,6 +2806,16 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
   /years/{yearId}/disciplines:
     parameters:
@@ -2871,41 +2866,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  #    post:
-  #      summary: Добавить дисциплину из справочника в год
-  #      tags:
-  #        - Year's disciplines
-  #      requestBody:
-  #        required: true
-  #        content:
-  #          application/json:
-  #            schema:
-  #              type: object
-  #              required:
-  #                - disciplineId
-  #              properties:
-  #                disciplineId:
-  #                  type: string
-  #                  format: uuid
-  #      responses:
-  #        '201':
-  #          description: Добавленная дисциплина
-  #          content:
-  #            application/json:
-  #              schema:
-  #                $ref: '#/components/schemas/DisciplineResponse'
-  #        '400':
-  #          $ref: '#/components/responses/BadRequest'
-  #        '401':
-  #          $ref: '#/components/responses/Unauthorized'
-  #        '403':
-  #          $ref: '#/components/responses/Forbidden'
-  #        '404':
-  #          $ref: '#/components/responses/NotFound'
-  #        '409':
-  #          $ref: '#/components/responses/Conflict'
-  #        '500':
-  #          $ref: '#/components/responses/InternalServerError'
 
   /years/{yearId}/disciplines/{disciplineId}:
     parameters:
@@ -2970,23 +2930,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  #    delete:
-  #      summary: Удаление дисциплины из года
-  #      tags:
-  #        - Year's disciplines
-  #      responses:
-  #        '204':
-  #          description: Дисциплина удалена
-  #        '400':
-  #          $ref: '#/components/responses/BadRequest'
-  #        '401':
-  #          $ref: '#/components/responses/Unauthorized'
-  #        '403':
-  #          $ref: '#/components/responses/Forbidden'
-  #        '404':
-  #          $ref: '#/components/responses/NotFound'
-  #        '500':
-  #          $ref: '#/components/responses/InternalServerError'
 
   /years/{yearId}/teachers:
     parameters:
@@ -3045,41 +2988,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  #    post:
-  #      summary: Добавить преподавателя из справочника в год
-  #      tags:
-  #        - Year's teachers
-  #      requestBody:
-  #        required: true
-  #        content:
-  #          application/json:
-  #            schema:
-  #              type: object
-  #              required:
-  #                - teacherId
-  #              properties:
-  #                teacherId:
-  #                  type: string
-  #                  format: uuid
-  #      responses:
-  #        '201':
-  #          description: Добавленный преподаватель
-  #          content:
-  #            application/json:
-  #              schema:
-  #                $ref: '#/components/schemas/TeacherResponse'
-  #        '400':
-  #          $ref: '#/components/responses/BadRequest'
-  #        '401':
-  #          $ref: '#/components/responses/Unauthorized'
-  #        '403':
-  #          $ref: '#/components/responses/Forbidden'
-  #        '404':
-  #          $ref: '#/components/responses/NotFound'
-  #        '409':
-  #          $ref: '#/components/responses/Conflict'
-  #        '500':
-  #          $ref: '#/components/responses/InternalServerError'
 
   /years/{yearId}/teachers/{teacherId}:
     parameters:
@@ -3144,23 +3052,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
-  #    delete:
-  #      summary: Удаление преподавателя из года
-  #      tags:
-  #        - Year's teachers
-  #      responses:
-  #        '204':
-  #          description: Преподаватель удален
-  #        '400':
-  #          $ref: '#/components/responses/BadRequest'
-  #        '401':
-  #          $ref: '#/components/responses/Unauthorized'
-  #        '403':
-  #          $ref: '#/components/responses/Forbidden'
-  #        '404':
-  #          $ref: '#/components/responses/NotFound'
-  #        '500':
-  #          $ref: '#/components/responses/InternalServerError'
 
   /years/{yearId}/records:
     parameters:
@@ -3314,9 +3205,9 @@ paths:
                   - logSet
                 properties:
                   logSet:
-                    nullable: true
-                    allOf:
+                    oneOf:
                       - $ref: '#/components/schemas/LogSet'
+                      - type: 'null'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3397,12 +3288,8 @@ paths:
       summary: Удалить запись
       description: Ставит `deletedAt`, одна операция `delete` года. Распределение остаётся и в нагрузку не считается, пока запись удалена. Запись уже удалена - 400.
       responses:
-        '200':
-          description: Удалённая запись
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RecordResponse'
+        '204':
+          description: Запись удалена
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3663,7 +3550,7 @@ paths:
       tags:
         - Log sets
       responses:
-        '201':
+        '200':
           description: Операция отката
           content:
             application/json:
@@ -3683,6 +3570,13 @@ paths:
           $ref: '#/components/responses/InternalServerError'
 
 components:
+  securitySchemes:
+    cookieAuth:
+      description: Сессия пользователя в куке `session`, её ставит `POST /auth/login` и снимает `POST /auth/logout`
+      type: apiKey
+      in: cookie
+      name: session
+
   parameters:
     ShowDeleted:
       name: showDeleted
@@ -3742,6 +3636,19 @@ components:
           type: string
           format: uuid
 
+    EntityRef:
+      description: Ссылка на связанную сущность с именем для показа, клиенту не нужно искать имя в справочниках. У групп `name` - `displayName` группы (`ЭТФ АСУ -21-1б`)
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+
     SoftDeleted:
       description: Мягкое удаление. Удалённые объекты возвращаются только при запросе удалённых
       type: object
@@ -3750,9 +3657,8 @@ components:
       properties:
         deletedAt:
           description: Время удаления; `null`, если объект не удалён
-          type: string
+          type: [ string, 'null' ]
           format: date-time
-          nullable: true
 
     YearParams:
       description: Параметры учебного года, которые можно менять
@@ -4055,9 +3961,8 @@ components:
           $ref: '#/components/schemas/UserRole'
         associatedTeacherId:
           description: Преподаватель, к которому привязан пользователь; `null`, если не привязан
-          type: string
+          type: [ string, 'null' ]
           format: uuid
-          nullable: true
     UserRequest:
       description: Модель пользователя для запросов
       allOf:
@@ -4268,18 +4173,17 @@ components:
           $ref: '#/components/schemas/PlanHours'
         rates:
           description: Ставки. null в почасовом фонде и у заочников с рублями
-          nullable: true
-          allOf:
+          oneOf:
             - $ref: '#/components/schemas/Rates'
+            - type: 'null'
         hourlyHours:
           description: Почасовые часы, только «ИГА (почасовой фонд)»
-          nullable: true
-          allOf:
+          oneOf:
             - $ref: '#/components/schemas/HourlyHours'
+            - type: 'null'
         costRub:
           description: Объём стоимости курса на год, руб. Только прирост заочников с рублями
-          type: integer
-          nullable: true
+          type: [ integer, 'null' ]
 
     RecordGroup:
       description: Группа записи и подгруппа
@@ -4525,14 +4429,12 @@ components:
           $ref: '#/components/schemas/LogSetKind'
         yearId:
           description: Год операции; `null` у операций справочников
-          type: string
+          type: [ string, 'null' ]
           format: uuid
-          nullable: true
         revertsLogSetId:
           description: Операция, которую откатывает эта (`revert`, `fileDelete`, `fileRestore`); `null` у остальных. Только для аудита
-          type: string
+          type: [ string, 'null' ]
           format: uuid
-          nullable: true
 
     LogEntryBase:
       description: Общая часть записи истории сущности (LogEntry) - операция и сущность
@@ -4558,9 +4460,9 @@ components:
           properties:
             prev:
               description: Состояние до операции; `null`, если факультет создан в ней
-              nullable: true
-              allOf:
+              oneOf:
                 - $ref: '#/components/schemas/FacultyData'
+                - type: 'null'
             new:
               $ref: '#/components/schemas/FacultyData'
     DepartmentLogEntry:
@@ -4574,9 +4476,9 @@ components:
           properties:
             prev:
               description: Состояние до операции; `null`, если кафедра создана в ней
-              nullable: true
-              allOf:
+              oneOf:
                 - $ref: '#/components/schemas/DepartmentData'
+                - type: 'null'
             new:
               $ref: '#/components/schemas/DepartmentData'
     DisciplineLogEntry:
@@ -4590,9 +4492,9 @@ components:
           properties:
             prev:
               description: Состояние до операции; `null`, если дисциплина создана в ней
-              nullable: true
-              allOf:
+              oneOf:
                 - $ref: '#/components/schemas/DisciplineData'
+                - type: 'null'
             new:
               $ref: '#/components/schemas/DisciplineData'
     SpecializationLogEntry:
@@ -4606,9 +4508,9 @@ components:
           properties:
             prev:
               description: Состояние до операции; `null`, если специальность создана в ней
-              nullable: true
-              allOf:
+              oneOf:
                 - $ref: '#/components/schemas/SpecializationData'
+                - type: 'null'
             new:
               $ref: '#/components/schemas/SpecializationData'
     TeacherLogEntry:
@@ -4622,9 +4524,9 @@ components:
           properties:
             prev:
               description: Состояние до операции; `null`, если преподаватель создан в ней
-              nullable: true
-              allOf:
+              oneOf:
                 - $ref: '#/components/schemas/TeacherData'
+                - type: 'null'
             new:
               $ref: '#/components/schemas/TeacherData'
     GroupLogEntry:
@@ -4638,9 +4540,9 @@ components:
           properties:
             prev:
               description: Состояние до операции; `null`, если группа создана в ней
-              nullable: true
-              allOf:
+              oneOf:
                 - $ref: '#/components/schemas/GroupData'
+                - type: 'null'
             new:
               $ref: '#/components/schemas/GroupData'
     UserLogEntry:
@@ -4654,9 +4556,9 @@ components:
           properties:
             prev:
               description: Состояние до операции; `null`, если пользователь создан в ней
-              nullable: true
-              allOf:
+              oneOf:
                 - $ref: '#/components/schemas/UserData'
+                - type: 'null'
             new:
               $ref: '#/components/schemas/UserData'
     YearLogEntry:
@@ -4670,9 +4572,9 @@ components:
           properties:
             prev:
               description: Состояние до операции; `null`, если год создан в ней
-              nullable: true
-              allOf:
+              oneOf:
                 - $ref: '#/components/schemas/YearData'
+                - type: 'null'
             new:
               $ref: '#/components/schemas/YearData'
     RecordLogEntry:
@@ -4686,9 +4588,9 @@ components:
           properties:
             prev:
               description: Состояние до операции; `null`, если запись создана в ней
-              nullable: true
-              allOf:
+              oneOf:
                 - $ref: '#/components/schemas/RecordData'
+                - type: 'null'
             new:
               $ref: '#/components/schemas/RecordData'
     DistributionLogEntry:
@@ -4702,9 +4604,9 @@ components:
           properties:
             prev:
               description: Состояние до операции; `null`, если распределение впервые записано в ней
-              nullable: true
-              allOf:
+              oneOf:
                 - $ref: '#/components/schemas/DistributionData'
+                - type: 'null'
             new:
               $ref: '#/components/schemas/DistributionData'
     FileImportLogEntry:
@@ -4718,9 +4620,9 @@ components:
           properties:
             prev:
               description: Состояние до операции; `null` у операции импорта
-              nullable: true
-              allOf:
+              oneOf:
                 - $ref: '#/components/schemas/FileImportData'
+                - type: 'null'
             new:
               $ref: '#/components/schemas/FileImportData'
 
@@ -4771,8 +4673,9 @@ components:
         Код ошибки. Соответствует ошибкам `models`:
         - `codeBadRequest` - ErrBadRequest (в том числе повторное удаление, восстановление неудалённого, неверный тип группы);
         - `codeUnauthorized`, `codeForbidden` - ErrUnauthorized, ErrForbidden;
-        - `codeUnknownYear`, `codeUnknownTeacher`, `codeUnknownGroup`, `codeUnknownDiscipline`, `codeUnknownFaculty`, `codeUnknownSpecialization`, `codeUnknownDepartment`, `codeUnknownUser`, `codeUnknownFile`, `codeUnknownRecord`, `codeUnknownLogSet` - сущность не найдена;
+        - `codeUnknownYear`, `codeTeacherNotFound`, `codeUnknownGroup`, `codeUnknownDiscipline`, `codeUnknownFaculty`, `codeUnknownSpecialization`, `codeUnknownDepartment`, `codeUnknownUser`, `codeFileNotFound`, `codeUnknownRecord`, `codeUnknownLogSet` - сущность не найдена (ErrUnknown*, ErrTeacherNotFound, ErrFileNotFound);
         - `codeCannotRevert` - ErrCannotRevert;
+        - `codeDuplicateYearName` - ErrDuplicateYearName (номер года занят);
         - `codeDuplicateFileName`, `codeDuplicateFileData` - ErrDuplicateFileName, ErrDuplicateFileData;
         - `codeInvalidFileData` - ErrInvalidFileData (файл не читается как РНК или в нём нет строк);
         - `codeInvalidImportOptions` - ErrInvalidImportOptions;
@@ -4783,17 +4686,18 @@ components:
         - codeUnauthorized
         - codeForbidden
         - codeUnknownYear
-        - codeUnknownTeacher
+        - codeTeacherNotFound
         - codeUnknownGroup
         - codeUnknownDiscipline
         - codeUnknownFaculty
         - codeUnknownSpecialization
         - codeUnknownDepartment
         - codeUnknownUser
-        - codeUnknownFile
+        - codeFileNotFound
         - codeUnknownRecord
         - codeUnknownLogSet
         - codeCannotRevert
+        - codeDuplicateYearName
         - codeDuplicateFileName
         - codeDuplicateFileData
         - codeInvalidFileData
