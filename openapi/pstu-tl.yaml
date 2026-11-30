@@ -1434,7 +1434,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
-          description: Логин (`username`) уже занят
+          description: Логин (`username`) уже занят, `code = codeDuplicateUsername`
           content:
             application/json:
               schema:
@@ -1535,7 +1535,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Логин (`username`) уже занят другим пользователем
+          description: Логин (`username`) уже занят другим пользователем, `code = codeDuplicateUsername`
           content:
             application/json:
               schema:
@@ -1649,7 +1649,7 @@ paths:
       description: |
         `admin` меняет пароль любому пользователю. `editor` и `teacher` - только себе (`userId` текущего пользователя), иначе 403.
 
-        Свой пароль меняется с подтверждением текущим (`currentPassword`), неверный текущий пароль - 400. Смена пароля не пишется в историю и не откатывается. Остальные сессии пользователя сервер закрывает
+        Свой пароль меняется с подтверждением текущим (`currentPassword`), неверный текущий пароль - 400 `codeWrongPassword`. Смена пароля не пишется в историю и не откатывается. Остальные сессии пользователя сервер закрывает
       tags:
         - Catalog users
       requestBody:
@@ -2778,6 +2778,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LogSet'
+        '204':
+          description: Менять нечего, операция не создана
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2821,6 +2823,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LogSet'
+        '204':
+          description: Менять нечего, операция не создана
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3679,7 +3683,7 @@ paths:
       description: |
         Операции года, включая изменения самого года. Без `yearId` - лента справочников (операции с `yearId = null`), в том числе справочники, созданные импортом.
 
-        Сортировка от новых к старым по `id` (UUID v7). Пагинация курсором: первая страница без `before`, следующая - с `before` = `id` последней операции предыдущей страницы. Страница короче `limit` - конец ленты. Каждая операция приходит со списком изменений (`changes`), как в `GET /log-sets/{logSetId}`.
+        Сортировка от новых к старым по `id` (UUID v7). Пагинация курсором: первая страница без `before`, следующая - с `before` = `id` последней операции предыдущей страницы. Страница короче `limit` - конец ленты. Операции приходят без списка изменений (импорт может затронуть тысячи записей), только с их числом `changesCount`; изменения - в `GET /log-sets/{logSetId}`.
       tags:
         - Log sets
       parameters:
@@ -3714,7 +3718,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/LogSet'
+                  $ref: '#/components/schemas/LogSetFeedItem'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3777,6 +3781,8 @@ paths:
         Вершину не проверяет: более поздние правки тех же сущностей перезаписываются без предупреждения, но остаются в истории. Откат тоже можно откатить (повтор изменения).
 
         Операции над файлами импорта перенаправляются: откат `import` и `fileRestore` удаляет файл (операция `fileDelete`), откат `fileDelete` его восстанавливает (`fileRestore`). Если файл уже в нужном состоянии - 400.
+
+        Операцию, затронувшую пользователей, откатывает только `admin` (разрешение `manageUsers`), иначе 403.
 
         Откат вернул бы записи ключ, который занят другой записью года, - 409 `codeDuplicateRecordKey`; операцию нельзя откатить по состоянию данных - 409 `codeCannotRevert`. В обоих случаях ничего не меняется.
       tags:
@@ -3854,7 +3860,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     InternalServerError:
-      description: Внутренняя ошибка сервера
+      description: Внутренняя ошибка сервера, `code = codeInternal`
       content:
         application/json:
           schema:
@@ -4859,6 +4865,19 @@ components:
           type: [ string, 'null' ]
           format: uuid
 
+    LogSetFeedItem:
+      description: Операция в ленте (`GET /log-sets`) - `LogSetSummary` и число изменений
+      allOf:
+        - $ref: '#/components/schemas/LogSetSummary'
+        - type: object
+          required:
+            - changesCount
+          properties:
+            changesCount:
+              description: Число изменённых сущностей (длина `changes` в `LogSet`)
+              type: integer
+              minimum: 0
+
     LogSet:
       description: |
         Одна операция (LogSet) со всеми её изменениями. Может затрагивать сущности разных доменов: каждая изменённая сущность получает ровно одно изменение (`changes`) в этой операции.
@@ -5248,7 +5267,10 @@ components:
         - `codeDuplicateFileName`, `codeDuplicateFileData` - ErrDuplicateFileName, ErrDuplicateFileData;
         - `codeInvalidFileData` - ErrInvalidFileData (файл не читается как РНК или в нём нет строк);
         - `codeInvalidImportOptions` - ErrInvalidImportOptions;
-        - `codeDuplicateRecordKey` - ErrDuplicateRecordKey
+        - `codeDuplicateRecordKey` - ErrDuplicateRecordKey;
+        - `codeDuplicateUsername` - ErrDuplicateUsername (логин занят);
+        - `codeWrongPassword` - ErrWrongPassword (неверный текущий пароль при смене своего пароля);
+        - `codeInternal` - внутренняя ошибка сервера (500), подробности только в логах сервера
       type: string
       enum:
         - codeBadRequest
@@ -5272,6 +5294,9 @@ components:
         - codeInvalidFileData
         - codeInvalidImportOptions
         - codeDuplicateRecordKey
+        - codeDuplicateUsername
+        - codeWrongPassword
+        - codeInternal
 
     Error:
       description: Модель ошибки
