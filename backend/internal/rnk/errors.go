@@ -1,4 +1,4 @@
-package usecases
+package rnk
 
 import (
 	"errors"
@@ -14,6 +14,9 @@ var (
 	ErrCannotOpenXLS                 = errors.New("cannot open xls file")
 	ErrHeaderNotFound                = errors.New("rnk table header not found")
 	ErrUnexpectedColumn              = errors.New("unexpected rnk column")
+	ErrUnexpectedTerm                = errors.New("unexpected term")
+	ErrUnexpectedRecordType          = errors.New("unexpected record type")
+	ErrUnexpectedWorkType            = errors.New("unexpected work type")
 	ErrUnparsableGroupCell           = errors.New("cannot parse group cell")
 	ErrUnparsableStudentsAmount      = errors.New("cannot parse record students amount")
 	ErrUnparsableYearOfEnrollment    = errors.New("cannot parse year of enrollment")
@@ -23,13 +26,6 @@ var (
 	ErrUnparsableCost                = errors.New("cannot parse record cost")
 	ErrUnparsableRow                 = errors.New("cannot parse rnk row")
 	ErrEmptyDisciplineCol            = errors.New("empty discipline")
-	ErrRowTotalMismatch              = errors.New("row total does not match sum of hours")
-	ErrDepartmentTotalMismatch       = errors.New("department total does not match sum of rows")
-
-	// Ошибки применения РНК к записям года (ошибка ячейки строки файла)
-
-	ErrDecrementWithoutBase = errors.New("negative increment without matching record")
-	ErrPlanBelowZero        = errors.New("record hours below zero")
 )
 
 type CellError struct {

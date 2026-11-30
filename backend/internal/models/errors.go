@@ -25,6 +25,10 @@ var (
 	ErrUnknownRecord     = errors.New("record not found")
 	ErrUnknownLogSet     = errors.New("log set not found")
 
+	// ErrDuplicateRecordKey ключ записи (семестр, дисциплина, группы, тип, труд) уже занят:
+	// повтор строк в файле РНК или запись года с тем же ключом
+	ErrDuplicateRecordKey = errors.New("duplicate record key")
+
 	// ErrInvalidImportOptions неверный выбор при загрузке: неизвестный режим, галочка при доп. нагрузке
 	// или на форму обучения, которой нет в файле
 	ErrInvalidImportOptions = errors.New("invalid import options")

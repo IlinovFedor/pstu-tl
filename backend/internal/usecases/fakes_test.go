@@ -391,11 +391,47 @@ func (f *fakeRecordsRepo) GetRecord(_ context.Context, id uuid.UUID) (*models.Re
 }
 
 func (f *fakeRecordsRepo) InsertRecords(ctx context.Context, records []*models.Record) error {
+	changed := make(map[uuid.UUID]models.RecordData, len(records))
+	years := maps.Clone(f.years)
+	for _, r := range records {
+		changed[r.ID()] = r.Data()
+		years[r.ID()] = r.YearID()
+	}
+	if err := f.checkKeys(changed, years); err != nil {
+		return err
+	}
 	for _, r := range records {
 		if err := f.insert(ctx, r.ID(), r.Data()); err != nil {
 			return err
 		}
 		f.years[r.ID()] = r.YearID()
+	}
+	return nil
+}
+
+// SetStates как у таблицы, но с unique-индексом ключа записи
+func (f *fakeRecordsRepo) SetStates(ctx context.Context, states map[uuid.UUID]models.RecordData) error {
+	if err := f.checkKeys(states, f.years); err != nil {
+		return err
+	}
+	return f.fakeTable.SetStates(ctx, states)
+}
+
+// checkKeys unique-индекс (год, ключ записи) после записи changed, как в БД
+func (f *fakeRecordsRepo) checkKeys(changed map[uuid.UUID]models.RecordData, years map[uuid.UUID]uuid.UUID) error {
+	type yearKey struct {
+		year uuid.UUID
+		key  models.RecordKey
+	}
+	owners := map[yearKey]uuid.UUID{}
+	rows := maps.Clone(f.rows)
+	maps.Copy(rows, changed)
+	for id, d := range rows {
+		k := yearKey{years[id], d.Key()}
+		if other, ok := owners[k]; ok {
+			return fmt.Errorf("fake: %w: records %v and %v", models.ErrDuplicateRecordKey, id, other)
+		}
+		owners[k] = id
 	}
 	return nil
 }

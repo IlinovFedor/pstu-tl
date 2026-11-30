@@ -3,6 +3,8 @@ package models
 import (
 	"slices"
 	"testing"
+	"time"
+	"uuid"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -125,6 +127,35 @@ func TestGroupType_StudyForm(t *testing.T) {
 	for gt, want := range tests {
 		if got, err := gt.StudyForm(); err != nil || got != want {
 			t.Errorf("%d: want %d, got %d %v", gt, want, got, err)
+		}
+	}
+}
+
+func TestRecordData_Key(t *testing.T) {
+	disc, g1, g2 := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	plan := func(b, lab int) Plan {
+		return NewPlan(NewBudgetContract(b, 0), map[RecordType]int{RecordTypeLab: lab}, nil, nil, nil)
+	}
+	groups := []GroupSubgroup{NewGroupSubgroup(g1, SubgroupTypeBoth), NewGroupSubgroup(g2, SubgroupTypeBoth)}
+	base := NewRecordData(TermSecond, disc, groups, WorkTypeP, 216, plan(22, 96), nil)
+
+	now := time.Now()
+	same := NewRecordData(TermSecond, disc, []GroupSubgroup{groups[1], groups[0], groups[1]}, WorkTypeP, 216, plan(1, 48), &now)
+	if base.Key() != same.Key() {
+		t.Fatal("порядок и повтор групп, план и deletedAt в ключ не входят")
+	}
+
+	for name, other := range map[string]RecordData{
+		"семестр":    NewRecordData(TermFirst, disc, groups, WorkTypeP, 216, plan(22, 96), nil),
+		"дисциплина": NewRecordData(TermSecond, uuid.NewV7(), groups, WorkTypeP, 216, plan(22, 96), nil),
+		"группы":     NewRecordData(TermSecond, disc, groups[:1], WorkTypeP, 216, plan(22, 96), nil),
+		"подгруппа": NewRecordData(TermSecond, disc,
+			[]GroupSubgroup{NewGroupSubgroup(g1, SubgroupTypeFirst), groups[1]}, WorkTypeP, 216, plan(22, 96), nil),
+		"тип":  NewRecordData(TermSecond, disc, groups, WorkTypeU, 216, plan(22, 96), nil),
+		"труд": NewRecordData(TermSecond, disc, groups, WorkTypeP, 144, plan(22, 96), nil),
+	} {
+		if base.Key() == other.Key() {
+			t.Errorf("%s должен входить в ключ", name)
 		}
 	}
 }

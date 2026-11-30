@@ -216,17 +216,18 @@ func TestDistribution_SetBatchRevert(t *testing.T) {
 	}
 }
 
-// importFile имитирует импорт: файл, факультет и запись в одном LogSet
+// importFile имитирует импорт: факультет в LogSet справочников без года, файл и запись в LogSet импорта
 func (e *testEnv) importFile(t *testing.T) (file *models.FileImport, faculty *models.Faculty, record *models.Record) {
 	t.Helper()
 	file = models.NewFileImport(uuid.NewV7(), e.yearID, models.NewFileImportData("rnk.xlsx", "hash", models.NewImportOptions(models.ImportModeReplace, nil), nil))
 	faculty = models.NewFaculty(uuid.NewV7(), models.NewFacultyData("этф", nil))
 	record = models.NewRecord(uuid.NewV7(), e.yearID, testRecordData(10))
-	_, err := inLogSet(context.Background(), e.f.tx, models.LogSetKindImport, &e.yearID, func(ctx context.Context) error {
+	_, err := inLogSet(context.Background(), e.f.tx, models.LogSetKindCreate, nil, func(ctx context.Context) error {
+		return e.f.faculties.InsertFaculty(ctx, faculty)
+	})
+	must(t, err)
+	_, err = inLogSet(context.Background(), e.f.tx, models.LogSetKindImport, &e.yearID, func(ctx context.Context) error {
 		if err := e.f.fileImports.InsertFileImport(ctx, file); err != nil {
-			return err
-		}
-		if err := e.f.faculties.InsertFaculty(ctx, faculty); err != nil {
 			return err
 		}
 		return e.f.records.InsertRecords(ctx, []*models.Record{record})
@@ -249,8 +250,11 @@ func TestFile_DeleteAndRestore(t *testing.T) {
 	}
 	got, _ := e.records.GetRecord(ctx, record.ID())
 	fi, _ := e.f.fileImports.GetFileImport(ctx, file.ID())
-	if got.DeletedAt() == nil || got.LaborHours() != 20 || fi.DeletedAt() == nil || e.f.faculties.rows[faculty.ID()].DeletedAt() == nil {
-		t.Fatal("file delete must soft delete the file and everything it created, keeping later edits")
+	if got.DeletedAt() == nil || got.LaborHours() != 20 || fi.DeletedAt() == nil {
+		t.Fatal("file delete must soft delete the file and records it created, keeping later edits")
+	}
+	if e.f.faculties.rows[faculty.ID()].DeletedAt() != nil {
+		t.Fatal("file delete must not touch catalogs: they are in their own log set")
 	}
 	if _, err := e.logSets.DeleteFile(ctx, file.ID()); !errors.Is(err, models.ErrBadRequest) {
 		t.Fatalf("double delete: %v", err)
@@ -369,3 +373,72 @@ func TestDepartmentAndGroupServices(t *testing.T) {
 }
 
 func ptrTo[T any](v T) *T { return &v }
+
+func TestRecord_UniqueKey(t *testing.T) {
+	ctx := context.Background()
+	e := newTestEnv()
+	base := testRecordData(96)
+	first, err := e.records.CreateRecord(ctx, e.yearID, base)
+	must(t, err)
+
+	// тот же ключ, другие студенты и часы
+	same := models.NewRecordData(base.Term(), base.DisciplineID(), base.Groups(), base.WorkType(), base.LaborHours(),
+		models.NewPlan(models.NewBudgetContract(1, 0), map[models.RecordType]int{models.RecordTypeLab: 48}, nil, nil, nil), nil)
+	if _, err := e.records.CreateRecord(ctx, e.yearID, same); !errors.Is(err, models.ErrDuplicateRecordKey) {
+		t.Fatalf("create with taken key: %v", err)
+	}
+
+	other := e.create(t, 10)
+	if _, err := e.records.UpdateRecord(ctx, other.ID(), same); !errors.Is(err, models.ErrDuplicateRecordKey) {
+		t.Fatalf("update to taken key: %v", err)
+	}
+
+	// удалённая запись ключ не освобождает
+	_, err = e.records.DeleteRecord(ctx, first.ID())
+	must(t, err)
+	if _, err := e.records.CreateRecord(ctx, e.yearID, same); !errors.Is(err, models.ErrDuplicateRecordKey) {
+		t.Fatalf("deleted record must keep its key: %v", err)
+	}
+
+	// правка своей записи без смены ключа разрешена
+	if _, err := e.records.UpdateRecord(ctx, first.ID(), same); err != nil {
+		t.Fatalf("update of own record: %v", err)
+	}
+}
+
+// Откат ставит prev без проверок; если prev возвращает занятый ключ, unique-индекс отклоняет откат целиком
+func TestRevert_IntoTakenKey(t *testing.T) {
+	ctx := context.Background()
+	e := newTestEnv()
+	k1 := testRecordData(96)
+	a, err := e.records.CreateRecord(ctx, e.yearID, k1)
+	must(t, err)
+
+	// A уходит из ключа k1, B занимает k1
+	moved := models.NewRecordData(k1.Term(), k1.DisciplineID(), k1.Groups(), k1.WorkType(), 72, k1.Plan(), nil)
+	_, err = e.records.UpdateRecord(ctx, a.ID(), moved)
+	must(t, err)
+	moveSet := e.yearLogSets(t)[1]
+	b, err := e.records.CreateRecord(ctx, e.yearID, k1)
+	must(t, err)
+
+	sets := len(e.yearLogSets(t))
+	if _, err := e.logSets.Revert(ctx, moveSet.ID()); !errors.Is(err, models.ErrDuplicateRecordKey) {
+		t.Fatalf("revert into taken key: %v", err)
+	}
+	if len(e.yearLogSets(t)) != sets {
+		t.Fatal("failed revert must not write a log set")
+	}
+	if e.hours(t, a.ID()) != 72 {
+		t.Fatal("record must keep its key")
+	}
+
+	// ключ освободился: откат проходит
+	_, err = e.records.UpdateRecord(ctx, b.ID(), testRecordData(1))
+	must(t, err)
+	_, err = e.logSets.Revert(ctx, moveSet.ID())
+	must(t, err)
+	if e.hours(t, a.ID()) != 96 {
+		t.Fatal("revert must restore the key")
+	}
+}

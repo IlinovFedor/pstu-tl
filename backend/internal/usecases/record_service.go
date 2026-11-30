@@ -33,7 +33,8 @@ func (s *RecordService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.
 	return s.recordsRepo.GetEntityLogs(ctx, id)
 }
 
-// CreateRecord создаёт запись в году. Повтор ключа разрешён; deletedAt данных игнорируется
+// CreateRecord создаёт запись в году; deletedAt данных игнорируется. Ключ занят другой записью года
+// (живой или удалённой): models.ErrDuplicateRecordKey
 func (s *RecordService) CreateRecord(ctx context.Context, yearID uuid.UUID, data models.RecordData) (*models.Record, error) {
 	if _, err := s.yearRepo.GetYear(ctx, yearID); err != nil {
 		return nil, err
@@ -41,6 +42,9 @@ func (s *RecordService) CreateRecord(ctx context.Context, yearID uuid.UUID, data
 	data.SetDeletedAt(nil)
 	record := models.NewRecord(uuid.NewV7(), yearID, data)
 	_, err := inLogSet(ctx, s.transactor, models.LogSetKindCreate, &yearID, func(ctx context.Context) error {
+		if err := ensureUniqueKeys(ctx, s.recordsRepo, yearID, []models.Record{*record}); err != nil {
+			return err
+		}
 		return s.recordsRepo.InsertRecords(ctx, []*models.Record{record})
 	})
 	if err != nil {
@@ -49,22 +53,35 @@ func (s *RecordService) CreateRecord(ctx context.Context, yearID uuid.UUID, data
 	return record, nil
 }
 
-// UpdateRecord заменяет данные записи целиком. Удалённая запись остаётся удалённой
+// UpdateRecord заменяет данные записи целиком. Удалённая запись остаётся удалённой.
+// Новый ключ занят другой записью года: models.ErrDuplicateRecordKey
 func (s *RecordService) UpdateRecord(ctx context.Context, id uuid.UUID, data models.RecordData) (*models.Record, error) {
 	record, err := s.recordsRepo.GetRecord(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	yearID := record.YearID()
-	next, err := changeState(ctx, s.transactor, s.recordsRepo, models.LogSetKindUpdate, &yearID, id, models.ErrUnknownRecord,
-		func(current models.RecordData) (models.RecordData, error) {
-			data.SetDeletedAt(current.DeletedAt())
-			return data, nil
-		})
+	_, err = inLogSet(ctx, s.transactor, models.LogSetKindUpdate, &yearID, func(ctx context.Context) error {
+		states, err := s.recordsRepo.GetStates(ctx, []uuid.UUID{id})
+		if err != nil {
+			return err
+		}
+		current, ok := states[id]
+		if !ok {
+			return models.ErrUnknownRecord
+		}
+		data.SetDeletedAt(current.DeletedAt())
+		if data.Key() != current.Key() {
+			if err := ensureUniqueKeys(ctx, s.recordsRepo, yearID, []models.Record{*models.NewRecord(id, yearID, data)}); err != nil {
+				return err
+			}
+		}
+		return s.recordsRepo.SetStates(ctx, map[uuid.UUID]models.RecordData{id: data})
+	})
 	if err != nil {
 		return nil, err
 	}
-	return models.NewRecord(id, yearID, next), nil
+	return models.NewRecord(id, yearID, data), nil
 }
 
 // DeleteRecord мягко удаляет запись
