@@ -23,7 +23,7 @@ func newTestEnv() *testEnv {
 		f:       f,
 		yearID:  f.years.seed(2023),
 		records: NewRecordService(f.tx, f.years, f.records),
-		dist:    NewDistributionService(f.tx, f.records, f.distributions),
+		dist:    NewDistributionService(f.tx, f.records, f.distributions, f.teachers),
 		logSets: f.logSetService(),
 	}
 }
@@ -163,7 +163,7 @@ func TestDistribution_SetBatchRevert(t *testing.T) {
 	e := newTestEnv()
 	r1 := e.create(t, 10)
 	r2 := e.create(t, 20)
-	teacher := uuid.NewV7()
+	teacher := e.f.teachers.seed()
 	recordLogs := len(e.f.records.logs)
 
 	// распределение на удалённой записи и часы больше плана разрешены
@@ -213,6 +213,29 @@ func TestDistribution_SetBatchRevert(t *testing.T) {
 	}
 	if _, err := e.dist.BatchEdit(ctx, DistributionBatch{}); !errors.Is(err, models.ErrBadRequest) {
 		t.Fatalf("empty batch: %v", err)
+	}
+
+	// несуществующий преподаватель - ErrTeacherNotFound, ничего не пишется
+	unknown := uuid.NewV7()
+	n = len(e.yearLogSets(t))
+	if _, err := e.dist.SetDistribution(ctx, r1.ID(), models.NewDistributionData(map[models.RecordType][]models.TeacherHours{
+		models.RecordTypeLecture: {models.NewTeacherHours(unknown, 1, false)},
+	}, false)); !errors.Is(err, models.ErrTeacherNotFound) {
+		t.Fatalf("set with unknown teacher: %v", err)
+	}
+	if _, err := e.dist.BatchEdit(ctx, DistributionBatch{Targets: []DistributionTarget{{r1.ID(), models.RecordTypeLecture}}, AssignTeacher: &unknown}); !errors.Is(err, models.ErrTeacherNotFound) {
+		t.Fatalf("batch with unknown teacher: %v", err)
+	}
+	if len(e.yearLogSets(t)) != n {
+		t.Fatal("unknown teacher must not write a log set")
+	}
+
+	// удалённый преподаватель разрешён
+	must(t, NewTeacherService(e.f.tx, e.f.teachers).DeleteTeacher(ctx, teacher))
+	if _, err := e.dist.SetDistribution(ctx, r1.ID(), models.NewDistributionData(map[models.RecordType][]models.TeacherHours{
+		models.RecordTypeLecture: {models.NewTeacherHours(teacher, 1, false)},
+	}, false)); err != nil {
+		t.Fatalf("deleted teacher must be allowed: %v", err)
 	}
 }
 

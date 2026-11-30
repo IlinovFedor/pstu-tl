@@ -250,6 +250,23 @@ func (f *fakeTeacherRepo) InsertTeacher(ctx context.Context, t *models.Teacher) 
 	return f.insert(ctx, t.ID(), t.Data())
 }
 
+func (f *fakeTeacherRepo) GetTeachersByIDs(_ context.Context, ids []uuid.UUID, _ bool) ([]models.Teacher, error) {
+	var res []models.Teacher
+	for _, id := range ids {
+		if d, ok := f.rows[id]; ok {
+			res = append(res, *models.NewTeacher(id, d))
+		}
+	}
+	return res, nil
+}
+
+// seed преподаватель без LogSet, как будто он уже был
+func (f *fakeTeacherRepo) seed() uuid.UUID {
+	id := uuid.NewV7()
+	f.rows[id] = models.NewTeacherData("преподаватель", models.TeacherJobAssistant, models.WageFull, nil)
+	return id
+}
+
 func (f *fakeTeacherRepo) GetTeacher(_ context.Context, id uuid.UUID) (*models.Teacher, error) {
 	d, err := f.get(id)
 	if err != nil {

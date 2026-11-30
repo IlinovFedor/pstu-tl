@@ -3,6 +3,7 @@ package usecases
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"uuid"
 
@@ -52,7 +53,7 @@ func newImpEnv() *impEnv {
 		yearID:  f.years.seed(2023),
 		svc:     f.fileImportService(),
 		records: NewRecordService(f.tx, f.years, f.records),
-		dist:    NewDistributionService(f.tx, f.records, f.distributions),
+		dist:    NewDistributionService(f.tx, f.records, f.distributions, f.teachers),
 		files:   map[string]*rnk.File{},
 		ctx:     context.Background(),
 	}
@@ -72,7 +73,14 @@ func newImpEnv() *impEnv {
 // impImport загружает файл name из строк rows (хеш равен имени)
 func (e *impEnv) impImport(name string, opts models.ImportOptions, rows ...rnk.Row) (*models.FileImport, error) {
 	e.files[name] = &rnk.File{Format: rnk.FormatStudentsRates, Rows: rows, Hash: "hash " + name}
-	return e.svc.ImportFile(e.ctx, e.yearID, opts, []byte(name), name+".xls")
+	fi, logSet, err := e.svc.ImportFile(e.ctx, e.yearID, opts, []byte(name), name+".xls")
+	if err == nil && (logSet == nil || logSet.Kind() != models.LogSetKindImport || logSet.YearID() == nil || *logSet.YearID() != e.yearID) {
+		return nil, fmt.Errorf("import must return its year log set, got %+v", logSet)
+	}
+	if err != nil && logSet != nil {
+		return nil, fmt.Errorf("failed import must not return a log set")
+	}
+	return fi, err
 }
 
 func (e *impEnv) impMustImport(t *testing.T, name string, opts models.ImportOptions, rows ...rnk.Row) *models.FileImport {
@@ -123,7 +131,7 @@ func impCheckRecord(t *testing.T, r models.Record, deleted bool, recordType mode
 func (e *impEnv) impDistribute(t *testing.T, recordID uuid.UUID, hours int) models.DistributionData {
 	t.Helper()
 	data := models.NewDistributionData(map[models.RecordType][]models.TeacherHours{
-		models.RecordTypeStudyPractice: {models.NewTeacherHours(uuid.NewV7(), hours, false)},
+		models.RecordTypeStudyPractice: {models.NewTeacherHours(e.f.teachers.seed(), hours, false)},
 	}, false)
 	d, err := e.dist.SetDistribution(e.ctx, recordID, data)
 	must(t, err)
@@ -442,7 +450,7 @@ func TestImportFile_Errors(t *testing.T) {
 		e := newImpEnv()
 		e.impMustImport(t, "общий", impReplace, row)
 		e.files["копия"] = e.files["общий"]
-		fi, err := e.svc.ImportFile(e.ctx, e.yearID, impIncrement, []byte("копия"), "копия.xls")
+		fi, _, err := e.svc.ImportFile(e.ctx, e.yearID, impIncrement, []byte("копия"), "копия.xls")
 		if !errors.Is(err, models.ErrDuplicateFileData) || fi != nil {
 			t.Fatalf("want ErrDuplicateFileData and nil, got %v, %v", fi, err)
 		}
@@ -454,7 +462,7 @@ func TestImportFile_Errors(t *testing.T) {
 	t.Run("unknown year", func(t *testing.T) {
 		e := newImpEnv()
 		e.files["общий"] = &rnk.File{Rows: []rnk.Row{row}, Hash: "h"}
-		fi, err := e.svc.ImportFile(e.ctx, uuid.NewV7(), impReplace, []byte("общий"), "общий.xls")
+		fi, _, err := e.svc.ImportFile(e.ctx, uuid.NewV7(), impReplace, []byte("общий"), "общий.xls")
 		if !errors.Is(err, models.ErrUnknownYear) || fi != nil {
 			t.Fatalf("want ErrUnknownYear and nil, got %v, %v", fi, err)
 		}
@@ -474,7 +482,7 @@ func TestImportFile_Errors(t *testing.T) {
 
 	t.Run("parse error", func(t *testing.T) {
 		e := newImpEnv()
-		fi, err := e.svc.ImportFile(e.ctx, e.yearID, impReplace, []byte("нет такого"), "x.xls")
+		fi, _, err := e.svc.ImportFile(e.ctx, e.yearID, impReplace, []byte("нет такого"), "x.xls")
 		if !errors.Is(err, models.ErrInvalidFileData) || fi != nil {
 			t.Fatalf("parse error must be returned, got %v, %v", fi, err)
 		}

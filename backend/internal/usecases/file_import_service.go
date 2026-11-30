@@ -31,7 +31,7 @@ type FileImportService struct {
 	parse func(data []byte, yearName int) (*rnk.File, error)
 }
 
-// ImportFile загружает РНК в год. При любой ошибке возвращает nil.
+// ImportFile загружает РНК в год и возвращает файл и LogSet импорта года. При любой ошибке возвращает nil.
 //
 // Одна транзакция, две операции. Справочники и группы идут в LogSet вида Create без года (лента
 // справочников); если ничего нового не создано, этот LogSet не пишется. Файл и записи идут в LogSet
@@ -43,13 +43,13 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 	opts models.ImportOptions,
 	data []byte,
 	fileName string,
-) (*models.FileImport, error) {
+) (*models.FileImport, *models.LogSet, error) {
 	if err := validateImportOptions(opts); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	year, err := f.yearRepo.GetYear(ctx, yearID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	parse := f.parse
 	if parse == nil {
@@ -57,18 +57,18 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 	}
 	file, err := parse(data, year.Name())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(file.Rows) == 0 {
-		return nil, fmt.Errorf("%w: no records found", models.ErrInvalidFileData)
+		return nil, nil, fmt.Errorf("%w: no records found", models.ErrInvalidFileData)
 	}
 	forms, err := file.StudyForms()
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", models.ErrInvalidFileData, err)
+		return nil, nil, fmt.Errorf("%w: %w", models.ErrInvalidFileData, err)
 	}
 	for _, form := range opts.ZeroForms() {
 		if !forms[form] {
-			return nil, fmt.Errorf("%w: study form %d is not in the file", models.ErrInvalidImportOptions, form)
+			return nil, nil, fmt.Errorf("%w: study form %d is not in the file", models.ErrInvalidImportOptions, form)
 		}
 	}
 
@@ -76,6 +76,7 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 
 	fileImport := models.NewFileImport(uuid.NewV7(), yearID, models.NewFileImportData(fileName, file.Hash, opts, nil))
 	fileStored := false
+	var logSet *models.LogSet
 	err = f.transactor.WithTx(ctx, func(ctx context.Context) error {
 		_, errFind := f.fileRepo.GetFileImportByHash(ctx, yearID, file.Hash)
 		switch {
@@ -90,7 +91,7 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 			return err
 		}
 
-		_, err = inLogSet(ctx, f.transactor, models.LogSetKindImport, &yearID, func(ctx context.Context) error {
+		logSet, err = inLogSet(ctx, f.transactor, models.LogSetKindImport, &yearID, func(ctx context.Context) error {
 			records, err := f.recordsRepo.GetRecordsByYear(ctx, yearID, true)
 			if err != nil {
 				return fmt.Errorf("failed to get records: %w", err)
@@ -126,9 +127,9 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 				err = errors.Join(err, errDelete)
 			}
 		}
-		return nil, err
+		return nil, nil, err
 	}
-	return fileImport, nil
+	return fileImport, logSet, nil
 }
 
 // resolveCatalogs upsert справочников и групп строк в своём LogSet без года. LogSet, в котором

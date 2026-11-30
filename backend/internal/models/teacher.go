@@ -11,7 +11,7 @@ const (
 	TeacherJobAssistant TeacherJob = iota
 	TeacherJobAssociateProfessor
 	TeacherJobDepartmentHead
-	TeacherJovProfessor
+	TeacherJobProfessor
 	TeacherJobSeniorLecturer
 )
 
