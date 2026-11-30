@@ -6,7 +6,7 @@ import (
 	"uuid"
 )
 
-// GroupType тип группы (заоч, оч, асп)
+// GroupType тип группы (б, бз, бзу, с, сз, сзу, м, мз, аспиранты)
 type GroupType int
 
 const (
@@ -16,187 +16,154 @@ const (
 	GroupTypeSpecialistPartTime
 	GroupTypeSpecialistPartTimeAccelerated
 	GroupTypeSpecialist
+	GroupTypeMaster
+	GroupTypeMasterPartTime
 	GroupTypePostgraduate
 )
 
-func NewGroupTypeFromString(s string) (GroupType, error) {
-	s = strings.ToLower(s)
-	s = strings.TrimSpace(s)
-	switch s {
-	case "б":
-		return GroupTypeBachelor, nil
-	case "бз":
-		return GroupTypeBachelorPartTime, nil
-	case "бзу":
-		return GroupTypeBachelorPartTimeAccelerated, nil
-	case "с":
-		return GroupTypeSpecialist, nil
-	case "сз":
-		return GroupTypeSpecialistPartTime, nil
-	case "сзу":
-		return GroupTypeSpecialistPartTimeAccelerated, nil
-	case "м":
-		return GroupTypePostgraduate, nil
+// StudyForm форма обучения. Определяет, какие записи обнуляет галочка импорта
+func (g GroupType) StudyForm() (StudyForm, error) {
+	switch g {
+	case GroupTypeBachelor, GroupTypeSpecialist, GroupTypeMaster:
+		return StudyFormFullTime, nil
+	case GroupTypeBachelorPartTime, GroupTypeBachelorPartTimeAccelerated,
+		GroupTypeSpecialistPartTime, GroupTypeSpecialistPartTimeAccelerated, GroupTypeMasterPartTime:
+		return StudyFormPartTime, nil
+	case GroupTypePostgraduate:
+		return StudyFormPostgraduate, nil
 	default:
 		return 0, ErrUnexpectedGroupType
 	}
 }
 
-func (g GroupType) String() (string, error) {
-	switch g {
-	case GroupTypeBachelor:
-		return "б", nil
-	case GroupTypeBachelorPartTime:
-		return "бз", nil
-	case GroupTypeBachelorPartTimeAccelerated:
-		return "бзу", nil
-	case GroupTypeSpecialist:
-		return "с", nil
-	case GroupTypeSpecialistPartTime:
-		return "сз", nil
-	case GroupTypeSpecialistPartTimeAccelerated:
-		return "сзу", nil
-	case GroupTypePostgraduate:
-		return "м", nil
-	default:
-		return "", ErrUnexpectedGroupType
-	}
+// StudyForm форма обучения: очная, заочная, аспирантура
+type StudyForm int
+
+const (
+	StudyFormFullTime StudyForm = iota
+	StudyFormPartTime
+	StudyFormPostgraduate
+)
+
+// StudentGroupFields поля студенческой группы `ЭТФ АСУ -21-1б`: факультет и номер
+type StudentGroupFields struct {
+	facultyID      uuid.UUID
+	sequenceNumber int
 }
 
-// Group базовая модель группы.
-type Group struct {
-	id               uuid.UUID
-	facultyID        uuid.UUID
+func NewStudentGroupFields(facultyID uuid.UUID, sequenceNumber int) StudentGroupFields {
+	return StudentGroupFields{facultyID: facultyID, sequenceNumber: sequenceNumber}
+}
+
+func (s StudentGroupFields) FacultyID() uuid.UUID {
+	return s.facultyID
+}
+
+func (s StudentGroupFields) SequenceNumber() int {
+	return s.sequenceNumber
+}
+
+// PostgraduateGroupFields поля группы аспирантов: кафедра и СНР
+type PostgraduateGroupFields struct {
+	departmentID uuid.UUID
+	snr          string
+}
+
+func NewPostgraduateGroupFields(departmentID uuid.UUID, snr string) PostgraduateGroupFields {
+	return PostgraduateGroupFields{departmentID: departmentID, snr: strings.TrimSpace(snr)}
+}
+
+func (p PostgraduateGroupFields) DepartmentID() uuid.UUID {
+	return p.departmentID
+}
+
+func (p PostgraduateGroupFields) Snr() string {
+	return p.snr
+}
+
+// GroupData состояние группы. Заполнен ровно один из блоков: postgraduate у GroupTypePostgraduate,
+// student у остальных типов. У аспирантов specializationID указывает на программу (ИИС, СУО, ...).
+// yearOfEnrollment всегда четыре цифры (2021)
+type GroupData struct {
 	specializationID uuid.UUID
 	yearOfEnrollment int
-	sequenceNumber   int
 	groupType        GroupType
+	student          *StudentGroupFields
+	postgraduate     *PostgraduateGroupFields
 	deletedAt        *time.Time
 }
 
-func NewGroup(id uuid.UUID, facultyID uuid.UUID, specializationID uuid.UUID, yearOfEnrollment int, sequenceNumber int, groupType GroupType, deletedAt *time.Time) *Group {
-	return &Group{id: id, facultyID: facultyID, specializationID: specializationID, yearOfEnrollment: yearOfEnrollment, sequenceNumber: sequenceNumber, groupType: groupType, deletedAt: deletedAt}
+// NewStudentGroupData группа студентов; groupType не должен быть GroupTypePostgraduate
+func NewStudentGroupData(specializationID uuid.UUID, yearOfEnrollment int, groupType GroupType, fields StudentGroupFields, deletedAt *time.Time) (GroupData, error) {
+	if groupType == GroupTypePostgraduate {
+		return GroupData{}, ErrUnexpectedGroupType
+	}
+	return GroupData{specializationID: specializationID, yearOfEnrollment: yearOfEnrollment, groupType: groupType, student: &fields, deletedAt: copyPtr(deletedAt)}, nil
 }
 
-func (g *Group) SetId(id uuid.UUID) {
-	g.id = id
+// NewPostgraduateGroupData группа аспирантов, тип GroupTypePostgraduate
+func NewPostgraduateGroupData(specializationID uuid.UUID, yearOfEnrollment int, fields PostgraduateGroupFields, deletedAt *time.Time) GroupData {
+	return GroupData{specializationID: specializationID, yearOfEnrollment: yearOfEnrollment, groupType: GroupTypePostgraduate, postgraduate: &fields, deletedAt: copyPtr(deletedAt)}
 }
 
-func (g *Group) SetSpecializationID(specializationID uuid.UUID) {
-	g.specializationID = specializationID
-}
-
-func (g *Group) FacultyID() uuid.UUID {
-	return g.facultyID
-}
-
-func (g *Group) SetFacultyID(facultyID uuid.UUID) {
-	g.facultyID = facultyID
-}
-
-func (g *Group) Id() uuid.UUID {
-	return g.id
-}
-
-func (g *Group) SpecializationID() uuid.UUID {
+func (g GroupData) SpecializationID() uuid.UUID {
 	return g.specializationID
 }
 
-func (g *Group) SetSpecialization(specializationID uuid.UUID) {
-	g.specializationID = specializationID
-}
-
-func (g *Group) YearOfEnrollment() int {
+func (g GroupData) YearOfEnrollment() int {
 	return g.yearOfEnrollment
 }
 
-func (g *Group) SetYearOfEnrollment(yearOfEnrollment int) {
-	g.yearOfEnrollment = yearOfEnrollment
-}
-
-func (g *Group) SequenceNumber() int {
-	return g.sequenceNumber
-}
-
-func (g *Group) SetSequenceNumber(sequenceNumber int) {
-	g.sequenceNumber = sequenceNumber
-}
-
-func (g *Group) GroupType() GroupType {
+func (g GroupData) GroupType() GroupType {
 	return g.groupType
 }
 
-func (g *Group) SetGroupType(groupType GroupType) {
-	g.groupType = groupType
+// Student поля студенческой группы; false у аспирантов
+func (g GroupData) Student() (StudentGroupFields, bool) {
+	if g.student == nil {
+		return StudentGroupFields{}, false
+	}
+	return *g.student, true
 }
 
-func (g *Group) DeletedAt() *time.Time {
-	return g.deletedAt
+// Postgraduate поля группы аспирантов; false у студентов
+func (g GroupData) Postgraduate() (PostgraduateGroupFields, bool) {
+	if g.postgraduate == nil {
+		return PostgraduateGroupFields{}, false
+	}
+	return *g.postgraduate, true
 }
 
-func (g *Group) SetDeletedAt(deletedAt *time.Time) {
-	g.deletedAt = deletedAt
+func (g GroupData) DeletedAt() *time.Time {
+	return copyPtr(g.deletedAt)
 }
 
-// GroupAction модель изменения группы. Получается только из репозитория, append-only
-type GroupAction struct {
-	id                  uuid.UUID
-	actorName           string
-	revertsActionID     *uuid.UUID
-	groupId             uuid.UUID
-	newFacultyId        uuid.UUID
-	newSpecialization   string
-	newYearOfEnrollment int
-	newSequenceNumber   int
-	newGroupType        GroupType
-	newStudentsAmount   int
-	newDeletedAt        *time.Time
+func (g *GroupData) SetDeletedAt(deletedAt *time.Time) {
+	g.deletedAt = copyPtr(deletedAt)
 }
 
-func NewGroupAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID, groupId uuid.UUID, newFacultyId uuid.UUID, newSpecialization string, newYearOfEnrollment int, newSequenceNumber int, newGroupType GroupType, newStudentsAmount int, newDeletedAt *time.Time) *GroupAction {
-	return &GroupAction{id: id, actorName: actorName, revertsActionID: revertsActionID, groupId: groupId, newFacultyId: newFacultyId, newSpecialization: newSpecialization, newYearOfEnrollment: newYearOfEnrollment, newSequenceNumber: newSequenceNumber, newGroupType: newGroupType, newStudentsAmount: newStudentsAmount, newDeletedAt: newDeletedAt}
+// Group студенческая или аспирантская группа
+type Group struct {
+	id uuid.UUID
+	GroupData
 }
 
-func (g GroupAction) NewDeletedAt() *time.Time {
-	return g.newDeletedAt
+func NewGroup(id uuid.UUID, data GroupData) *Group {
+	return &Group{id: id, GroupData: data}
 }
 
-func (g GroupAction) NewStudentsAmount() int {
-	return g.newStudentsAmount
-}
-
-func (g GroupAction) NewGroupType() GroupType {
-	return g.newGroupType
-}
-
-func (g GroupAction) NewSequenceNumber() int {
-	return g.newSequenceNumber
-}
-
-func (g GroupAction) NewYearOfEnrollment() int {
-	return g.newYearOfEnrollment
-}
-
-func (g GroupAction) NewSpecialization() string {
-	return g.newSpecialization
-}
-
-func (g GroupAction) NewFacultyId() uuid.UUID {
-	return g.newFacultyId
-}
-
-func (g GroupAction) GroupId() uuid.UUID {
-	return g.groupId
-}
-
-func (g GroupAction) RevertsActionID() *uuid.UUID {
-	return g.revertsActionID
-}
-
-func (g GroupAction) ActorName() string {
-	return g.actorName
-}
-
-func (g GroupAction) Id() uuid.UUID {
+func (g Group) ID() uuid.UUID {
 	return g.id
+}
+
+func (g *Group) SetID(id uuid.UUID) {
+	g.id = id
+}
+
+func (g Group) Data() GroupData {
+	return g.GroupData
+}
+
+func (g *Group) SetData(data GroupData) {
+	g.GroupData = data
 }

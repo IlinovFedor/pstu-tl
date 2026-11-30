@@ -1,122 +1,58 @@
 package models
 
 import (
-	"fmt"
+	"maps"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"uuid"
 )
 
-// RecordType тип занятия (лекция, практика, ...)
+// RecordType вид нагрузки, одна колонка часов РНК
 type RecordType int
 
 const (
-	RecordTypeLecture  RecordType = iota // Лек
-	RecordTypePractice                   // Пр
-	RecordTypeLab                        // Лаб
-	RecordTypeKsr                        // КСР
-
-	RecordTypeCourseProject // КП
-	RecordTypeCourseWork    // КР
-	RecordTypeControlWork   // КонтрРаб
-
-	RecordTypePass       // Зач
-	RecordTypeGradedPass // ДифЗач
-	RecordTypeExam       // Экз
-	RecordTypeStateExam  // ГосЭкз
-	RecordTypeGek        // ГЭК
-
-	RecordTypeThesisSupervision // РукВКР
-	RecordTypeReviewing         // Рец
-
-	RecordTypeStudyPractice      // УчПр
-	RecordTypeWorkPractice       // ПрПр
-	RecordTypePreDiplomaPractice // ПредПр
+	RecordTypeLecture            RecordType = iota // лекций
+	RecordTypePractice                             // практик
+	RecordTypeKsr                                  // КСР
+	RecordTypeLab                                  // лаборат.
+	RecordTypeExam                                 // экзамены
+	RecordTypePass                                 // зачеты
+	RecordTypeCourseWork                           // КР и КП
+	RecordTypeControlWork                          // контр. раб.
+	RecordTypeStudyPractice                        // уч. прак.
+	RecordTypeThesis                               // ВКР
+	RecordTypeGek                                  // ГЭК
+	RecordTypeThesisReview                         // рец. ВКР
+	RecordTypeResearchWork                         // НКР
+	RecordTypeResearchWorkReview                   // рец. НКР
 )
 
-func NewRecordType(name string) (RecordType, error) {
-	name = strings.ToLower(name)
-	name = strings.TrimSpace(name)
-	switch name {
-	case "лек":
-		return RecordTypeLecture, nil
-	case "пр":
-		return RecordTypePractice, nil
-	case "лаб":
-		return RecordTypeLab, nil
-	case "кср":
-		return RecordTypeKsr, nil
-	case "кп":
-		return RecordTypeCourseProject, nil
-	case "кр":
-		return RecordTypeCourseWork, nil
-	case "контрраб":
-		return RecordTypeControlWork, nil
-	case "зач":
-		return RecordTypePass, nil
-	case "дифзач":
-		return RecordTypeGradedPass, nil
-	case "экз":
-		return RecordTypeExam, nil
-	case "госэкз":
-		return RecordTypeStateExam, nil
-	case "гэк":
-		return RecordTypeGek, nil
-	case "руквкр":
-		return RecordTypeThesisSupervision, nil
-	case "рец":
-		return RecordTypeReviewing, nil
-	case "учпр":
-		return RecordTypeStudyPractice, nil
-	case "прпр":
-		return RecordTypeWorkPractice, nil
-	case "предпр":
-		return RecordTypePreDiplomaPractice, nil
-	default:
-		return 0, ErrUnexpectedRecordType
-	}
+// RecordTypes все виды нагрузки в порядке колонок РНК
+var RecordTypes = []RecordType{
+	RecordTypeLecture, RecordTypePractice, RecordTypeKsr, RecordTypeLab, RecordTypeExam, RecordTypePass,
+	RecordTypeCourseWork, RecordTypeControlWork, RecordTypeStudyPractice, RecordTypeThesis, RecordTypeGek,
+	RecordTypeThesisReview, RecordTypeResearchWork, RecordTypeResearchWorkReview,
 }
 
-func (r RecordType) String() (string, error) {
-	switch r {
-	case RecordTypeLecture:
-		return "лек", nil
-	case RecordTypePractice:
-		return "пр", nil
-	case RecordTypeLab:
-		return "лаб", nil
-	case RecordTypeKsr:
-		return "кср", nil
-	case RecordTypeCourseProject:
-		return "кп", nil
-	case RecordTypeCourseWork:
-		return "кр", nil
-	case RecordTypeControlWork:
-		return "контрраб", nil
-	case RecordTypePass:
-		return "зач", nil
-	case RecordTypeGradedPass:
-		return "дифзач", nil
-	case RecordTypeExam:
-		return "экз", nil
-	case RecordTypeStateExam:
-		return "госэкз", nil
-	case RecordTypeGek:
-		return "гэк", nil
-	case RecordTypeThesisSupervision:
-		return "руквкр", nil
-	case RecordTypeReviewing:
-		return "рец", nil
-	case RecordTypeStudyPractice:
-		return "учпр", nil
-	case RecordTypeWorkPractice:
-		return "прпр", nil
-	case RecordTypePreDiplomaPractice:
-		return "предпр", nil
-	default:
-		return "", ErrUnexpectedRecordType
-	}
-}
+// WorkType значение колонки «Тип» РНК. Сокращения не расшифровываются
+type WorkType int
+
+const (
+	WorkTypeNone         WorkType = iota // пусто
+	WorkTypeDisciplines                  // Дисциплины (модули)
+	WorkTypeDisciplinesV                 // Дисциплины (модули)в
+	WorkTypeP                            // П
+	WorkTypePV                           // Пв
+	WorkTypeMiEN                         // МиЕН
+	WorkTypeMiENV                        // МиЕНв
+	WorkTypePiNIR                        // ПиНИР
+	WorkTypeM                            // М
+	WorkTypeU                            // У
+	WorkTypeResearch                     // Научные исследования
+	WorkTypePractices                    // Практики
+)
 
 // SubgroupType тип подгруппы: 0 - обе, 1 - первая, 2 - вторая
 type SubgroupType int
@@ -127,25 +63,25 @@ const (
 	SubgroupTypeSecond
 )
 
-// GroupsSubgroups пара группа - номер подгруппы
-type GroupsSubgroups struct {
-	subgroupId             uuid.UUID
-	subgroupSequenceNumber SubgroupType
+// GroupSubgroup пара группа - номер подгруппы
+type GroupSubgroup struct {
+	groupID  uuid.UUID
+	subgroup SubgroupType
 }
 
-func NewGroupsSubgroups(groupID uuid.UUID, subgroup SubgroupType) GroupsSubgroups {
-	return GroupsSubgroups{subgroupId: groupID, subgroupSequenceNumber: subgroup}
+func NewGroupSubgroup(groupID uuid.UUID, subgroup SubgroupType) GroupSubgroup {
+	return GroupSubgroup{groupID: groupID, subgroup: subgroup}
 }
 
-func (g GroupsSubgroups) GroupID() uuid.UUID {
-	return g.subgroupId
+func (g GroupSubgroup) GroupID() uuid.UUID {
+	return g.groupID
 }
 
-func (g GroupsSubgroups) Subgroup() SubgroupType {
-	return g.subgroupSequenceNumber
+func (g GroupSubgroup) Subgroup() SubgroupType {
+	return g.subgroup
 }
 
-// Term семестр. Строковое представление совпадает с названием листа в xlsx
+// Term семестр
 type Term int
 
 const (
@@ -153,172 +89,278 @@ const (
 	TermSecond
 )
 
-func NewTermFromString(s string) (Term, error) {
-	s = strings.ToLower(s)
-	s = strings.TrimSpace(s)
-	switch s {
-	case "осенний семестр":
-		return TermFirst, nil
-	case "весенний семестр":
-		return TermSecond, nil
+type number interface{ ~int | ~float64 }
+
+// BudgetContract пара значений бюджет + контракт (студенты, ставки, почасовые часы)
+type BudgetContract[T number] struct {
+	budget   T
+	contract T
+}
+
+func NewBudgetContract[T number](budget, contract T) BudgetContract[T] {
+	return BudgetContract[T]{budget: budget, contract: contract}
+}
+
+func (b BudgetContract[T]) Budget() T {
+	return b.budget
+}
+
+func (b BudgetContract[T]) Contract() T {
+	return b.contract
+}
+
+func (b BudgetContract[T]) Total() T {
+	return b.budget + b.contract
+}
+
+func (b BudgetContract[T]) Add(o BudgetContract[T]) BudgetContract[T] {
+	return BudgetContract[T]{budget: b.budget + o.budget, contract: b.contract + o.contract}
+}
+
+// addOptional складывает необязательные значения: nil считается нулём, но с обеих сторон nil остаётся nil
+func addOptional[T any](a, b *T, add func(T, T) T) *T {
+	var zero T
+	switch {
+	case a == nil && b == nil:
+		return nil
+	case a == nil:
+		v := add(zero, *b)
+		return &v
+	case b == nil:
+		v := add(*a, zero)
+		return &v
 	default:
-		return 0, ErrUnexpectedTerm
+		v := add(*a, *b)
+		return &v
 	}
 }
 
-func (t Term) String() string {
-	switch t {
-	case TermFirst:
-		return "Осенний семестр"
-	case TermSecond:
-		return "Весенний семестр"
-	default:
-		return fmt.Sprintf("Term(%d)", int(t))
+// Plan план строки РНК: студенты, часы по видам и ставки. В приросте все значения со знаком
+type Plan struct {
+	students    BudgetContract[int]
+	hours       map[RecordType]int       // только ненулевые
+	rates       *BudgetContract[float64] // nil в почасовом фонде и у заочников с рублями
+	hourlyHours *BudgetContract[int]     // только «ИГА (почасовой фонд)»
+	costRub     *int                     // прирост заочников с рублями
+}
+
+// NewPlan копирует hours и отбрасывает нулевые часы
+func NewPlan(students BudgetContract[int], hours map[RecordType]int, rates *BudgetContract[float64], hourlyHours *BudgetContract[int], costRub *int) Plan {
+	h := make(map[RecordType]int, len(hours))
+	for t, v := range hours {
+		if v != 0 {
+			h[t] = v
+		}
+	}
+	return Plan{students: students, hours: h, rates: copyPtr(rates), hourlyHours: copyPtr(hourlyHours), costRub: copyPtr(costRub)}
+}
+
+func copyPtr[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
+
+func (p Plan) Students() BudgetContract[int] {
+	return p.students
+}
+
+// Hours копия ненулевых часов по видам
+func (p Plan) Hours() map[RecordType]int {
+	return maps.Clone(p.hours)
+}
+
+// HoursOf часы одного вида, 0 если их нет
+func (p Plan) HoursOf(t RecordType) int {
+	return p.hours[t]
+}
+
+// TotalHours сумма часов всех видов (колонка «Итого»)
+func (p Plan) TotalHours() int {
+	var total int
+	for _, v := range p.hours {
+		total += v
+	}
+	return total
+}
+
+func (p Plan) Rates() *BudgetContract[float64] {
+	return copyPtr(p.rates)
+}
+
+func (p Plan) HourlyHours() *BudgetContract[int] {
+	return copyPtr(p.hourlyHours)
+}
+
+func (p Plan) CostRub() *int {
+	return copyPtr(p.costRub)
+}
+
+// Add складывает планы (доп. нагрузка): студенты, часы, ставки, почасовые часы и рубли
+func (p Plan) Add(o Plan) Plan {
+	hours := maps.Clone(p.hours)
+	if hours == nil {
+		hours = map[RecordType]int{}
+	}
+	for t, v := range o.hours {
+		hours[t] += v
+		if hours[t] == 0 {
+			delete(hours, t)
+		}
+	}
+	return Plan{
+		students:    p.students.Add(o.students),
+		hours:       hours,
+		rates:       addOptional(p.rates, o.rates, BudgetContract[float64].Add),
+		hourlyHours: addOptional(p.hourlyHours, o.hourlyHours, BudgetContract[int].Add),
+		costRub:     addOptional(p.costRub, o.costRub, func(a, b int) int { return a + b }),
 	}
 }
 
-// TeacherHours тройка: айди преподавателя - количество часов - является ли доп нагрузкой
-type TeacherHours struct {
-	teacherId uuid.UUID
-	hours     int
-	isExtra   bool
+// NegativeHours виды, часы которых ниже нуля, в порядке RecordTypes. Пусто, если таких нет
+func (p Plan) NegativeHours() []RecordType {
+	var res []RecordType
+	for _, t := range RecordTypes {
+		if p.hours[t] < 0 {
+			res = append(res, t)
+		}
+	}
+	return res
 }
 
-// Record базовая модель дисциплины
-type Record struct {
-	id             uuid.UUID
-	importFileID   uuid.UUID
-	groups         []GroupsSubgroups
-	studentsAmount int
-	disciplineId   uuid.UUID
-	term           Term
-	recordType     RecordType
-	goalHours      int
-	teachersHours  []TeacherHours
-	isError        bool
-	deletedAt      *time.Time
+// Equal точное сравнение планов
+func (p Plan) Equal(o Plan) bool {
+	return p.students == o.students &&
+		maps.Equal(p.hours, o.hours) &&
+		equalPtr(p.rates, o.rates) &&
+		equalPtr(p.hourlyHours, o.hourlyHours) &&
+		equalPtr(p.costRub, o.costRub)
 }
 
-func (r *Record) StudentsAmount() int {
-	return r.studentsAmount
+func equalPtr[T comparable](a, b *T) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
-func (r *Record) SetStudentsAmount(studentsAmount int) {
-	r.studentsAmount = studentsAmount
+// RecordData состояние строки РНК
+type RecordData struct {
+	term         Term
+	disciplineID uuid.UUID
+	groups       []GroupSubgroup // из РНК подгруппа всегда Both
+	workType     WorkType
+	laborHours   int
+	plan         Plan
+	deletedAt    *time.Time
 }
 
-func NewRecord(id uuid.UUID, importFileID uuid.UUID, groups []GroupsSubgroups, studentsAmount int, disciplineId uuid.UUID, term Term, recordType RecordType, goalHours int, teachersHours []TeacherHours, isError bool, deletedAt *time.Time) *Record {
-	return &Record{id: id, importFileID: importFileID, groups: groups, studentsAmount: studentsAmount, disciplineId: disciplineId, term: term, recordType: recordType, goalHours: goalHours, teachersHours: teachersHours, isError: isError, deletedAt: deletedAt}
+func NewRecordData(term Term, disciplineID uuid.UUID, groups []GroupSubgroup, workType WorkType, laborHours int, plan Plan, deletedAt *time.Time) RecordData {
+	return RecordData{
+		term:         term,
+		disciplineID: disciplineID,
+		groups:       slices.Clone(groups),
+		workType:     workType,
+		laborHours:   laborHours,
+		plan:         plan,
+		deletedAt:    copyPtr(deletedAt),
+	}
 }
 
-func (r *Record) SetId(id uuid.UUID) {
-	r.id = id
-}
-
-func (r *Record) SetDisciplineId(disciplineId uuid.UUID) {
-	r.disciplineId = disciplineId
-}
-
-func (r *Record) SetGroups(groups []GroupsSubgroups) {
-	r.groups = groups
-}
-
-func (r *Record) SetIsError(isError bool) {
-	r.isError = isError
-}
-
-func (r *Record) SetTeachers(teachersHours []TeacherHours) {
-	r.teachersHours = teachersHours
-}
-
-func (r Record) Id() uuid.UUID {
-	return r.id
-}
-
-func (r Record) ImportFileID() uuid.UUID {
-	return r.importFileID
-}
-
-func (r Record) Groups() []GroupsSubgroups {
-	return r.groups
-}
-
-func (r Record) DisciplineId() uuid.UUID {
-	return r.disciplineId
-}
-
-func (r Record) Term() Term {
+func (r RecordData) Term() Term {
 	return r.term
 }
 
-func (r Record) RecordType() RecordType {
-	return r.recordType
+func (r RecordData) DisciplineID() uuid.UUID {
+	return r.disciplineID
 }
 
-func (r Record) GoalHours() int {
-	return r.goalHours
+func (r RecordData) Groups() []GroupSubgroup {
+	return slices.Clone(r.groups)
 }
 
-func (r Record) CurrentHours() int {
-	var currentHours int
-	for _, teacher := range r.teachersHours {
-		currentHours += teacher.hours
+func (r RecordData) WorkType() WorkType {
+	return r.workType
+}
+
+func (r RecordData) LaborHours() int {
+	return r.laborHours
+}
+
+func (r RecordData) Plan() Plan {
+	return r.plan
+}
+
+func (r RecordData) DeletedAt() *time.Time {
+	return copyPtr(r.deletedAt)
+}
+
+func (r *RecordData) SetPlan(plan Plan) {
+	r.plan = plan
+}
+
+func (r *RecordData) SetDeletedAt(deletedAt *time.Time) {
+	r.deletedAt = copyPtr(deletedAt)
+}
+
+// RecordKey ключ записи: семестр + дисциплина + набор групп + тип + труд.
+// Уникален в учебном году среди живых и удалённых записей; год в ключ не входит. Студенты не входят:
+// они меняются (прирост, новая версия РНК), а запись остаётся той же
+type RecordKey struct {
+	term         Term
+	disciplineID uuid.UUID
+	groups       string // отсортированные пары группа/подгруппа без повторов
+	workType     WorkType
+	laborHours   int
+}
+
+// Key ключ записи. Сравнимый, годится ключом map
+func (r RecordData) Key() RecordKey {
+	parts := make([]string, 0, len(r.groups))
+	for _, g := range r.groups {
+		parts = append(parts, g.GroupID().String()+"/"+strconv.Itoa(int(g.Subgroup())))
 	}
-	return currentHours
+	slices.Sort(parts)
+	parts = slices.Compact(parts)
+	return RecordKey{
+		term:         r.term,
+		disciplineID: r.disciplineID,
+		groups:       strings.Join(parts, ","),
+		workType:     r.workType,
+		laborHours:   r.laborHours,
+	}
 }
 
-func (r Record) Teachers() []TeacherHours {
-	return r.teachersHours
+// Record строка РНК в учебном году
+type Record struct {
+	id     uuid.UUID
+	yearID uuid.UUID
+	RecordData
 }
 
-func (r Record) IsError() bool {
-	return r.isError
+func NewRecord(id uuid.UUID, yearID uuid.UUID, data RecordData) *Record {
+	return &Record{id: id, yearID: yearID, RecordData: data}
 }
 
-// RecordAction модель изменения записи. Получается только из репозитория, append-only
-type RecordAction struct {
-	id              uuid.UUID
-	actorName       string
-	revertsActionID *uuid.UUID
-	recordId        uuid.UUID
-	teacherId       uuid.UUID
-	newHours        *int
-	newIsExtra      bool
-	newDeletedAt    *time.Time
-}
-
-func (r RecordAction) Id() uuid.UUID {
+func (r Record) ID() uuid.UUID {
 	return r.id
 }
 
-func (r RecordAction) ActorName() string {
-	return r.actorName
+func (r *Record) SetID(id uuid.UUID) {
+	r.id = id
 }
 
-func (r RecordAction) RevertsActionID() *uuid.UUID {
-	return r.revertsActionID
+func (r Record) YearID() uuid.UUID {
+	return r.yearID
 }
 
-func (r RecordAction) RecordId() uuid.UUID {
-	return r.recordId
+// Data текущее состояние записи
+func (r Record) Data() RecordData {
+	return r.RecordData
 }
 
-func (r RecordAction) TeacherId() uuid.UUID {
-	return r.teacherId
-}
-
-func (r RecordAction) NewHours() *int {
-	return r.newHours
-}
-
-func (r RecordAction) NewIsExtra() bool {
-	return r.newIsExtra
-}
-
-func (r RecordAction) NewDeletedAt() *time.Time {
-	return r.newDeletedAt
-}
-
-func NewRecordAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID, recordId uuid.UUID, teacherId uuid.UUID, newHours *int, newIsExtra bool, newDeletedAt *time.Time) *RecordAction {
-	return &RecordAction{id: id, actorName: actorName, revertsActionID: revertsActionID, recordId: recordId, teacherId: teacherId, newHours: newHours, newIsExtra: newIsExtra, newDeletedAt: newDeletedAt}
+func (r *Record) SetData(data RecordData) {
+	r.RecordData = data
 }

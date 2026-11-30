@@ -5,60 +5,41 @@ import (
 	"uuid"
 )
 
-type FileExport struct {
-	id        uuid.UUID
-	yearName  int
+// FileExportData состояние файла экспорта
+type FileExportData struct {
 	deletedAt *time.Time
 }
 
-func (f *FileExport) SetDeletedAt(deletedAt *time.Time) {
-	f.deletedAt = deletedAt
+func NewFileExportData(deletedAt *time.Time) FileExportData {
+	return FileExportData{deletedAt: copyPtr(deletedAt)}
 }
 
-func (f FileExport) Id() uuid.UUID {
+func (f FileExportData) DeletedAt() *time.Time {
+	return copyPtr(f.deletedAt)
+}
+
+func (f *FileExportData) SetDeletedAt(deletedAt *time.Time) {
+	f.deletedAt = copyPtr(deletedAt)
+}
+
+type FileExport struct {
+	id     uuid.UUID
+	yearID uuid.UUID
+	FileExportData
+}
+
+func NewFileExport(id uuid.UUID, yearID uuid.UUID, data FileExportData) *FileExport {
+	return &FileExport{id: id, yearID: yearID, FileExportData: data}
+}
+
+func (f FileExport) ID() uuid.UUID {
 	return f.id
 }
 
-func (f FileExport) YearName() int {
-	return f.yearName
+func (f FileExport) YearID() uuid.UUID {
+	return f.yearID
 }
 
-func (f FileExport) DeletedAt() *time.Time {
-	return f.deletedAt
-}
-
-func NewFileExport(id uuid.UUID, yearName int, deletedAt *time.Time) *FileExport {
-	return &FileExport{id: id, yearName: yearName, deletedAt: deletedAt}
-}
-
-type FileExportAction struct {
-	id              uuid.UUID
-	actorName       string
-	revertsActionID *uuid.UUID
-	fileID          *uuid.UUID
-	newDeletedAt    *time.Time
-}
-
-func (f FileExportAction) NewDeletedAt() *time.Time {
-	return f.newDeletedAt
-}
-
-func (f FileExportAction) FileExportID() *uuid.UUID {
-	return f.fileID
-}
-
-func (f FileExportAction) RevertsActionID() *uuid.UUID {
-	return f.revertsActionID
-}
-
-func (f FileExportAction) ActorName() string {
-	return f.actorName
-}
-
-func (f FileExportAction) Id() uuid.UUID {
-	return f.id
-}
-
-func NewFileExportAction(id uuid.UUID, actorName string, revertsActionID *uuid.UUID, fileID *uuid.UUID, newDeletedAt *time.Time) *FileExportAction {
-	return &FileExportAction{id: id, actorName: actorName, revertsActionID: revertsActionID, fileID: fileID, newDeletedAt: newDeletedAt}
+func (f FileExport) Data() FileExportData {
+	return f.FileExportData
 }
