@@ -212,6 +212,14 @@ func TestImportFile_LogSets(t *testing.T) {
 	if len(sets) != 1 || sets[0].Kind() != models.LogSetKindImport {
 		t.Fatalf("year feed must have one Import log set, got %+v", sets)
 	}
+	if sets[0].ChangesCount() != 2 {
+		t.Fatalf("import log set must count the file and the record, got %d", sets[0].ChangesCount())
+	}
+	ls, changes, err := e.f.logSets.GetLogSet(e.ctx, sets[0].ID())
+	must(t, err)
+	if ls.ID() != sets[0].ID() || len(changes.FileImports) != 1 || len(changes.Records) != 1 || len(changes.Disciplines) != 0 {
+		t.Fatalf("import changes: %+v", changes)
+	}
 	history, err := e.svc.GetHistory(e.ctx, fi.ID())
 	must(t, err)
 	if len(history) != 1 || history[0].LogSetID() != sets[0].ID() {
@@ -228,6 +236,9 @@ func TestImportFile_LogSets(t *testing.T) {
 	must(t, err)
 	if len(catalogs) != 1 || catalogs[0].Kind() != models.LogSetKindCreate || compareUUID(catalogs[0].ID(), sets[0].ID()) >= 0 {
 		t.Fatalf("catalogs must be one Create log set without year before the import, got %+v", catalogs)
+	}
+	if catalogs[0].ChangesCount() != 4 {
+		t.Fatalf("catalog log set must count faculty, specialization, discipline and group, got %d", catalogs[0].ChangesCount())
 	}
 	for name, n := range map[string]int{
 		"faculties":       len(e.f.faculties.logs),

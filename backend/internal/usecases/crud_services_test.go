@@ -3,6 +3,7 @@ package usecases
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"uuid"
 
@@ -41,10 +42,12 @@ func testRecordData(hours int) models.RecordData {
 	return models.NewRecordData(models.TermFirst, uuid.NewV7(), nil, models.WorkTypeP, hours, plan, nil)
 }
 
-func (e *testEnv) yearLogSets(t *testing.T) []models.LogSet {
+// yearLogSets операции года в порядке создания (лента идёт от новых к старым)
+func (e *testEnv) yearLogSets(t *testing.T) []models.LogSetFeedItem {
 	t.Helper()
 	sets, err := e.logSets.GetLogSets(context.Background(), &e.yearID)
 	must(t, err)
+	slices.Reverse(sets)
 	return sets
 }
 

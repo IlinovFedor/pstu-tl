@@ -35,8 +35,9 @@ type LogStore[D any] interface {
 type LogSetRepository interface {
 	// GetLogSet возвращает models.ErrUnknownLogSet, если операции нет
 	GetLogSet(ctx context.Context, id uuid.UUID) (*models.LogSet, error)
-	// GetLogSetsByYear лента операций по порядку id; yearID nil - правки справочников
-	GetLogSetsByYear(ctx context.Context, yearID *uuid.UUID) ([]models.LogSet, error)
+	// GetLogSetsByYear лента операций от новых к старым (по убыванию id) с числом логов каждой во всех
+	// доменах; yearID nil - правки справочников
+	GetLogSetsByYear(ctx context.Context, yearID *uuid.UUID) ([]models.LogSetFeedItem, error)
 }
 
 // CalculationRepository интерфейс для работы с калькуляциями по преподавателям
