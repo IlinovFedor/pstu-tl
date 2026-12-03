@@ -1,0 +1,51 @@
+get:
+  summary: Получить список корпусов в системе
+  operationId: GetBuildings
+  parameters:
+    - $ref: ../components/parameters/ShowDeleted.yaml
+  tags:
+    - Catalog buildings
+  responses:
+    '200':
+      description: Список всех корпусов в системе
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/BuildingResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+post:
+  summary: Создать корпус
+  operationId: CreateBuilding
+  tags:
+    - Catalog buildings
+  requestBody:
+    description: Данные нового корпуса
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/BuildingRequest.yaml
+  responses:
+    '201':
+      description: Данные нового корпуса
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/BuildingResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

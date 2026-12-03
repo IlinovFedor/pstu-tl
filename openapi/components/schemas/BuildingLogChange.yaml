@@ -1,0 +1,15 @@
+description: Изменение корпуса в одной операции. `entityType = building`
+allOf:
+  - $ref: ./LogChangeBase.yaml
+  - type: object
+    required:
+      - prev
+      - new
+    properties:
+      prev:
+        description: Состояние до операции; `null`, если корпус создан в ней
+        oneOf:
+          - $ref: ./BuildingData.yaml
+          - type: 'null'
+      new:
+        $ref: ./BuildingData.yaml

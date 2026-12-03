@@ -2,7 +2,7 @@ description: |
   Код ошибки. Соответствует ошибкам `models`:
   - `codeBadRequest` - ErrBadRequest (в том числе повторное удаление, восстановление неудалённого, неверный тип группы);
   - `codeUnauthorized`, `codeForbidden` - ErrUnauthorized, ErrForbidden;
-  - `codeUnknownYear`, `codeTeacherNotFound`, `codeUnknownGroup`, `codeUnknownDiscipline`, `codeUnknownFaculty`, `codeUnknownSpecialization`, `codeUnknownDepartment`, `codeUnknownUser`, `codeFileNotFound`, `codeUnknownRecord`, `codeUnknownLogSet` - сущность не найдена (ErrUnknown*, ErrTeacherNotFound, ErrFileNotFound);
+  - `codeUnknownYear`, `codeTeacherNotFound`, `codeUnknownGroup`, `codeUnknownDiscipline`, `codeUnknownFaculty`, `codeUnknownSpecialization`, `codeUnknownDepartment`, `codeUnknownBuilding`, `codeUnknownClassroom`, `codeUnknownUser`, `codeFileNotFound`, `codeUnknownRecord`, `codeUnknownLogSet` - сущность не найдена (ErrUnknown*, ErrTeacherNotFound, ErrFileNotFound);
   - `codeCannotRevert` - ErrCannotRevert;
   - `codeDuplicateFileName`, `codeDuplicateFileData` - ErrDuplicateFileName, ErrDuplicateFileData;
   - `codeInvalidFileData` - ErrInvalidFileData (файл не читается как РНК или в нём нет строк);
@@ -21,6 +21,8 @@ enum:
   - codeUnknownFaculty
   - codeUnknownSpecialization
   - codeUnknownDepartment
+  - codeUnknownBuilding
+  - codeUnknownClassroom
   - codeUnknownUser
   - codeFileNotFound
   - codeUnknownRecord

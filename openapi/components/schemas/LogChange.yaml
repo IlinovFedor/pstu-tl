@@ -2,6 +2,8 @@ description: Изменение одной сущности в операции,
 oneOf:
   - $ref: ./FacultyLogChange.yaml
   - $ref: ./DepartmentLogChange.yaml
+  - $ref: ./BuildingLogChange.yaml
+  - $ref: ./ClassroomLogChange.yaml
   - $ref: ./DisciplineLogChange.yaml
   - $ref: ./SpecializationLogChange.yaml
   - $ref: ./TeacherLogChange.yaml
@@ -16,6 +18,8 @@ discriminator:
   mapping:
     faculty: ./FacultyLogChange.yaml
     department: ./DepartmentLogChange.yaml
+    building: ./BuildingLogChange.yaml
+    classroom: ./ClassroomLogChange.yaml
     discipline: ./DisciplineLogChange.yaml
     specialization: ./SpecializationLogChange.yaml
     teacher: ./TeacherLogChange.yaml

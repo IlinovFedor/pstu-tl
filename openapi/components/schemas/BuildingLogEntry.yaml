@@ -1,0 +1,4 @@
+description: Изменение корпуса в одной операции, для истории сущности
+allOf:
+  - $ref: ./LogEntryBase.yaml
+  - $ref: ./BuildingLogChange.yaml
