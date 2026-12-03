@@ -13,6 +13,7 @@ const (
 	TeacherJobDepartmentHead
 	TeacherJobProfessor
 	TeacherJobSeniorLecturer
+	TeacherJobDean
 )
 
 type TeacherWage float32
@@ -25,14 +26,15 @@ const (
 
 // TeacherData состояние преподавателя
 type TeacherData struct {
-	name      string
-	job       TeacherJob
-	wage      TeacherWage
-	deletedAt *time.Time
+	name         string
+	departmentID uuid.UUID
+	job          TeacherJob
+	wage         TeacherWage
+	deletedAt    *time.Time
 }
 
-func NewTeacherData(name string, job TeacherJob, wage TeacherWage, deletedAt *time.Time) TeacherData {
-	return TeacherData{name: normalizeName(name), job: job, wage: wage, deletedAt: copyPtr(deletedAt)}
+func NewTeacherData(name string, departmentID uuid.UUID, job TeacherJob, wage TeacherWage, deletedAt *time.Time) TeacherData {
+	return TeacherData{name: normalizeName(name), departmentID: departmentID, job: job, wage: wage, deletedAt: copyPtr(deletedAt)}
 }
 
 func (t TeacherData) Name() string {
@@ -41,6 +43,14 @@ func (t TeacherData) Name() string {
 
 func (t *TeacherData) SetName(name string) {
 	t.name = normalizeName(name)
+}
+
+func (t TeacherData) DepartmentID() uuid.UUID {
+	return t.departmentID
+}
+
+func (t *TeacherData) SetDepartmentID(departmentID uuid.UUID) {
+	t.departmentID = departmentID
 }
 
 func (t TeacherData) Job() TeacherJob {

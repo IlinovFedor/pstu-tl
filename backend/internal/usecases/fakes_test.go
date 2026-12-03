@@ -276,7 +276,7 @@ func (f *fakeTeacherRepo) GetTeachersByIDs(_ context.Context, ids []uuid.UUID, _
 // seed преподаватель без LogSet, как будто он уже был
 func (f *fakeTeacherRepo) seed() uuid.UUID {
 	id := uuid.NewV7()
-	f.rows[id] = models.NewTeacherData("преподаватель", models.TeacherJobAssistant, models.WageFull, nil)
+	f.rows[id] = models.NewTeacherData("преподаватель", uuid.NewV7(), models.TeacherJobAssistant, models.WageFull, nil)
 	return id
 }
 
@@ -297,6 +297,13 @@ type fakeDepartmentRepo struct {
 
 func (f *fakeDepartmentRepo) InsertDepartment(ctx context.Context, d *models.Department) error {
 	return f.insert(ctx, d.ID(), d.Data())
+}
+
+// seed кафедра без LogSet, как будто она уже была
+func (f *fakeDepartmentRepo) seed() uuid.UUID {
+	id := uuid.NewV7()
+	f.rows[id] = models.NewDepartmentData("кафедра", nil)
+	return id
 }
 
 func (f *fakeDepartmentRepo) GetDepartment(_ context.Context, id uuid.UUID) (*models.Department, error) {

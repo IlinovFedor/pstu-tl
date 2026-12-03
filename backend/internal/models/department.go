@@ -5,7 +5,7 @@ import (
 	"uuid"
 )
 
-// DepartmentData состояние кафедры (аспирантура)
+// DepartmentData состояние кафедры: кафедра преподавателя и группы аспирантов
 type DepartmentData struct {
 	namedData
 }

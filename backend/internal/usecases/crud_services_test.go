@@ -250,7 +250,7 @@ func TestRecord_TeachersBatchRevert(t *testing.T) {
 	}
 
 	// удалённый преподаватель разрешён
-	must(t, NewTeacherService(e.f.tx, e.f.teachers).DeleteTeacher(ctx, teacher))
+	must(t, NewTeacherService(e.f.tx, e.f.teachers, e.f.departments).DeleteTeacher(ctx, teacher))
 	if _, err := e.records.UpdateRecord(ctx, r1.ID(), withTeachers(r1, false, models.NewTeacherHours(teacher, 1, true))); err != nil {
 		t.Fatalf("deleted teacher must be allowed: %v", err)
 	}
@@ -341,10 +341,17 @@ func TestFile_RevertRedirects(t *testing.T) {
 func TestCatalogs_LogSetsWithoutYear(t *testing.T) {
 	ctx := context.Background()
 	e := newTestEnv()
-	ts := NewTeacherService(e.f.tx, e.f.teachers)
-	teacher, err := ts.CreateTeacher(ctx, " Иванов ", models.TeacherJobAssistant, models.WageFull)
+	ts := NewTeacherService(e.f.tx, e.f.teachers, e.f.departments)
+	dep := e.f.departments.seed()
+	if _, err := ts.CreateTeacher(ctx, "Иванов", uuid.NewV7(), models.TeacherJobAssistant, models.WageFull); !errors.Is(err, models.ErrUnknownDepartment) {
+		t.Fatalf("create with unknown department: %v", err)
+	}
+	teacher, err := ts.CreateTeacher(ctx, " Иванов ", dep, models.TeacherJobAssistant, models.WageFull)
 	must(t, err)
-	_, err = ts.UpdateTeacher(ctx, teacher.ID(), "петров", models.TeacherJobAssistant, models.WageHalf)
+	if _, err := ts.UpdateTeacher(ctx, teacher.ID(), "петров", uuid.NewV7(), models.TeacherJobAssistant, models.WageHalf); !errors.Is(err, models.ErrUnknownDepartment) {
+		t.Fatalf("update with unknown department: %v", err)
+	}
+	_, err = ts.UpdateTeacher(ctx, teacher.ID(), "петров", dep, models.TeacherJobAssistant, models.WageHalf)
 	must(t, err)
 	must(t, ts.DeleteTeacher(ctx, teacher.ID()))
 	if err := ts.DeleteTeacher(ctx, teacher.ID()); !errors.Is(err, models.ErrBadRequest) {

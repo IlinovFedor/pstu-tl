@@ -29,6 +29,7 @@ get:
       $ref: ../components/responses/InternalServerError.yaml
 put:
   summary: Изменить данные преподавателя
+  description: Кафедра, которой нет, - 404 `codeUnknownDepartment`; удалённая кафедра допустима
   operationId: UpdateTeacher
   tags:
     - Catalog teachers
