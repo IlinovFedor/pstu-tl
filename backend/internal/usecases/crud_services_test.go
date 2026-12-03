@@ -366,7 +366,7 @@ func TestCatalogs_LogSetsWithoutYear(t *testing.T) {
 	_, err = e.logSets.Revert(ctx, catalog[1].ID())
 	must(t, err)
 	got, _ := ts.GetTeacher(ctx, teacher.ID())
-	if got.Name() != "иванов" || got.Wage() != models.WageFull || got.DeletedAt() != nil {
+	if got.Name() != "Иванов" || got.Wage() != models.WageFull || got.DeletedAt() != nil {
 		t.Fatalf("revert must put prev: %+v", got.Data())
 	}
 	h, _ := ts.GetHistory(ctx, teacher.ID())
@@ -423,10 +423,10 @@ func TestBuildingAndClassroomServices(t *testing.T) {
 	ctx := context.Background()
 	e := newTestEnv()
 	bs := NewBuildingService(e.f.tx, e.f.buildings)
-	b, err := bs.CreateBuilding(ctx, "  Главный ")
+	b, err := bs.CreateBuilding(ctx, "  Главный   корпус ")
 	must(t, err)
-	if b.Name() != "главный" {
-		t.Fatalf("building name must be normalized: %q", b.Name())
+	if b.Name() != "Главный корпус" {
+		t.Fatalf("building name must be trimmed with case kept: %q", b.Name())
 	}
 	b2, err := bs.CreateBuilding(ctx, "Второй")
 	must(t, err)

@@ -16,9 +16,10 @@ func newNamedData(name string, deletedAt *time.Time) namedData {
 	return namedData{name: normalizeName(name), deletedAt: copyPtr(deletedAt)}
 }
 
-// normalizeName имена справочников хранятся в нижнем регистре без пробелов по краям
+// normalizeName имя без пробелов по краям, пробелы внутри схлопнуты. Регистр сохраняется: без учёта регистра
+// имена сравнивает БД (коллация ci, ADR 0002)
 func normalizeName(name string) string {
-	return strings.TrimSpace(strings.ToLower(name))
+	return strings.Join(strings.Fields(name), " ")
 }
 
 func (d namedData) Name() string {

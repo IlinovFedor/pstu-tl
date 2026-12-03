@@ -31,6 +31,7 @@ func newBook(t *testing.T) *book {
 	b.row(sheetDepartments, 1, "A", "АТ", "Кафедра1", "Асс. Иванов И. И.", "Декан Петров П. П.", "Вакансия 1")
 	b.row(sheetDepartments, 2, "A", "ТЕСТ", "Кафедра2", "Доц. Сидоров С. С.", "Зав. каф. Кузнецов К. К.",
 		"Ст. пр. Смирнов А. Б.", "Вакансия В.")
+	b.row(sheetDepartments, 3, "A", "ПУСТ", "Кафедра3", "Вакансия 2")
 	// листы 1С с GUID: парсер их не открывает
 	b.sheet("КорпусPKMap")
 	b.row("КорпусPKMap", 1, "A", "гл.", "КорпусPK1", "{05103526-c36c-44bd-bced-bcc9fc2d03c4}")
@@ -168,6 +169,70 @@ func TestParse_Catalogs(t *testing.T) {
 	}
 	if !reflect.DeepEqual(file.Teachers, teachers) {
 		t.Fatalf("teachers: %+v", file.Teachers)
+	}
+	// кафедра с одними вакансиями тоже
+	if want := []string{"АТ", "ТЕСТ", "ПУСТ"}; !reflect.DeepEqual(file.Departments, want) {
+		t.Fatalf("departments: %+v", file.Departments)
+	}
+
+	// справочники строк в порядке появления, без повторов
+	if want := []string{"Информатика", "Базы данных", "Сети"}; !reflect.DeepEqual(file.Disciplines, want) {
+		t.Fatalf("disciplines: %+v", file.Disciplines)
+	}
+	if want := []string{"ЭТФ", "СФ"}; !reflect.DeepEqual(file.Faculties, want) {
+		t.Fatalf("faculties: %+v", file.Faculties)
+	}
+	if want := []string{"РИС", "АСУ9", "МАУС"}; !reflect.DeepEqual(file.Specializations, want) {
+		t.Fatalf("specializations: %+v", file.Specializations)
+	}
+	groups := []Group{
+		{"ЭТФ", "РИС", 2021, 1, models.GroupTypeBachelorPartTime},
+		{"ЭТФ", "РИС", 2021, 2, models.GroupTypeBachelorPartTime},
+		{"ЭТФ", "АСУ9", 2022, 1, models.GroupTypeMaster},
+		{"СФ", "МАУС", 2023, 3, models.GroupTypeSpecialist},
+	}
+	if !reflect.DeepEqual(file.Groups, groups) {
+		t.Fatalf("groups: %+v", file.Groups)
+	}
+}
+
+// TestParse_CatalogSpelling имена в написании файла: точные повторы убираются, варианты регистра остаются
+// для БД, ссылки строк берут написание листов-справочников
+func TestParse_CatalogSpelling(t *testing.T) {
+	b := newBook(t)
+	// повторы в справочниках: та же строка корпуса, тот же преподаватель, та же кафедра
+	b.row(sheetBuildings, 3, "A", "гл.", "Корпус1", "102", "103")
+	b.row(sheetDepartments, 4, "A", "ТЕСТ", "Кафедра2", "Доц. Сидоров С. С.")
+	// ссылки строки в другом регистре, кафедра файла тоже
+	b.set(autumn, "I12", "ГЛ.")
+	b.set(autumn, "J12", "103")
+	b.set(spring, "A3", `Кафедра: Кафедра "Тестовая" (тест)`)
+	// та же дисциплина в другом регистре и с лишними пробелами
+	b.set(spring, "A12", "  информатика ")
+	b.set(spring, "B12", "этф   РИС -21-1бз")
+	file, err := b.parse(Options{})
+	must(t, err)
+
+	if want := []string{"101", "102", "103"}; len(file.Buildings) != 2 || !reflect.DeepEqual(file.Buildings[0].Classrooms, want) {
+		t.Fatalf("buildings: %+v", file.Buildings)
+	}
+	if len(file.Teachers) != 5 {
+		t.Fatalf("teachers: %+v", file.Teachers)
+	}
+	if want := []string{"АТ", "ТЕСТ", "ПУСТ"}; !reflect.DeepEqual(file.Departments, want) {
+		t.Fatalf("departments: %+v", file.Departments)
+	}
+	if file.Department != "ТЕСТ" {
+		t.Fatalf("department: %q", file.Department)
+	}
+	if r := file.Rows[0]; r.Building != "гл." || r.Classroom != "103" {
+		t.Fatalf("classroom: %q %q", r.Building, r.Classroom)
+	}
+	if want := []string{"Информатика", "Базы данных", "информатика"}; !reflect.DeepEqual(file.Disciplines, want) {
+		t.Fatalf("disciplines: %+v", file.Disciplines)
+	}
+	if want := []string{"ЭТФ", "этф"}; !reflect.DeepEqual(file.Faculties, want) {
+		t.Fatalf("faculties: %+v", file.Faculties)
 	}
 }
 
@@ -313,6 +378,16 @@ func TestParse_Hash(t *testing.T) {
 	}
 	if got.Hash != base.Hash {
 		t.Fatal("hash must not depend on row and catalog order")
+	}
+
+	// справочники в хеш не входят
+	catalogs := newBook(t)
+	catalogs.row(sheetBuildings, 3, "A", "нов.", "Корпус3", "1")
+	catalogs.row(sheetDepartments, 4, "A", "НОВ", "Кафедра4", "Асс. Новиков Н. Н.")
+	got, err = catalogs.parse(Options{})
+	must(t, err)
+	if got.Hash != base.Hash {
+		t.Fatal("hash must not depend on catalogs")
 	}
 
 	b := newBook(t)

@@ -155,14 +155,21 @@ type sheetLayout struct {
 	teachers []teacherColumn
 }
 
+// classroomRef аудитория в написании КорпусMap: корпус и аудитория той строки листа, где она есть
+type classroomRef struct {
+	building  string
+	classroom string
+}
+
 type parser struct {
 	f    *excelize.File
 	opts Options
 	errs *ParseError
 
-	buildings map[string]map[string]bool   // norm корпуса - norm аудиторий
-	teachers  map[string]map[string]string // norm кафедры - norm заголовка «Доц. Архипов А. В.» - Teacher.Name
-	file      File
+	buildings   map[string]map[string]classroomRef // norm корпуса - norm аудитории - написание КорпусMap
+	departments map[string]string                  // norm кафедры - первое написание КафедраMap
+	teachers    map[string]map[string]string       // norm кафедры - norm заголовка «Доц. Архипов А. В.» - Teacher.Name
+	file        File
 }
 
 // Parse разбирает шахматку (.xlsm/.xlsx). Ошибки ячеек копятся в *ParseError; отсутствие листа или шапки
@@ -181,7 +188,8 @@ func Parse(data []byte, opts Options) (*File, error) {
 	if p.errs.HasErrors() {
 		return nil, p.errs
 	}
-	hash, err := hashFile(&p.file)
+	p.collectRowCatalogs()
+	hash, err := hashRows(p.file.Rows)
 	if err != nil {
 		return nil, err
 	}
@@ -219,46 +227,67 @@ func (p *parser) parse() error {
 	return nil
 }
 
-// parseBuildings КорпусMap: A - корпус, B - имя диапазона Excel (не нужно), дальше аудитории
+// parseBuildings КорпусMap: A - корпус, B - имя диапазона Excel (не нужно), дальше аудитории.
+// Строки листа с одинаковым корпусом сливаются, точные повторы аудиторий убираются
 func (p *parser) parseBuildings() error {
 	rows, err := p.rows(sheetBuildings)
 	if err != nil {
 		return err
 	}
-	p.buildings = map[string]map[string]bool{}
+	p.buildings = map[string]map[string]classroomRef{}
+	index := map[string]int{} // корпус - индекс в File.Buildings
 	for r := range rows {
 		name := collapse(cell(rows, r, 0))
 		if name == "" {
 			continue
 		}
-		b := Building{Name: name}
-		classrooms := p.buildings[norm(name)]
-		if classrooms == nil {
-			classrooms = map[string]bool{}
-			p.buildings[norm(name)] = classrooms
+		refs := p.buildings[norm(name)]
+		if refs == nil {
+			refs = map[string]classroomRef{}
+			p.buildings[norm(name)] = refs
 		}
+		i, ok := index[name]
+		if !ok {
+			i = len(p.file.Buildings)
+			index[name] = i
+			p.file.Buildings = append(p.file.Buildings, Building{Name: name})
+		}
+		b := &p.file.Buildings[i]
 		for c := 2; c < len(rows[r]); c++ {
-			if room := collapse(rows[r][c]); room != "" {
+			room := collapse(rows[r][c])
+			if room == "" {
+				continue
+			}
+			if _, ok := refs[norm(room)]; !ok {
+				refs[norm(room)] = classroomRef{building: name, classroom: room}
+			}
+			if !slices.Contains(b.Classrooms, room) {
 				b.Classrooms = append(b.Classrooms, room)
-				classrooms[norm(room)] = true
 			}
 		}
-		p.file.Buildings = append(p.file.Buildings, b)
 	}
 	return nil
 }
 
-// parseDepartments КафедраMap: A - кафедра, B - имя диапазона Excel, дальше «Должность Фамилия И. О.»
+// parseDepartments КафедраMap: A - кафедра, B - имя диапазона Excel, дальше «Должность Фамилия И. О.».
+// Кафедры берутся все, и с одними вакансиями тоже; точные повторы кафедр и преподавателей убираются
 func (p *parser) parseDepartments() error {
 	rows, err := p.rows(sheetDepartments)
 	if err != nil {
 		return err
 	}
+	p.departments = map[string]string{}
 	p.teachers = map[string]map[string]string{}
+	seenDepartments := map[string]bool{}
+	seenTeachers := map[[2]string]bool{}
 	for r := range rows {
 		dep := collapse(cell(rows, r, 0))
 		if dep == "" {
 			continue
+		}
+		p.file.Departments = appendNew(p.file.Departments, seenDepartments, dep)
+		if _, ok := p.departments[norm(dep)]; !ok {
+			p.departments[norm(dep)] = dep
 		}
 		byHeader := p.teachers[norm(dep)]
 		if byHeader == nil {
@@ -276,7 +305,10 @@ func (p *parser) parseDepartments() error {
 				continue
 			}
 			byHeader[norm(value)] = name
-			p.file.Teachers = append(p.file.Teachers, Teacher{Department: dep, Name: name, Job: job})
+			if key := [2]string{dep, name}; !seenTeachers[key] {
+				seenTeachers[key] = true
+				p.file.Teachers = append(p.file.Teachers, Teacher{Department: dep, Name: name, Job: job})
+			}
 		}
 	}
 	return nil
@@ -363,7 +395,8 @@ func (p *parser) parseLayout(sheet string, rows [][]string) (sheetLayout, bool) 
 	return l, true
 }
 
-// parseDepartment кафедра файла из строки `Кафедра: Кафедра "..." (ИТАС)` над шапкой; на всех листах одна
+// parseDepartment кафедра файла из строки `Кафедра: Кафедра "..." (ИТАС)` над шапкой; на всех листах одна.
+// Написание берётся из КафедраMap
 func (p *parser) parseDepartment(sheet string, rows [][]string, header int) {
 	for r := 0; r < header; r++ {
 		value := collapse(cell(rows, r, 0))
@@ -371,12 +404,16 @@ func (p *parser) parseDepartment(sheet string, rows [][]string, header int) {
 			continue
 		}
 		m := regexDepartment.FindStringSubmatch(value)
+		var dep string
+		if m != nil {
+			dep = p.departments[norm(m[1])]
+		}
 		switch {
-		case m == nil || p.teachers[norm(m[1])] == nil:
+		case dep == "":
 			p.fail(ErrUnknownDepartment, sheet, r, 0, value)
 		case p.file.Department == "":
-			p.file.Department = strings.TrimSpace(m[1])
-		case norm(p.file.Department) != norm(m[1]):
+			p.file.Department = dep
+		case p.file.Department != dep:
 			p.fail(ErrUnknownDepartment, sheet, r, 0, value)
 		}
 		return
@@ -527,7 +564,7 @@ func (p *parser) parseRow(sheet string, term models.Term, rows [][]string, r int
 	return row, len(p.errs.Cells()) == errs
 }
 
-// parseClassroom корпус и аудитория: обе пусты или обе из КорпусMap
+// parseClassroom корпус и аудитория: обе пусты или обе из КорпусMap. В Row пишется написание КорпусMap
 func (p *parser) parseClassroom(sheet string, rows [][]string, r int, l sheetLayout, row *Row) {
 	bc, cc := l.cols[headerBuilding], l.cols[headerClassroom]
 	building, classroom := collapse(cell(rows, r, bc)), collapse(cell(rows, r, cc))
@@ -539,10 +576,13 @@ func (p *parser) parseClassroom(sheet string, rows [][]string, r int, l sheetLay
 		p.fail(ErrIncompleteClassroom, sheet, r, cc, classroom)
 	case p.buildings[norm(building)] == nil:
 		p.fail(ErrUnknownBuilding, sheet, r, bc, building)
-	case !p.buildings[norm(building)][norm(classroom)]:
-		p.fail(ErrUnknownClassroom, sheet, r, cc, classroom)
 	default:
-		row.Building, row.Classroom = building, classroom
+		ref, ok := p.buildings[norm(building)][norm(classroom)]
+		if !ok {
+			p.fail(ErrUnknownClassroom, sheet, r, cc, classroom)
+			return
+		}
+		row.Building, row.Classroom = ref.building, ref.classroom
 	}
 }
 
@@ -597,40 +637,41 @@ func parseRequirements(v string) (models.ClassroomRequirements, error) {
 	return res, nil
 }
 
-// hashFile хеш разобранного без номеров строк; строки и справочники сортируются
-func hashFile(f *File) (string, error) {
-	rows := make([]string, len(f.Rows))
-	for i, r := range f.Rows {
+// collectRowCatalogs справочники строк в порядке появления: дисциплины, факультеты, специальности, группы
+func (p *parser) collectRowCatalogs() {
+	disciplines, faculties, specializations, groups := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[Group]bool{}
+	f := &p.file
+	for _, r := range f.Rows {
+		f.Disciplines = appendNew(f.Disciplines, disciplines, r.Discipline)
+		for _, g := range r.Groups {
+			f.Faculties = appendNew(f.Faculties, faculties, g.Faculty)
+			f.Specializations = appendNew(f.Specializations, specializations, g.Specialization)
+			f.Groups = appendNew(f.Groups, groups, g)
+		}
+	}
+}
+
+// appendNew добавляет v, если его ещё не было: точное сравнение, варианты регистра остаются
+func appendNew[T comparable](list []T, seen map[T]bool, v T) []T {
+	if seen[v] {
+		return list
+	}
+	seen[v] = true
+	return append(list, v)
+}
+
+// hashRows хеш строк без номеров строк листа, не зависит от их порядка
+func hashRows(rows []Row) (string, error) {
+	encoded := make([]string, len(rows))
+	for i, r := range rows {
 		b, err := json.Marshal(r)
 		if err != nil {
 			return "", err
 		}
-		rows[i] = string(b)
+		encoded[i] = string(b)
 	}
-	slices.Sort(rows)
-
-	buildings := make([]Building, len(f.Buildings))
-	for i, b := range f.Buildings {
-		buildings[i] = Building{Name: b.Name, Classrooms: slices.Sorted(slices.Values(b.Classrooms))}
-	}
-	slices.SortFunc(buildings, func(a, b Building) int { return strings.Compare(a.Name, b.Name) })
-	teachers := slices.Clone(f.Teachers)
-	slices.SortFunc(teachers, func(a, b Teacher) int {
-		if c := strings.Compare(a.Department, b.Department); c != 0 {
-			return c
-		}
-		if c := strings.Compare(a.Name, b.Name); c != 0 {
-			return c
-		}
-		return int(a.Job) - int(b.Job)
-	})
-
-	b, err := json.Marshal(struct {
-		Department string
-		Buildings  []Building
-		Teachers   []Teacher
-		Rows       []string
-	}{f.Department, buildings, teachers, rows})
+	slices.Sort(encoded)
+	b, err := json.Marshal(encoded)
 	if err != nil {
 		return "", err
 	}
