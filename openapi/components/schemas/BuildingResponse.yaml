@@ -1,0 +1,4 @@
+description: Модель корпуса для ответов
+allOf:
+  - $ref: ./EntityId.yaml
+  - $ref: ./BuildingData.yaml

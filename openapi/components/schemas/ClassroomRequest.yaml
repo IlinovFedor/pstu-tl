@@ -1,0 +1,10 @@
+description: Модель аудитории для запросов. Корпус, которого нет, - 404 `codeUnknownBuilding`; удалённый корпус допустим
+allOf:
+  - $ref: ./ClassroomBase.yaml
+  - type: object
+    required:
+      - buildingId
+    properties:
+      buildingId:
+        type: string
+        format: uuid

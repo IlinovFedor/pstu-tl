@@ -1,0 +1,4 @@
+description: Изменение аудитории в одной операции, для истории сущности
+allOf:
+  - $ref: ./LogEntryBase.yaml
+  - $ref: ./ClassroomLogChange.yaml

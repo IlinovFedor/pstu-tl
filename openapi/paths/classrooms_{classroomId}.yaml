@@ -1,0 +1,77 @@
+parameters:
+  - name: classroomId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  summary: Получить данные аудитории
+  operationId: GetClassroom
+  tags:
+    - Catalog classrooms
+  responses:
+    '200':
+      description: Данные аудитории
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/ClassroomResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+put:
+  summary: Изменить данные аудитории
+  description: Меняет имя и корпус; удалённая аудитория остаётся удалённой. Корпус, которого нет, - 404 `codeUnknownBuilding`; удалённый корпус допустим
+  operationId: UpdateClassroom
+  tags:
+    - Catalog classrooms
+  requestBody:
+    description: Новые данные аудитории
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/ClassroomRequest.yaml
+  responses:
+    '200':
+      description: Новые данные аудитории
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/ClassroomResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+delete:
+  summary: Удалить аудиторию
+  operationId: DeleteClassroom
+  tags:
+    - Catalog classrooms
+  responses:
+    '204':
+      description: Аудитория удалена
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

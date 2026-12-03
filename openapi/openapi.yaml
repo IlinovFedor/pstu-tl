@@ -16,6 +16,10 @@ tags:
     description: Управление справочником факультетов
   - name: Catalog departments
     description: Управление справочником кафедр (кафедры аспирантов)
+  - name: Catalog buildings
+    description: Управление справочником корпусов
+  - name: Catalog classrooms
+    description: Управление справочником аудиторий
   - name: Catalog specializations
     description: Управление справочником специальностей
   - name: Catalog users
@@ -69,6 +73,22 @@ paths:
     $ref: paths/departments_{departmentId}_restore.yaml
   /departments/{departmentId}/history:
     $ref: paths/departments_{departmentId}_history.yaml
+  /buildings:
+    $ref: paths/buildings.yaml
+  /buildings/{buildingId}:
+    $ref: paths/buildings_{buildingId}.yaml
+  /buildings/{buildingId}/restore:
+    $ref: paths/buildings_{buildingId}_restore.yaml
+  /buildings/{buildingId}/history:
+    $ref: paths/buildings_{buildingId}_history.yaml
+  /classrooms:
+    $ref: paths/classrooms.yaml
+  /classrooms/{classroomId}:
+    $ref: paths/classrooms_{classroomId}.yaml
+  /classrooms/{classroomId}/restore:
+    $ref: paths/classrooms_{classroomId}_restore.yaml
+  /classrooms/{classroomId}/history:
+    $ref: paths/classrooms_{classroomId}_history.yaml
   /specializations:
     $ref: paths/specializations.yaml
   /specializations/{specializationId}:

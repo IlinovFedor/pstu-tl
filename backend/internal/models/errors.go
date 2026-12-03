@@ -24,6 +24,8 @@ var (
 	ErrUnknownDepartment = errors.New("department not found")
 	ErrUnknownRecord     = errors.New("record not found")
 	ErrUnknownLogSet     = errors.New("log set not found")
+	ErrUnknownBuilding   = errors.New("building not found")
+	ErrUnknownClassroom  = errors.New("classroom not found")
 
 	// ErrDuplicateRecordKey ключ записи (семестр, дисциплина, группы, тип, труд) уже занят:
 	// повтор строк в файле РНК или запись года с тем же ключом

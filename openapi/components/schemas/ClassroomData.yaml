@@ -1,0 +1,11 @@
+description: Состояние аудитории (ClassroomData)
+allOf:
+  - $ref: ./ClassroomBase.yaml
+  - type: object
+    required:
+      - buildingId
+    properties:
+      buildingId:
+        type: string
+        format: uuid
+  - $ref: ./SoftDeleted.yaml

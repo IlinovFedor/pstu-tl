@@ -1,0 +1,76 @@
+parameters:
+  - name: buildingId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  summary: Получить данные корпуса
+  operationId: GetBuilding
+  tags:
+    - Catalog buildings
+  responses:
+    '200':
+      description: Данные корпуса
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/BuildingResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+put:
+  summary: Изменить данные корпуса
+  operationId: UpdateBuilding
+  tags:
+    - Catalog buildings
+  requestBody:
+    description: Новые данные корпуса
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/BuildingRequest.yaml
+  responses:
+    '200':
+      description: Новые данные корпуса
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/BuildingResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+delete:
+  summary: Удалить корпус
+  operationId: DeleteBuilding
+  tags:
+    - Catalog buildings
+  responses:
+    '204':
+      description: Корпус удалён
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

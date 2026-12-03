@@ -1,0 +1,11 @@
+description: Модель аудитории для ответов. Корпус приходит сразу с именем (`EntityRef`)
+allOf:
+  - $ref: ./EntityId.yaml
+  - $ref: ./ClassroomBase.yaml
+  - type: object
+    required:
+      - building
+    properties:
+      building:
+        $ref: ./EntityRef.yaml
+  - $ref: ./SoftDeleted.yaml

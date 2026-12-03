@@ -1,0 +1,4 @@
+description: Состояние корпуса (BuildingData)
+allOf:
+  - $ref: ./BuildingBase.yaml
+  - $ref: ./SoftDeleted.yaml

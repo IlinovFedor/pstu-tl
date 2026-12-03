@@ -1,0 +1,15 @@
+description: Изменение аудитории в одной операции. `entityType = classroom`
+allOf:
+  - $ref: ./LogChangeBase.yaml
+  - type: object
+    required:
+      - prev
+      - new
+    properties:
+      prev:
+        description: Состояние до операции; `null`, если аудитория создана в ней
+        oneOf:
+          - $ref: ./ClassroomData.yaml
+          - type: 'null'
+      new:
+        $ref: ./ClassroomData.yaml
