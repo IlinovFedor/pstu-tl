@@ -1,3 +1,7 @@
+//go:build ignore
+
+// Выключено: импорт РНК переписывается под шахматку
+
 package rnk
 
 import (

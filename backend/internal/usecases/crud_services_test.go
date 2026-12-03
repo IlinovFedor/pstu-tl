@@ -36,15 +36,14 @@ func must(t *testing.T, err error) {
 	}
 }
 
-// testRecordData данные записи для тестов; hours задаёт часы лекций, по ним тесты различают состояния
+// testRecordData лекционная запись для тестов; hours задаёт её часы, по ним тесты различают состояния
 func testRecordData(hours int) models.RecordData {
-	plan := models.NewPlan(models.NewBudgetContract(10, 0), map[models.RecordType]int{models.RecordTypeLecture: hours, models.RecordTypeLab: hours / 2}, nil, nil, nil)
-	return models.NewRecordData(models.TermFirst, uuid.NewV7(), nil, models.WorkTypeP, plan, nil)
+	return models.NewRecordData(models.TermFirst, uuid.NewV7(), nil, 10, models.RecordTypeLecture, hours, nil)
 }
 
-// lectureHours часы лекций записи: метка состояния в тестах
+// lectureHours часы записи: метка состояния в тестах
 func lectureHours(d models.RecordData) int {
-	return d.Plan().HoursOf(models.RecordTypeLecture)
+	return d.Hours()
 }
 
 // yearLogSets операции года в порядке создания (лента идёт от новых к старым)
@@ -188,7 +187,7 @@ func TestDistribution_SetBatchRevert(t *testing.T) {
 	before := len(e.yearLogSets(t))
 	batch, err := e.dist.BatchEdit(ctx, DistributionBatch{
 		Targets: []DistributionTarget{
-			{r1.ID(), models.RecordTypeLecture}, {r1.ID(), models.RecordTypeLab}, {r2.ID(), models.RecordTypeLab},
+			{r1.ID(), models.RecordTypeLecture}, {r1.ID(), models.RecordTypeLab}, {r2.ID(), models.RecordTypeLecture},
 		},
 		AssignTeacher: &teacher,
 	})
@@ -197,8 +196,12 @@ func TestDistribution_SetBatchRevert(t *testing.T) {
 		t.Fatal("batch must be one log set")
 	}
 	d1, _ := e.dist.GetDistribution(ctx, r1.ID())
-	if d1.HoursOf(models.RecordTypeLecture) != 10 || d1.HoursOf(models.RecordTypeLab) != 5 {
-		t.Fatalf("assign by plan hours: %+v", d1.TeachersHours())
+	// часы берутся из записи; вид, которого у записи нет, получает 0
+	if d1.HoursOf(models.RecordTypeLecture) != 10 || d1.HoursOf(models.RecordTypeLab) != 0 {
+		t.Fatalf("assign by record hours: %+v", d1.TeachersHours())
+	}
+	if d2, _ := e.dist.GetDistribution(ctx, r2.ID()); d2.HoursOf(models.RecordTypeLecture) != 20 {
+		t.Fatalf("assign must replace hours of the type: %+v", d2.TeachersHours())
 	}
 	if len(e.f.records.logs) != recordLogs+1 {
 		t.Fatal("distribution changes must not write record logs")
@@ -210,7 +213,7 @@ func TestDistribution_SetBatchRevert(t *testing.T) {
 	if d1, _ := e.dist.GetDistribution(ctx, r1.ID()); len(d1.TeachersHours()) != 0 || d1.IsFlagged() {
 		t.Fatal("revert of the first distribution must leave it empty")
 	}
-	if d2, _ := e.dist.GetDistribution(ctx, r2.ID()); d2.HoursOf(models.RecordTypeLecture) != 999 || d2.HoursOf(models.RecordTypeLab) != 0 {
+	if d2, _ := e.dist.GetDistribution(ctx, r2.ID()); d2.HoursOf(models.RecordTypeLecture) != 999 {
 		t.Fatalf("revert must restore prev: %+v", d2.TeachersHours())
 	}
 

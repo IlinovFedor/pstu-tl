@@ -5,8 +5,9 @@ required:
   - term
   - disciplineId
   - groups
-  - workType
-  - plan
+  - students
+  - recordType
+  - hours
   - stream
   - classroomId
   - requirements
@@ -25,10 +26,15 @@ properties:
     type: array
     items:
       $ref: ./RecordGroup.yaml
-  workType:
-    $ref: ./WorkType.yaml
-  plan:
-    $ref: ./Plan.yaml
+  students:
+    description: Колонка «Кол. студ.»
+    type: integer
+  recordType:
+    description: Колонка «Виды занятий»
+    $ref: ./RecordType.yaml
+  hours:
+    description: Колонка «Кол-во часов»
+    type: integer
   stream:
     description: Колонка «№ потока»; `null`, если не задан
     type:

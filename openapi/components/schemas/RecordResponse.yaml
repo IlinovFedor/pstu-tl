@@ -8,8 +8,9 @@ allOf:
       - term
       - discipline
       - groups
-      - workType
-      - plan
+      - students
+      - recordType
+      - hours
       - stream
       - classroom
       - requirements
@@ -35,10 +36,15 @@ allOf:
         type: array
         items:
           $ref: ./RecordGroupResponse.yaml
-      workType:
-        $ref: ./WorkType.yaml
-      plan:
-        $ref: ./Plan.yaml
+      students:
+        description: Колонка «Кол. студ.»
+        type: integer
+      recordType:
+        description: Колонка «Виды занятий»
+        $ref: ./RecordType.yaml
+      hours:
+        description: Колонка «Кол-во часов»
+        type: integer
       stream:
         description: Колонка «№ потока»; `null`, если не задан
         type:
@@ -74,10 +80,10 @@ allOf:
         description: Назначения преподавателей по видам нагрузки (`DistributionData.teachersHours`); пусто, пока распределение не правили
         $ref: ./DistributionHours.yaml
       distributedHours:
-        description: Распределённые часы по видам - сумма `hours` всех назначений вида, включая доп. нагрузку и часы удалённых преподавателей. Виды без назначений опускаются
+        description: Распределённые часы по видам - сумма `hours` всех назначений вида, включая доп. нагрузку и часы удалённых преподавателей (колонка «Сумма часов» шахматки). Виды без назначений опускаются
         $ref: ./PlanHours.yaml
       isComplete:
-        description: Запись распределена полностью - по каждому виду нагрузки распределённые часы равны плановым (`distributedHours` совпадает с `plan.hours`). У удалённой записи считается так же, но в полноту дисциплины она не входит
+        description: Запись распределена полностью - распределённые часы её вида (`distributedHours[recordType]`) равны `hours`, других видов нет. У удалённой записи считается так же, но в полноту дисциплины она не входит
         type: boolean
       flagged:
         description: Ручная пометка «требует внимания» (`DistributionData.flagged`), общая для всех пользователей

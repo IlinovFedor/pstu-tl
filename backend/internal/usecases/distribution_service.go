@@ -168,7 +168,7 @@ func (s *DistributionService) BatchEdit(ctx context.Context, batch DistributionB
 				case batch.ClearAssignments:
 					delete(th, t)
 				case batch.AssignTeacher != nil:
-					th[t] = []models.TeacherHours{models.NewTeacherHours(*batch.AssignTeacher, records[recordID].Plan().HoursOf(t), batch.AssignIsExtra)}
+					th[t] = []models.TeacherHours{models.NewTeacherHours(*batch.AssignTeacher, records[recordID].HoursOf(t), batch.AssignIsExtra)}
 				}
 			}
 			if batch.SetFlagged != nil {
