@@ -1,5 +1,5 @@
 description: |
-  Запись (строка РНК в учебном году) для ответов. Связанные сущности приходят сразу с именами (`EntityRef`), клиент не ищет их в справочниках. Распределение записи приходит вместе с ней; `distributedHours`, `isComplete` и `issues` сервер считает при чтении, они не хранятся. Данные записи для запросов - `RecordRequest`, хранимое состояние - `RecordData`
+  Запись (строка шахматки в учебном году) для ответов. Связанные сущности приходят сразу с именами (`EntityRef`), клиент не ищет их в справочниках. Распределение записи приходит вместе с ней; `distributedHours`, `isComplete` и `issues` сервер считает при чтении, они не хранятся. Данные записи для запросов - `RecordRequest`, хранимое состояние - `RecordData`
 allOf:
   - $ref: ./EntityId.yaml
   - type: object
@@ -9,8 +9,15 @@ allOf:
       - discipline
       - groups
       - workType
-      - laborHours
       - plan
+      - stream
+      - classroom
+      - requirements
+      - comment
+      - beforeWeek1
+      - beforeWeek2
+      - afterWeek1
+      - afterWeek2
       - teachersHours
       - distributedHours
       - isComplete
@@ -30,11 +37,39 @@ allOf:
           $ref: ./RecordGroupResponse.yaml
       workType:
         $ref: ./WorkType.yaml
-      laborHours:
-        description: Колонка «Труд.»
-        type: integer
       plan:
         $ref: ./Plan.yaml
+      stream:
+        description: Колонка «№ потока»; `null`, если не задан
+        type:
+          - integer
+          - 'null'
+      classroom:
+        description: Колонка «Аудитория»; `null`, если не задана. Корпус берётся из аудитории
+        oneOf:
+          - $ref: ./EntityRef.yaml
+          - type: 'null'
+      requirements:
+        description: Колонка «Требования к аудитории»; пустой массив - требований нет
+        type: array
+        uniqueItems: true
+        items:
+          $ref: ./ClassroomRequirement.yaml
+      comment:
+        description: Колонка «Комментарий»
+        type: string
+      beforeWeek1:
+        description: Часов в 1-ю неделю до смены расписания
+        type: integer
+      beforeWeek2:
+        description: Часов во 2-ю неделю до смены расписания
+        type: integer
+      afterWeek1:
+        description: Часов в 1-ю неделю после смены расписания
+        type: integer
+      afterWeek2:
+        description: Часов во 2-ю неделю после смены расписания
+        type: integer
       teachersHours:
         description: Назначения преподавателей по видам нагрузки (`DistributionData.teachersHours`); пусто, пока распределение не правили
         $ref: ./DistributionHours.yaml

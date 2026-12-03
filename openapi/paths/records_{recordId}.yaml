@@ -33,7 +33,7 @@ put:
   tags:
     - Records
   summary: Изменить запись
-  description: Заменяет данные записи целиком, одна операция `update` года. Удалённая запись остаётся удалённой, распределение не меняется. Новый ключ, занятый другой записью года, это 409 `codeDuplicateRecordKey`.
+  description: Заменяет данные записи целиком, одна операция `update` года. Удалённая запись остаётся удалённой, распределение не меняется.
   requestBody:
     required: true
     content:
@@ -55,8 +55,6 @@ put:
       $ref: ../components/responses/Forbidden.yaml
     '404':
       $ref: ../components/responses/NotFound.yaml
-    '409':
-      $ref: ../components/responses/Conflict.yaml
     '500':
       $ref: ../components/responses/InternalServerError.yaml
 delete:

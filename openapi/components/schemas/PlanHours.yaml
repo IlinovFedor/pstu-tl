@@ -14,19 +14,25 @@ properties:
     type: integer
   pass:
     type: integer
+  diffPass:
+    type: integer
   courseWork:
+    type: integer
+  courseProject:
     type: integer
   controlWork:
     type: integer
   studyPractice:
     type: integer
+  industrialPractice:
+    type: integer
+  preGraduatePractice:
+    type: integer
   thesis:
     type: integer
   gek:
     type: integer
+  stateExam:
+    type: integer
   thesisReview:
-    type: integer
-  researchWork:
-    type: integer
-  researchWorkReview:
     type: integer

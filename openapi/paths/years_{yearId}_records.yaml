@@ -36,7 +36,7 @@ post:
   tags:
     - Records
   summary: Создать запись вручную
-  description: Одна операция `create` года. Распределение новой записи пустое. Ключ записи уникален в году (удалённая запись его тоже занимает), занятый ключ это 409 `codeDuplicateRecordKey`.
+  description: Одна операция `create` года. Распределение новой записи пустое.
   requestBody:
     required: true
     content:
@@ -58,7 +58,5 @@ post:
       $ref: ../components/responses/Forbidden.yaml
     '404':
       $ref: ../components/responses/NotFound.yaml
-    '409':
-      $ref: ../components/responses/Conflict.yaml
     '500':
       $ref: ../components/responses/InternalServerError.yaml

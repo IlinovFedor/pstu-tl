@@ -26,7 +26,15 @@ properties:
     type: array
     items:
       $ref: ./TeacherHours.yaml
+  diffPass:
+    type: array
+    items:
+      $ref: ./TeacherHours.yaml
   courseWork:
+    type: array
+    items:
+      $ref: ./TeacherHours.yaml
+  courseProject:
     type: array
     items:
       $ref: ./TeacherHours.yaml
@@ -38,6 +46,14 @@ properties:
     type: array
     items:
       $ref: ./TeacherHours.yaml
+  industrialPractice:
+    type: array
+    items:
+      $ref: ./TeacherHours.yaml
+  preGraduatePractice:
+    type: array
+    items:
+      $ref: ./TeacherHours.yaml
   thesis:
     type: array
     items:
@@ -46,15 +62,11 @@ properties:
     type: array
     items:
       $ref: ./TeacherHours.yaml
+  stateExam:
+    type: array
+    items:
+      $ref: ./TeacherHours.yaml
   thesisReview:
-    type: array
-    items:
-      $ref: ./TeacherHours.yaml
-  researchWork:
-    type: array
-    items:
-      $ref: ./TeacherHours.yaml
-  researchWorkReview:
     type: array
     items:
       $ref: ./TeacherHours.yaml

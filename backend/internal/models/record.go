@@ -3,37 +3,39 @@ package models
 import (
 	"maps"
 	"slices"
-	"strconv"
-	"strings"
 	"time"
 	"uuid"
 )
 
-// RecordType вид нагрузки, одна колонка часов РНК
+// RecordType вид занятий, колонка «Виды занятий» шахматки
 type RecordType int
 
 const (
-	RecordTypeLecture            RecordType = iota // лекций
-	RecordTypePractice                             // практик
-	RecordTypeKsr                                  // КСР
-	RecordTypeLab                                  // лаборат.
-	RecordTypeExam                                 // экзамены
-	RecordTypePass                                 // зачеты
-	RecordTypeCourseWork                           // КР и КП
-	RecordTypeControlWork                          // контр. раб.
-	RecordTypeStudyPractice                        // уч. прак.
-	RecordTypeThesis                               // ВКР
-	RecordTypeGek                                  // ГЭК
-	RecordTypeThesisReview                         // рец. ВКР
-	RecordTypeResearchWork                         // НКР
-	RecordTypeResearchWorkReview                   // рец. НКР
+	RecordTypeLecture             RecordType = iota // Лек
+	RecordTypePractice                              // Пр
+	RecordTypeKsr                                   // КСР
+	RecordTypeLab                                   // Лаб
+	RecordTypeExam                                  // Экз
+	RecordTypePass                                  // Зач
+	RecordTypeDiffPass                              // ДифЗач
+	RecordTypeCourseWork                            // КР
+	RecordTypeCourseProject                         // КП
+	RecordTypeControlWork                           // КонтрРаб
+	RecordTypeStudyPractice                         // УчПр
+	RecordTypeIndustrialPractice                    // ПрПр
+	RecordTypePreGraduatePractice                   // ПредПр
+	RecordTypeThesis                                // РукВКР
+	RecordTypeGek                                   // ГЭК
+	RecordTypeStateExam                             // ГосЭкз
+	RecordTypeThesisReview                          // Рец
 )
 
-// RecordTypes все виды нагрузки в порядке колонок РНК
+// RecordTypes все виды занятий в порядке объявления
 var RecordTypes = []RecordType{
 	RecordTypeLecture, RecordTypePractice, RecordTypeKsr, RecordTypeLab, RecordTypeExam, RecordTypePass,
-	RecordTypeCourseWork, RecordTypeControlWork, RecordTypeStudyPractice, RecordTypeThesis, RecordTypeGek,
-	RecordTypeThesisReview, RecordTypeResearchWork, RecordTypeResearchWorkReview,
+	RecordTypeDiffPass, RecordTypeCourseWork, RecordTypeCourseProject, RecordTypeControlWork,
+	RecordTypeStudyPractice, RecordTypeIndustrialPractice, RecordTypePreGraduatePractice, RecordTypeThesis,
+	RecordTypeGek, RecordTypeStateExam, RecordTypeThesisReview,
 }
 
 // WorkType значение колонки «Тип» РНК. Сокращения не расшифровываются
@@ -246,24 +248,44 @@ func equalPtr[T comparable](a, b *T) bool {
 	return *a == *b
 }
 
+// ClassroomRequirements требования к аудитории (колонка K шахматки), битовая маска
+type ClassroomRequirements uint8
+
+const (
+	RequirementInteractiveBoard ClassroomRequirements = 1 << iota // ИД - интерактивная доска
+	RequirementMultimedia                                         // МА - мультимедийная аудитория
+	RequirementMarkerBoard                                        // МД - маркерная доска
+)
+
+// Has есть ли все требования r
+func (c ClassroomRequirements) Has(r ClassroomRequirements) bool {
+	return c&r == r
+}
+
 // RecordData состояние строки РНК
 type RecordData struct {
 	term         Term
 	disciplineID uuid.UUID
-	groups       []GroupSubgroup // из РНК подгруппа всегда Both
+	groups       []GroupSubgroup
 	workType     WorkType
-	laborHours   int
 	plan         Plan
+	stream       *int                  // № потока
+	classroomID  *uuid.UUID            // аудитория
+	requirements ClassroomRequirements // требования к аудитории
+	comment      string                // комментарий
+	beforeWeek1  int                   // часов в 1-ю неделю до смены расписания
+	beforeWeek2  int                   // часов во 2-ю неделю до смены расписания
+	afterWeek1   int                   // часов в 1-ю неделю после смены расписания
+	afterWeek2   int                   // часов во 2-ю неделю после смены расписания
 	deletedAt    *time.Time
 }
 
-func NewRecordData(term Term, disciplineID uuid.UUID, groups []GroupSubgroup, workType WorkType, laborHours int, plan Plan, deletedAt *time.Time) RecordData {
+func NewRecordData(term Term, disciplineID uuid.UUID, groups []GroupSubgroup, workType WorkType, plan Plan, deletedAt *time.Time) RecordData {
 	return RecordData{
 		term:         term,
 		disciplineID: disciplineID,
 		groups:       slices.Clone(groups),
 		workType:     workType,
-		laborHours:   laborHours,
 		plan:         plan,
 		deletedAt:    copyPtr(deletedAt),
 	}
@@ -285,10 +307,6 @@ func (r RecordData) WorkType() WorkType {
 	return r.workType
 }
 
-func (r RecordData) LaborHours() int {
-	return r.laborHours
-}
-
 func (r RecordData) Plan() Plan {
 	return r.plan
 }
@@ -301,36 +319,61 @@ func (r *RecordData) SetPlan(plan Plan) {
 	r.plan = plan
 }
 
+func (r RecordData) Stream() *int {
+	return copyPtr(r.stream)
+}
+
+func (r *RecordData) SetStream(stream *int) {
+	r.stream = copyPtr(stream)
+}
+
+func (r RecordData) ClassroomID() *uuid.UUID {
+	return copyPtr(r.classroomID)
+}
+
+func (r *RecordData) SetClassroomID(classroomID *uuid.UUID) {
+	r.classroomID = copyPtr(classroomID)
+}
+
+func (r RecordData) Requirements() ClassroomRequirements {
+	return r.requirements
+}
+
+func (r *RecordData) SetRequirements(requirements ClassroomRequirements) {
+	r.requirements = requirements
+}
+
+func (r RecordData) Comment() string {
+	return r.comment
+}
+
+func (r *RecordData) SetComment(comment string) {
+	r.comment = comment
+}
+
+func (r RecordData) BeforeWeek1() int {
+	return r.beforeWeek1
+}
+
+func (r RecordData) BeforeWeek2() int {
+	return r.beforeWeek2
+}
+
+func (r RecordData) AfterWeek1() int {
+	return r.afterWeek1
+}
+
+func (r RecordData) AfterWeek2() int {
+	return r.afterWeek2
+}
+
+// SetWeeklyHours часы в неделю до и после смены расписания (колонки M-P)
+func (r *RecordData) SetWeeklyHours(beforeWeek1, beforeWeek2, afterWeek1, afterWeek2 int) {
+	r.beforeWeek1, r.beforeWeek2, r.afterWeek1, r.afterWeek2 = beforeWeek1, beforeWeek2, afterWeek1, afterWeek2
+}
+
 func (r *RecordData) SetDeletedAt(deletedAt *time.Time) {
 	r.deletedAt = copyPtr(deletedAt)
-}
-
-// RecordKey ключ записи: семестр + дисциплина + набор групп + тип + труд.
-// Уникален в учебном году среди живых и удалённых записей; год в ключ не входит. Студенты не входят:
-// они меняются (прирост, новая версия РНК), а запись остаётся той же
-type RecordKey struct {
-	term         Term
-	disciplineID uuid.UUID
-	groups       string // отсортированные пары группа/подгруппа без повторов
-	workType     WorkType
-	laborHours   int
-}
-
-// Key ключ записи. Сравнимый, годится ключом map
-func (r RecordData) Key() RecordKey {
-	parts := make([]string, 0, len(r.groups))
-	for _, g := range r.groups {
-		parts = append(parts, g.GroupID().String()+"/"+strconv.Itoa(int(g.Subgroup())))
-	}
-	slices.Sort(parts)
-	parts = slices.Compact(parts)
-	return RecordKey{
-		term:         r.term,
-		disciplineID: r.disciplineID,
-		groups:       strings.Join(parts, ","),
-		workType:     r.workType,
-		laborHours:   r.laborHours,
-	}
 }
 
 // Record строка РНК в учебном году

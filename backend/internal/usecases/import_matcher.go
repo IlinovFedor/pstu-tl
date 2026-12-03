@@ -202,7 +202,15 @@ func importDataEqual(a, b models.RecordData) bool {
 		slices.Equal(a.Groups(), b.Groups()) &&
 		a.WorkType() == b.WorkType() &&
 		a.LaborHours() == b.LaborHours() &&
-		a.Plan().Equal(b.Plan())
+		a.Plan().Equal(b.Plan()) &&
+		equalPtr(a.Stream(), b.Stream()) &&
+		equalPtr(a.ClassroomID(), b.ClassroomID()) &&
+		a.Requirements() == b.Requirements() &&
+		a.Comment() == b.Comment() &&
+		a.BeforeWeek1() == b.BeforeWeek1() &&
+		a.BeforeWeek2() == b.BeforeWeek2() &&
+		a.AfterWeek1() == b.AfterWeek1() &&
+		a.AfterWeek2() == b.AfterWeek2()
 }
 
 // importRowError ошибка строки файла. Адрес ячейки это номер строки листа
@@ -217,4 +225,11 @@ func importHoursValue(p models.Plan, types []models.RecordType) string {
 		parts = append(parts, fmt.Sprintf("%s=%d", rnk.RecordTypeName(t), p.HoursOf(t)))
 	}
 	return strings.Join(parts, ", ")
+}
+
+func equalPtr[T comparable](a, b *T) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }

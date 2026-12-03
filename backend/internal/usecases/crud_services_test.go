@@ -36,10 +36,15 @@ func must(t *testing.T, err error) {
 	}
 }
 
-// testRecordData данные записи для тестов; hours задаёт часы лекций и трудоёмкость
+// testRecordData данные записи для тестов; hours задаёт часы лекций, по ним тесты различают состояния
 func testRecordData(hours int) models.RecordData {
 	plan := models.NewPlan(models.NewBudgetContract(10, 0), map[models.RecordType]int{models.RecordTypeLecture: hours, models.RecordTypeLab: hours / 2}, nil, nil, nil)
-	return models.NewRecordData(models.TermFirst, uuid.NewV7(), nil, models.WorkTypeP, hours, plan, nil)
+	return models.NewRecordData(models.TermFirst, uuid.NewV7(), nil, models.WorkTypeP, plan, nil)
+}
+
+// lectureHours часы лекций записи: метка состояния в тестах
+func lectureHours(d models.RecordData) int {
+	return d.Plan().HoursOf(models.RecordTypeLecture)
 }
 
 // yearLogSets операции года в порядке создания (лента идёт от новых к старым)
@@ -62,7 +67,7 @@ func (e *testEnv) hours(t *testing.T, id uuid.UUID) int {
 	t.Helper()
 	r, err := e.records.GetRecord(context.Background(), id)
 	must(t, err)
-	return r.LaborHours()
+	return lectureHours(r.Data())
 }
 
 func TestRecord_OneLogSetPerCall(t *testing.T) {
@@ -79,7 +84,7 @@ func TestRecord_OneLogSetPerCall(t *testing.T) {
 	_, err = e.records.UpdateRecord(ctx, r.ID(), testRecordData(30))
 	must(t, err)
 	got, _ := e.records.GetRecord(ctx, r.ID())
-	if got.DeletedAt() == nil || got.LaborHours() != 30 {
+	if got.DeletedAt() == nil || lectureHours(got.Data()) != 30 {
 		t.Fatal("update of deleted record must keep it deleted")
 	}
 	_, err = e.records.RestoreRecord(ctx, r.ID())
@@ -102,7 +107,7 @@ func TestRecord_OneLogSetPerCall(t *testing.T) {
 	if _, ok := h[0].Prev(); ok {
 		t.Fatal("creation log must have no prev")
 	}
-	if prev, _ := h[1].Prev(); prev.LaborHours() != 10 || h[1].New().LaborHours() != 20 {
+	if prev, _ := h[1].Prev(); lectureHours(prev) != 10 || lectureHours(h[1].New()) != 20 {
 		t.Fatal("update log must keep prev and new")
 	}
 	if _, err := e.records.CreateRecord(ctx, uuid.NewV7(), testRecordData(1)); !errors.Is(err, models.ErrUnknownYear) {
@@ -150,13 +155,13 @@ func TestRevert_CreationSoftDeletesCurrentState(t *testing.T) {
 	rev, err := e.logSets.Revert(ctx, e.yearLogSets(t)[0].ID())
 	must(t, err)
 	got, _ := e.records.GetRecord(ctx, r.ID())
-	if got.DeletedAt() == nil || got.LaborHours() != 20 {
+	if got.DeletedAt() == nil || lectureHours(got.Data()) != 20 {
 		t.Fatal("reverted creation must soft delete the current state")
 	}
 	_, err = e.logSets.Revert(ctx, rev.ID())
 	must(t, err)
 	got, _ = e.records.GetRecord(ctx, r.ID())
-	if got.DeletedAt() != nil || got.LaborHours() != 20 {
+	if got.DeletedAt() != nil || lectureHours(got.Data()) != 20 {
 		t.Fatal("redo must restore the record")
 	}
 }
@@ -276,7 +281,7 @@ func TestFile_DeleteAndRestore(t *testing.T) {
 	}
 	got, _ := e.records.GetRecord(ctx, record.ID())
 	fi, _ := e.f.fileImports.GetFileImport(ctx, file.ID())
-	if got.DeletedAt() == nil || got.LaborHours() != 20 || fi.DeletedAt() == nil {
+	if got.DeletedAt() == nil || lectureHours(got.Data()) != 20 || fi.DeletedAt() == nil {
 		t.Fatal("file delete must soft delete the file and records it created, keeping later edits")
 	}
 	if e.f.faculties.rows[faculty.ID()].DeletedAt() != nil {
@@ -290,7 +295,7 @@ func TestFile_DeleteAndRestore(t *testing.T) {
 	must(t, err)
 	got, _ = e.records.GetRecord(ctx, record.ID())
 	fi, _ = e.f.fileImports.GetFileImport(ctx, file.ID())
-	if res.Kind() != models.LogSetKindFileRestore || got.DeletedAt() != nil || got.LaborHours() != 20 || fi.DeletedAt() != nil {
+	if res.Kind() != models.LogSetKindFileRestore || got.DeletedAt() != nil || lectureHours(got.Data()) != 20 || fi.DeletedAt() != nil {
 		t.Fatal("restore must bring back the state before deletion")
 	}
 	if _, err := e.logSets.RestoreFile(ctx, file.ID()); !errors.Is(err, models.ErrBadRequest) {
@@ -453,72 +458,3 @@ func TestBuildingAndClassroomServices(t *testing.T) {
 }
 
 func ptrTo[T any](v T) *T { return &v }
-
-func TestRecord_UniqueKey(t *testing.T) {
-	ctx := context.Background()
-	e := newTestEnv()
-	base := testRecordData(96)
-	first, err := e.records.CreateRecord(ctx, e.yearID, base)
-	must(t, err)
-
-	// тот же ключ, другие студенты и часы
-	same := models.NewRecordData(base.Term(), base.DisciplineID(), base.Groups(), base.WorkType(), base.LaborHours(),
-		models.NewPlan(models.NewBudgetContract(1, 0), map[models.RecordType]int{models.RecordTypeLab: 48}, nil, nil, nil), nil)
-	if _, err := e.records.CreateRecord(ctx, e.yearID, same); !errors.Is(err, models.ErrDuplicateRecordKey) {
-		t.Fatalf("create with taken key: %v", err)
-	}
-
-	other := e.create(t, 10)
-	if _, err := e.records.UpdateRecord(ctx, other.ID(), same); !errors.Is(err, models.ErrDuplicateRecordKey) {
-		t.Fatalf("update to taken key: %v", err)
-	}
-
-	// удалённая запись ключ не освобождает
-	_, err = e.records.DeleteRecord(ctx, first.ID())
-	must(t, err)
-	if _, err := e.records.CreateRecord(ctx, e.yearID, same); !errors.Is(err, models.ErrDuplicateRecordKey) {
-		t.Fatalf("deleted record must keep its key: %v", err)
-	}
-
-	// правка своей записи без смены ключа разрешена
-	if _, err := e.records.UpdateRecord(ctx, first.ID(), same); err != nil {
-		t.Fatalf("update of own record: %v", err)
-	}
-}
-
-// Откат ставит prev без проверок; если prev возвращает занятый ключ, unique-индекс отклоняет откат целиком
-func TestRevert_IntoTakenKey(t *testing.T) {
-	ctx := context.Background()
-	e := newTestEnv()
-	k1 := testRecordData(96)
-	a, err := e.records.CreateRecord(ctx, e.yearID, k1)
-	must(t, err)
-
-	// A уходит из ключа k1, B занимает k1
-	moved := models.NewRecordData(k1.Term(), k1.DisciplineID(), k1.Groups(), k1.WorkType(), 72, k1.Plan(), nil)
-	_, err = e.records.UpdateRecord(ctx, a.ID(), moved)
-	must(t, err)
-	moveSet := e.yearLogSets(t)[1]
-	b, err := e.records.CreateRecord(ctx, e.yearID, k1)
-	must(t, err)
-
-	sets := len(e.yearLogSets(t))
-	if _, err := e.logSets.Revert(ctx, moveSet.ID()); !errors.Is(err, models.ErrDuplicateRecordKey) {
-		t.Fatalf("revert into taken key: %v", err)
-	}
-	if len(e.yearLogSets(t)) != sets {
-		t.Fatal("failed revert must not write a log set")
-	}
-	if e.hours(t, a.ID()) != 72 {
-		t.Fatal("record must keep its key")
-	}
-
-	// ключ освободился: откат проходит
-	_, err = e.records.UpdateRecord(ctx, b.ID(), testRecordData(1))
-	must(t, err)
-	_, err = e.logSets.Revert(ctx, moveSet.ID())
-	must(t, err)
-	if e.hours(t, a.ID()) != 96 {
-		t.Fatal("revert must restore the key")
-	}
-}

@@ -181,22 +181,13 @@ type FileReportRepository interface {
 	GetFileReportsDataByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([][]byte, error)
 }
 
-// RecordsRepository интерфейс для работы с записями (строками РНК). Правки идут через SetStates.
-//
-// Ключ записи уникален в учебном году среди живых и удалённых записей. Ключ: семестр + дисциплина +
-// набор пар группа/подгруппа (без учёта порядка и повторов) + тип + труд, см. models.RecordData.Key.
-// Сервисы проверяют ключ до записи, а БД держит его unique-индексом как последнюю защиту: откат LogSet
-// ставит prev без проверок и может вернуть записи ключ, который за это время заняла другая запись.
-// Набор групп в обычный составной индекс не входит: нужна колонка-ключ групп в таблице записей
-// (отсортированный массив или хеш пар), которую репозиторий заполняет при каждой записи состояния.
-// Нарушение этого индекса InsertRecords и SetStates возвращают как models.ErrDuplicateRecordKey,
-// и вся операция (в том числе откат) отклоняется
+// RecordsRepository интерфейс для работы с записями (строками шахматки). Правки идут через SetStates
 type RecordsRepository interface {
 	LogStore[models.RecordData]
 	GetRecordsByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.Record, error)
 	// GetRecord возвращает models.ErrUnknownRecord, если записи нет; удалённые записи возвращаются
 	GetRecord(ctx context.Context, id uuid.UUID) (*models.Record, error)
-	// InsertRecords вставляет новые записи. Занятый ключ: models.ErrDuplicateRecordKey
+	// InsertRecords вставляет новые записи
 	InsertRecords(ctx context.Context, records []*models.Record) error
 }
 
