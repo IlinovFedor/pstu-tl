@@ -1,18 +1,18 @@
 put:
   operationId: BatchRecordsEdit
-  summary: Пакетное изменение распределения
+  summary: Пакетное изменение преподавателей и пометок записей
   description: |
-    Работает с парами «запись + вид нагрузки» (`items`). Весь запрос это одна операция `batchEdit` года, по одному логу на каждое изменившееся распределение. Записи не меняются.
+    Работает с записями `recordIds` (повторы не важны). Весь запрос это одна операция `batchEdit` года, по одному логу на каждую изменившуюся запись. Меняются только `teachers` и `flagged`.
 
-    Нужно задать хотя бы одно из `assignTeacherId`, `clearAssignments`, `setFlagged`; `assignTeacherId` и `clearAssignments` вместе нельзя (400).
+    Нужно задать хотя бы одно из `assignTeacherId`, `clearTeachers`, `setFlagged`; `assignTeacherId` и `clearTeachers` вместе нельзя (400).
 
-    - `assignTeacherId`: назначения вида каждой пары заменяются одним этим преподавателем на все плановые часы вида записи; `assignIsExtra` помечает эти часы доп. нагрузкой.
-    - `clearAssignments`: снять все назначения вида каждой пары.
-    - `setFlagged`: поставить или снять пометку `flagged` у записей из `items` (пометка относится к записи целиком, вид пары не важен).
+    - `assignTeacherId`: назначения каждой записи заменяются одним этим преподавателем на все `hours` записи; `assignIsExtra` помечает эти часы доп. нагрузкой.
+    - `clearTeachers`: снять все назначения каждой записи.
+    - `setFlagged`: поставить или снять пометку `flagged` у каждой записи.
 
-    Все записи из `items` должны быть из одного учебного года (400). `assignTeacherId`, которого нет, - 404 `codeTeacherNotFound`; удалённый преподаватель допустим. Если правка ничего не меняет, операция не создаётся и `logSet` равен `null`.
+    Все записи должны быть из одного учебного года (400). `assignTeacherId`, которого нет, - 404 `codeTeacherNotFound`; удалённый преподаватель допустим. Если правка ничего не меняет, операция не создаётся и `logSet` равен `null`.
   tags:
-    - Distribution
+    - Records
   requestBody:
     required: true
     content:
@@ -20,20 +20,21 @@ put:
         schema:
           type: object
           required:
-            - items
+            - recordIds
           properties:
-            items:
+            recordIds:
               type: array
               minItems: 1
               items:
-                $ref: ../components/schemas/RecordTypePair.yaml
+                type: string
+                format: uuid
             assignTeacherId:
               type: string
               format: uuid
             assignIsExtra:
               type: boolean
               default: false
-            clearAssignments:
+            clearTeachers:
               type: boolean
               default: false
             setFlagged:

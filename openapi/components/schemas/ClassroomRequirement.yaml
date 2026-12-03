@@ -1,0 +1,10 @@
+description: |
+  Требование к аудитории, колонка «Требования к аудитории» шахматки:
+  - `interactiveBoard` - ИД, интерактивная доска;
+  - `multimedia` - МА, мультимедийная аудитория;
+  - `markerBoard` - МД, маркерная доска
+type: string
+enum:
+  - interactiveBoard
+  - multimedia
+  - markerBoard

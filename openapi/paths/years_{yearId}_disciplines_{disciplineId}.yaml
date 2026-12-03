@@ -33,7 +33,7 @@ get:
               discipline:
                 $ref: ../components/schemas/DisciplineResponse.yaml
               planHours:
-                description: Плановые часы дисциплины в году по видам - сумма `plan.hours` живых записей
+                description: Плановые часы дисциплины в году по видам - сумма `hours` живых записей по их `recordType`
                 $ref: ../components/schemas/PlanHours.yaml
               distributedHours:
                 description: Распределённые часы дисциплины в году по видам - сумма `distributedHours` живых записей

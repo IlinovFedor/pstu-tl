@@ -14,7 +14,7 @@ get:
     - $ref: ../components/parameters/ShowDeleted.yaml
   responses:
     '200':
-      description: Записи года с распределением
+      description: Записи года
       content:
         application/json:
           schema:
@@ -36,7 +36,7 @@ post:
   tags:
     - Records
   summary: Создать запись вручную
-  description: Одна операция `create` года. Распределение новой записи пустое. Ключ записи уникален в году (удалённая запись его тоже занимает), занятый ключ это 409 `codeDuplicateRecordKey`.
+  description: Одна операция `create` года. Преподаватель, которого нет, - 404 `codeTeacherNotFound`; удалённый преподаватель допустим.
   requestBody:
     required: true
     content:
@@ -58,7 +58,5 @@ post:
       $ref: ../components/responses/Forbidden.yaml
     '404':
       $ref: ../components/responses/NotFound.yaml
-    '409':
-      $ref: ../components/responses/Conflict.yaml
     '500':
       $ref: ../components/responses/InternalServerError.yaml

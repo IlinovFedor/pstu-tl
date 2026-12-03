@@ -1,13 +1,23 @@
 description: |
-  Данные записи без метки удаления (создание и правка человеком). Ключ записи: семестр + дисциплина + набор пар группа/подгруппа (без учёта порядка и повторов) + тип + труд. Ключ уникален в учебном году среди живых и удалённых записей; студенты в ключ не входят
+  Данные записи без метки удаления (создание и правка человеком). Запись - одна строка шахматки
 type: object
 required:
   - term
   - disciplineId
   - groups
-  - workType
-  - laborHours
-  - plan
+  - students
+  - recordType
+  - hours
+  - stream
+  - classroomId
+  - requirements
+  - comment
+  - beforeWeek1
+  - beforeWeek2
+  - afterWeek1
+  - afterWeek2
+  - teachers
+  - flagged
 properties:
   term:
     $ref: ./Term.yaml
@@ -18,10 +28,52 @@ properties:
     type: array
     items:
       $ref: ./RecordGroup.yaml
-  workType:
-    $ref: ./WorkType.yaml
-  laborHours:
-    description: Колонка «Труд.»
+  students:
+    description: Колонка «Кол. студ.»
     type: integer
-  plan:
-    $ref: ./Plan.yaml
+  recordType:
+    description: Колонка «Виды занятий»
+    $ref: ./RecordType.yaml
+  hours:
+    description: Колонка «Кол-во часов»
+    type: integer
+  stream:
+    description: Колонка «№ потока»; `null`, если не задан
+    type:
+      - integer
+      - 'null'
+  classroomId:
+    description: Колонка «Аудитория»; `null`, если не задана. Корпус берётся из аудитории
+    type:
+      - string
+      - 'null'
+    format: uuid
+  requirements:
+    description: Колонка «Требования к аудитории»; пустой массив - требований нет
+    type: array
+    uniqueItems: true
+    items:
+      $ref: ./ClassroomRequirement.yaml
+  comment:
+    description: Колонка «Комментарий»
+    type: string
+  beforeWeek1:
+    description: Часов в 1-ю неделю до смены расписания
+    type: integer
+  beforeWeek2:
+    description: Часов во 2-ю неделю до смены расписания
+    type: integer
+  afterWeek1:
+    description: Часов в 1-ю неделю после смены расписания
+    type: integer
+  afterWeek2:
+    description: Часов во 2-ю неделю после смены расписания
+    type: integer
+  teachers:
+    description: Назначения преподавателей (колонки преподавателей шахматки), порядок сохраняется. Преподаватель, которого нет, - 404 `codeTeacherNotFound`; удалённый преподаватель допустим. Часы больше `hours` допустимы
+    type: array
+    items:
+      $ref: ./TeacherHours.yaml
+  flagged:
+    description: Ручная пометка записи «требует внимания» (например, ошибка в данных УМУ), общая для всех пользователей. На расчёт нагрузки не влияет. Только в сервисе, в шахматке нет
+    type: boolean

@@ -8,7 +8,7 @@ properties:
     type: string
     format: uuid
   subgroup:
-    description: 0 - обе подгруппы, 1 - первая, 2 - вторая. Из РНК всегда 0
+    description: 0 - обе подгруппы, 1 - первая, 2 - вторая
     type: integer
     enum:
       - 0

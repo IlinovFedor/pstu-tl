@@ -33,7 +33,7 @@ put:
   tags:
     - Records
   summary: Изменить запись
-  description: Заменяет данные записи целиком, одна операция `update` года. Удалённая запись остаётся удалённой, распределение не меняется. Новый ключ, занятый другой записью года, это 409 `codeDuplicateRecordKey`.
+  description: Заменяет данные записи целиком, вместе с `teachers` и `flagged`, одна операция `update` года. Удалённая запись остаётся удалённой. Преподаватель, которого нет, - 404 `codeTeacherNotFound`; удалённый преподаватель допустим.
   requestBody:
     required: true
     content:
@@ -55,8 +55,6 @@ put:
       $ref: ../components/responses/Forbidden.yaml
     '404':
       $ref: ../components/responses/NotFound.yaml
-    '409':
-      $ref: ../components/responses/Conflict.yaml
     '500':
       $ref: ../components/responses/InternalServerError.yaml
 delete:
@@ -64,7 +62,7 @@ delete:
   tags:
     - Records
   summary: Удалить запись
-  description: Ставит `deletedAt`, одна операция `delete` года. Распределение остаётся и в нагрузку не считается, пока запись удалена. Запись уже удалена - 400.
+  description: Ставит `deletedAt`, одна операция `delete` года. Назначения преподавателей остаются и в нагрузку не считаются, пока запись удалена. Запись уже удалена - 400.
   responses:
     '204':
       description: Запись удалена

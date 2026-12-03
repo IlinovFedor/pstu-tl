@@ -1,5 +1,5 @@
 description: |
-  Запись (строка РНК в учебном году) для ответов. Связанные сущности приходят сразу с именами (`EntityRef`), клиент не ищет их в справочниках. Распределение записи приходит вместе с ней; `distributedHours`, `isComplete` и `issues` сервер считает при чтении, они не хранятся. Данные записи для запросов - `RecordRequest`, хранимое состояние - `RecordData`
+  Запись (строка шахматки в учебном году) для ответов. Связанные сущности приходят сразу с именами (`EntityRef`), клиент не ищет их в справочниках. `distributedHours`, `isComplete` и `issues` сервер считает при чтении, они не хранятся. Данные записи для запросов - `RecordRequest`, хранимое состояние - `RecordData`
 allOf:
   - $ref: ./EntityId.yaml
   - type: object
@@ -8,10 +8,18 @@ allOf:
       - term
       - discipline
       - groups
-      - workType
-      - laborHours
-      - plan
-      - teachersHours
+      - students
+      - recordType
+      - hours
+      - stream
+      - classroom
+      - requirements
+      - comment
+      - beforeWeek1
+      - beforeWeek2
+      - afterWeek1
+      - afterWeek2
+      - teachers
       - distributedHours
       - isComplete
       - flagged
@@ -28,24 +36,59 @@ allOf:
         type: array
         items:
           $ref: ./RecordGroupResponse.yaml
-      workType:
-        $ref: ./WorkType.yaml
-      laborHours:
-        description: Колонка «Труд.»
+      students:
+        description: Колонка «Кол. студ.»
         type: integer
-      plan:
-        $ref: ./Plan.yaml
-      teachersHours:
-        description: Назначения преподавателей по видам нагрузки (`DistributionData.teachersHours`); пусто, пока распределение не правили
-        $ref: ./DistributionHours.yaml
+      recordType:
+        description: Колонка «Виды занятий»
+        $ref: ./RecordType.yaml
+      hours:
+        description: Колонка «Кол-во часов»
+        type: integer
+      stream:
+        description: Колонка «№ потока»; `null`, если не задан
+        type:
+          - integer
+          - 'null'
+      classroom:
+        description: Колонка «Аудитория»; `null`, если не задана. Корпус берётся из аудитории
+        oneOf:
+          - $ref: ./EntityRef.yaml
+          - type: 'null'
+      requirements:
+        description: Колонка «Требования к аудитории»; пустой массив - требований нет
+        type: array
+        uniqueItems: true
+        items:
+          $ref: ./ClassroomRequirement.yaml
+      comment:
+        description: Колонка «Комментарий»
+        type: string
+      beforeWeek1:
+        description: Часов в 1-ю неделю до смены расписания
+        type: integer
+      beforeWeek2:
+        description: Часов во 2-ю неделю до смены расписания
+        type: integer
+      afterWeek1:
+        description: Часов в 1-ю неделю после смены расписания
+        type: integer
+      afterWeek2:
+        description: Часов во 2-ю неделю после смены расписания
+        type: integer
+      teachers:
+        description: Назначения преподавателей (колонки преподавателей шахматки), порядок сохраняется
+        type: array
+        items:
+          $ref: ./TeacherHours.yaml
       distributedHours:
-        description: Распределённые часы по видам - сумма `hours` всех назначений вида, включая доп. нагрузку и часы удалённых преподавателей. Виды без назначений опускаются
-        $ref: ./PlanHours.yaml
+        description: Распределённые часы - сумма `hours` всех назначений, включая доп. нагрузку и часы удалённых преподавателей (колонка «Сумма часов» шахматки)
+        type: integer
       isComplete:
-        description: Запись распределена полностью - по каждому виду нагрузки распределённые часы равны плановым (`distributedHours` совпадает с `plan.hours`). У удалённой записи считается так же, но в полноту дисциплины она не входит
+        description: Запись распределена полностью - `distributedHours` равен `hours`. У удалённой записи считается так же, но в полноту дисциплины она не входит
         type: boolean
       flagged:
-        description: Ручная пометка «требует внимания» (`DistributionData.flagged`), общая для всех пользователей
+        description: Ручная пометка записи «требует внимания» (например, ошибка в данных УМУ), общая для всех пользователей. На расчёт нагрузки не влияет
         type: boolean
       issues:
         description: Мягкие ошибки записи. Сервер считает их при чтении, не хранит; операции из-за них не блокируются. Пустой массив - ошибок нет

@@ -1,18 +1,21 @@
 description: |
-  Вид нагрузки, одна колонка часов РНК (в комментарии заголовок колонки)
+  Вид занятий, колонка «Виды занятий» шахматки (в комментарии значение как в файле)
 type: string
 enum:
-  - lecture
-  - practice
-  - ksr
-  - lab
-  - exam
-  - pass
-  - courseWork
-  - controlWork
-  - studyPractice
-  - thesis
-  - gek
-  - thesisReview
-  - researchWork
-  - researchWorkReview
+  - lecture # Лек
+  - practice # Пр
+  - ksr # КСР
+  - lab # Лаб
+  - exam # Экз
+  - pass # Зач
+  - diffPass # ДифЗач
+  - courseWork # КР
+  - courseProject # КП
+  - controlWork # КонтрРаб
+  - studyPractice # УчПр
+  - industrialPractice # ПрПр
+  - preGraduatePractice # ПредПр
+  - thesis # РукВКР
+  - gek # ГЭК
+  - stateExam # ГосЭкз
+  - thesisReview # Рец

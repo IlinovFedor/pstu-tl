@@ -11,7 +11,6 @@ oneOf:
   - $ref: ./UserLogChange.yaml
   - $ref: ./YearLogChange.yaml
   - $ref: ./RecordLogChange.yaml
-  - $ref: ./DistributionLogChange.yaml
   - $ref: ./FileImportLogChange.yaml
 discriminator:
   propertyName: entityType
@@ -27,5 +26,4 @@ discriminator:
     user: ./UserLogChange.yaml
     year: ./YearLogChange.yaml
     record: ./RecordLogChange.yaml
-    distribution: ./DistributionLogChange.yaml
     fileImport: ./FileImportLogChange.yaml

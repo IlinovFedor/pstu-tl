@@ -10,7 +10,7 @@ post:
   tags:
     - Auto
   summary: Удалить нагрузку преподавателя
-  description: Убирает часы преподавателей `teacherIds` из распределения всех записей года одной операцией `autoremove` этого года. Записи и их план не меняются. Откат - как у любой операции (`POST /log-sets/{logSetId}/revert`).
+  description: Убирает назначения преподавателей `teacherIds` из всех записей года одной операцией `autoremove` этого года. У записей меняются только `teachers`. Откат - как у любой операции (`POST /log-sets/{logSetId}/revert`).
   parameters:
     - name: teacherIds
       in: query
