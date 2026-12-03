@@ -112,6 +112,10 @@ type DepartmentRepository interface {
 type BuildingRepository interface {
 	LogStore[models.BuildingData]
 	InsertBuilding(ctx context.Context, building *models.Building) error
+	// UpsertBuildings ищет корпуса по имени, отсутствующие создаёт. Результаты в порядке входных данных. Лог пишется только
+	// для созданных: найденные не перезаписываются (INSERT ... ON CONFLICT DO NOTHING), так что upsert без
+	// новых сущностей логов не оставляет
+	UpsertBuildings(ctx context.Context, buildings []*models.Building) ([]models.Building, error)
 	// GetBuilding возвращает models.ErrUnknownBuilding, если корпуса нет; удалённые корпуса возвращаются
 	GetBuilding(ctx context.Context, id uuid.UUID) (*models.Building, error)
 	GetBuildings(ctx context.Context, showDeleted bool) ([]models.Building, error)
@@ -121,6 +125,10 @@ type BuildingRepository interface {
 type ClassroomRepository interface {
 	LogStore[models.ClassroomData]
 	InsertClassroom(ctx context.Context, classroom *models.Classroom) error
+	// UpsertClassrooms ищет аудитории по ключу (корпус, имя), отсутствующие создаёт. Результаты в порядке входных данных.
+	// Лог пишется только для созданных: найденные не перезаписываются (INSERT ... ON CONFLICT DO NOTHING), так что upsert без
+	// новых сущностей логов не оставляет
+	UpsertClassrooms(ctx context.Context, classrooms []*models.Classroom) ([]models.Classroom, error)
 	// GetClassroom возвращает models.ErrUnknownClassroom, если аудитории нет; удалённые аудитории возвращаются
 	GetClassroom(ctx context.Context, id uuid.UUID) (*models.Classroom, error)
 	GetClassrooms(ctx context.Context, showDeleted bool) ([]models.Classroom, error)
