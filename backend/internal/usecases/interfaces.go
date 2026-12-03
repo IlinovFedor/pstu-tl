@@ -12,8 +12,8 @@ type Transactor interface {
 	WithTx(ctx context.Context, fn func(ctx context.Context) error) error
 	// WithLogSet выполняет fn в транзакции одной операции. Вставляет logSet, ставит ему actorID текущего
 	// пользователя из ctx и делает его текущим для триггеров (SET LOCAL app.log_set_id). Каждая запись
-	// в таблицы состояния внутри fn получает Log этого LogSet; запись вне WithLogSet и повторная запись
-	// одной сущности в одном LogSet - ошибка. Возвращает сохранённый LogSet.
+	// в таблицы состояния внутри fn получает Log этого LogSet; запись вне WithLogSet - ошибка. Повторные записи
+	// одной сущности в одном LogSet сливаются в один Log (prev до первой, new после последней). Возвращает сохранённый LogSet.
 	// Внутри WithTx работает в его транзакции через savepoint: ошибка fn откатывает только этот LogSet
 	// и его записи, а следующий WithLogSet в той же транзакции делает текущим свой LogSet
 	WithLogSet(ctx context.Context, logSet *models.LogSet, fn func(ctx context.Context) error) (*models.LogSet, error)
