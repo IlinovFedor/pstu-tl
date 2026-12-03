@@ -13,6 +13,8 @@ import (
 type LogStores struct {
 	Faculties       LogStore[models.FacultyData]
 	Departments     LogStore[models.DepartmentData]
+	Buildings       LogStore[models.BuildingData]
+	Classrooms      LogStore[models.ClassroomData]
 	Disciplines     LogStore[models.DisciplineData]
 	Specializations LogStore[models.SpecializationData]
 	Groups          LogStore[models.GroupData]
@@ -30,6 +32,8 @@ type LogStores struct {
 type LogSetChanges struct {
 	Faculties       []models.Log[models.FacultyData]
 	Departments     []models.Log[models.DepartmentData]
+	Buildings       []models.Log[models.BuildingData]
+	Classrooms      []models.Log[models.ClassroomData]
 	Disciplines     []models.Log[models.DisciplineData]
 	Specializations []models.Log[models.SpecializationData]
 	Groups          []models.Log[models.GroupData]
@@ -91,6 +95,8 @@ func NewLogSetService(transactor Transactor, logSets LogSetRepository, s LogStor
 		reverters: []domainReverter{
 			reverterOf(s.Faculties, markDeleted[models.FacultyData]),
 			reverterOf(s.Departments, markDeleted[models.DepartmentData]),
+			reverterOf(s.Buildings, markDeleted[models.BuildingData]),
+			reverterOf(s.Classrooms, markDeleted[models.ClassroomData]),
 			reverterOf(s.Disciplines, markDeleted[models.DisciplineData]),
 			reverterOf(s.Specializations, markDeleted[models.SpecializationData]),
 			reverterOf(s.Groups, markDeleted[models.GroupData]),
@@ -155,6 +161,8 @@ func (s *LogSetService) GetLogSet(ctx context.Context, id uuid.UUID) (*models.Lo
 	for _, load := range []func() error{
 		logsOf(ctx, st.Faculties, id, &c.Faculties),
 		logsOf(ctx, st.Departments, id, &c.Departments),
+		logsOf(ctx, st.Buildings, id, &c.Buildings),
+		logsOf(ctx, st.Classrooms, id, &c.Classrooms),
 		logsOf(ctx, st.Disciplines, id, &c.Disciplines),
 		logsOf(ctx, st.Specializations, id, &c.Specializations),
 		logsOf(ctx, st.Groups, id, &c.Groups),

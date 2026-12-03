@@ -398,6 +398,60 @@ func TestDepartmentAndGroupServices(t *testing.T) {
 	}
 }
 
+func TestBuildingAndClassroomServices(t *testing.T) {
+	ctx := context.Background()
+	e := newTestEnv()
+	bs := NewBuildingService(e.f.tx, e.f.buildings)
+	b, err := bs.CreateBuilding(ctx, "  Главный ")
+	must(t, err)
+	if b.Name() != "главный" {
+		t.Fatalf("building name must be normalized: %q", b.Name())
+	}
+	b2, err := bs.CreateBuilding(ctx, "Второй")
+	must(t, err)
+
+	cs := NewClassroomService(e.f.tx, e.f.classrooms, e.f.buildings)
+	if _, err := cs.CreateClassroom(ctx, "101", uuid.NewV7()); !errors.Is(err, models.ErrUnknownBuilding) {
+		t.Fatalf("classroom in unknown building: %v", err)
+	}
+	c, err := cs.CreateClassroom(ctx, "101", b.ID())
+	must(t, err)
+	c2, err := cs.UpdateClassroom(ctx, c.ID(), "102", b2.ID())
+	must(t, err)
+	if c2.Name() != "102" || c2.BuildingID() != b2.ID() {
+		t.Fatal("classroom update failed")
+	}
+	if _, err := cs.UpdateClassroom(ctx, c.ID(), "103", uuid.NewV7()); !errors.Is(err, models.ErrUnknownBuilding) {
+		t.Fatalf("move classroom to unknown building: %v", err)
+	}
+	if _, err := cs.UpdateClassroom(ctx, uuid.NewV7(), "103", b.ID()); !errors.Is(err, models.ErrUnknownClassroom) {
+		t.Fatalf("update unknown classroom: %v", err)
+	}
+
+	must(t, cs.DeleteClassroom(ctx, c.ID()))
+	if list, _ := cs.GetClassrooms(ctx, false); len(list) != 0 {
+		t.Fatal("deleted classroom must be hidden")
+	}
+	must(t, cs.RestoreClassroom(ctx, c.ID()))
+	if list, _ := cs.GetClassrooms(ctx, false); len(list) != 1 {
+		t.Fatal("restored classroom must be listed")
+	}
+
+	// откат правки возвращает аудиторию в прежний корпус
+	history, err := cs.GetHistory(ctx, c.ID())
+	must(t, err)
+	if len(history) != 4 {
+		t.Fatalf("classroom history: %d entries", len(history))
+	}
+	_, err = e.logSets.Revert(ctx, history[1].ID())
+	must(t, err)
+	got, err := cs.GetClassroom(ctx, c.ID())
+	must(t, err)
+	if got.Name() != "101" || got.BuildingID() != b.ID() {
+		t.Fatal("revert of classroom update failed")
+	}
+}
+
 func ptrTo[T any](v T) *T { return &v }
 
 func TestRecord_UniqueKey(t *testing.T) {

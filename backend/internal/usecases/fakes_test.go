@@ -319,6 +319,54 @@ func (f *fakeDepartmentRepo) GetDepartments(_ context.Context, showDeleted bool)
 	return sortByID(res), nil
 }
 
+type buildingRepoStub struct{ BuildingRepository }
+
+type fakeBuildingRepo struct {
+	buildingRepoStub
+	*fakeTable[models.BuildingData]
+}
+
+func (f *fakeBuildingRepo) InsertBuilding(ctx context.Context, b *models.Building) error {
+	return f.insert(ctx, b.ID(), b.Data())
+}
+
+func (f *fakeBuildingRepo) GetBuilding(_ context.Context, id uuid.UUID) (*models.Building, error) {
+	d, err := f.get(id)
+	if err != nil {
+		return nil, err
+	}
+	return models.NewBuilding(id, d), nil
+}
+
+type classroomRepoStub struct{ ClassroomRepository }
+
+type fakeClassroomRepo struct {
+	classroomRepoStub
+	*fakeTable[models.ClassroomData]
+}
+
+func (f *fakeClassroomRepo) InsertClassroom(ctx context.Context, c *models.Classroom) error {
+	return f.insert(ctx, c.ID(), c.Data())
+}
+
+func (f *fakeClassroomRepo) GetClassroom(_ context.Context, id uuid.UUID) (*models.Classroom, error) {
+	d, err := f.get(id)
+	if err != nil {
+		return nil, err
+	}
+	return models.NewClassroom(id, d), nil
+}
+
+func (f *fakeClassroomRepo) GetClassrooms(_ context.Context, showDeleted bool) ([]models.Classroom, error) {
+	var res []models.Classroom
+	for id, d := range f.rows {
+		if showDeleted || d.DeletedAt() == nil {
+			res = append(res, *models.NewClassroom(id, d))
+		}
+	}
+	return sortByID(res), nil
+}
+
 type groupRepoStub struct{ GroupRepository }
 
 type fakeGroupRepo struct {
@@ -491,6 +539,8 @@ type fakes struct {
 	years           *fakeYearRepo
 	faculties       *fakeFacultyRepo
 	departments     *fakeDepartmentRepo
+	buildings       *fakeBuildingRepo
+	classrooms      *fakeClassroomRepo
 	disciplines     *fakeTable[models.DisciplineData]
 	specializations *fakeTable[models.SpecializationData]
 	groups          *fakeGroupRepo
@@ -513,6 +563,8 @@ func newFakes() *fakes {
 		years:           &fakeYearRepo{fakeTable: newFakeTable[models.YearData](sets, models.ErrUnknownYear)},
 		faculties:       &fakeFacultyRepo{fakeTable: newFakeTable[models.FacultyData](sets, models.ErrUnknownFaculty)},
 		departments:     &fakeDepartmentRepo{fakeTable: newFakeTable[models.DepartmentData](sets, models.ErrUnknownDepartment)},
+		buildings:       &fakeBuildingRepo{fakeTable: newFakeTable[models.BuildingData](sets, models.ErrUnknownBuilding)},
+		classrooms:      &fakeClassroomRepo{fakeTable: newFakeTable[models.ClassroomData](sets, models.ErrUnknownClassroom)},
 		disciplines:     newFakeTable[models.DisciplineData](sets, models.ErrUnknownDiscipline),
 		specializations: newFakeTable[models.SpecializationData](sets, models.ErrUnknownSpecialization),
 		groups:          &fakeGroupRepo{fakeTable: newFakeTable[models.GroupData](sets, models.ErrUnknownGroup)},
@@ -531,11 +583,12 @@ func newFakes() *fakes {
 			logCountIn(f.teachers.fakeTable, id) + logCountIn(f.users, id) +
 			logCountIn(f.records.fakeTable, id) + logCountIn(f.distributions.fakeTable, id) +
 			logCountIn(f.fileImports.fakeTable, id) + logCountIn(f.fileExports, id) +
-			logCountIn(f.fileReports, id)
+			logCountIn(f.fileReports, id) + logCountIn(f.buildings.fakeTable, id) +
+			logCountIn(f.classrooms.fakeTable, id)
 	}
 	f.tx = &fakeTransactor{logSets: sets, repos: []txRepo{
 		sets, f.years, f.faculties, f.departments, f.disciplines, f.specializations, f.groups, f.teachers,
-		f.users, f.records, f.distributions, f.fileImports, f.fileExports, f.fileReports,
+		f.users, f.records, f.distributions, f.fileImports, f.fileExports, f.fileReports, f.buildings, f.classrooms,
 	}}
 	return f
 }
@@ -544,6 +597,8 @@ func (f *fakes) logSetService() *LogSetService {
 	return NewLogSetService(f.tx, f.logSets, LogStores{
 		Faculties:       f.faculties,
 		Departments:     f.departments,
+		Buildings:       f.buildings,
+		Classrooms:      f.classrooms,
 		Disciplines:     f.disciplines,
 		Specializations: f.specializations,
 		Groups:          f.groups,

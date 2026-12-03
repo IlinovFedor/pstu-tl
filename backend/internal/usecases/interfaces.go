@@ -108,6 +108,24 @@ type DepartmentRepository interface {
 	GetDepartments(ctx context.Context, showDeleted bool) ([]models.Department, error)
 }
 
+// BuildingRepository интерфейс для работы с корпусами
+type BuildingRepository interface {
+	LogStore[models.BuildingData]
+	InsertBuilding(ctx context.Context, building *models.Building) error
+	// GetBuilding возвращает models.ErrUnknownBuilding, если корпуса нет; удалённые корпуса возвращаются
+	GetBuilding(ctx context.Context, id uuid.UUID) (*models.Building, error)
+	GetBuildings(ctx context.Context, showDeleted bool) ([]models.Building, error)
+}
+
+// ClassroomRepository интерфейс для работы с аудиториями
+type ClassroomRepository interface {
+	LogStore[models.ClassroomData]
+	InsertClassroom(ctx context.Context, classroom *models.Classroom) error
+	// GetClassroom возвращает models.ErrUnknownClassroom, если аудитории нет; удалённые аудитории возвращаются
+	GetClassroom(ctx context.Context, id uuid.UUID) (*models.Classroom, error)
+	GetClassrooms(ctx context.Context, showDeleted bool) ([]models.Classroom, error)
+}
+
 // GroupRepository интерфейс работы с группами студентов и аспирантов
 type GroupRepository interface {
 	LogStore[models.GroupData]
