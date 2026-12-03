@@ -2,22 +2,42 @@ package usecases
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"slices"
 	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-// RecordService правки записей (строк шахматки) человеком: создание, изменение, удаление, восстановление.
-// Каждый вызов - один LogSet года записи; откат через LogSetService. Права (IsAdminOrEditor) проверяет
-// вызывающий слой. Распределение часов сервис не трогает
+// RecordBatch массовая правка записей: преподаватели и пометка. Нужно задать хотя бы одно действие;
+// AssignTeacher и ClearTeachers вместе не допускаются
+type RecordBatch struct {
+	RecordIDs []uuid.UUID
+	// AssignTeacher заменяет назначения записи одним преподавателем на все часы записи
+	AssignTeacher *uuid.UUID
+	// AssignIsExtra часы назначения считаются доп. нагрузкой
+	AssignIsExtra bool
+	// ClearTeachers снимает все назначения записи
+	ClearTeachers bool
+	// SetFlagged ставит или снимает пометку записи
+	SetFlagged *bool
+}
+
+// RecordService правки записей (строк шахматки) человеком: создание, изменение, удаление, восстановление,
+// массовая правка преподавателей. Каждый вызов - один LogSet года записи; откат через LogSetService.
+// Права (IsAdminOrEditor) проверяет вызывающий слой. Часы преподавателей больше часов записи, назначения
+// на удалённой записи и на удалённого преподавателя разрешены; несуществующий преподаватель -
+// models.ErrTeacherNotFound
 type RecordService struct {
 	transactor  Transactor
 	yearRepo    YearRepository
 	recordsRepo RecordsRepository
+	teacherRepo TeacherRepository
 }
 
-func NewRecordService(transactor Transactor, yearRepo YearRepository, recordsRepo RecordsRepository) *RecordService {
-	return &RecordService{transactor: transactor, yearRepo: yearRepo, recordsRepo: recordsRepo}
+func NewRecordService(transactor Transactor, yearRepo YearRepository, recordsRepo RecordsRepository, teacherRepo TeacherRepository) *RecordService {
+	return &RecordService{transactor: transactor, yearRepo: yearRepo, recordsRepo: recordsRepo, teacherRepo: teacherRepo}
 }
 
 func (s *RecordService) GetRecords(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.Record, error) {
@@ -33,9 +53,42 @@ func (s *RecordService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.
 	return s.recordsRepo.GetEntityLogs(ctx, id)
 }
 
+// ensureTeachersExist проверяет, что преподаватели есть (удалённые тоже подходят)
+func (s *RecordService) ensureTeachersExist(ctx context.Context, ids []uuid.UUID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	teachers, err := s.teacherRepo.GetTeachersByIDs(ctx, ids, true)
+	if err != nil {
+		return err
+	}
+	found := make(map[uuid.UUID]bool, len(teachers))
+	for _, t := range teachers {
+		found[t.ID()] = true
+	}
+	for _, id := range ids {
+		if !found[id] {
+			return fmt.Errorf("%w: %v", models.ErrTeacherNotFound, id)
+		}
+	}
+	return nil
+}
+
+// ensureRecordTeachersExist проверяет преподавателей назначений записи
+func (s *RecordService) ensureRecordTeachersExist(ctx context.Context, data models.RecordData) error {
+	var ids []uuid.UUID
+	for _, t := range data.Teachers() {
+		ids = append(ids, t.TeacherID())
+	}
+	return s.ensureTeachersExist(ctx, ids)
+}
+
 // CreateRecord создаёт запись в году; deletedAt данных игнорируется
 func (s *RecordService) CreateRecord(ctx context.Context, yearID uuid.UUID, data models.RecordData) (*models.Record, error) {
 	if _, err := s.yearRepo.GetYear(ctx, yearID); err != nil {
+		return nil, err
+	}
+	if err := s.ensureRecordTeachersExist(ctx, data); err != nil {
 		return nil, err
 	}
 	data.SetDeletedAt(nil)
@@ -49,10 +102,14 @@ func (s *RecordService) CreateRecord(ctx context.Context, yearID uuid.UUID, data
 	return record, nil
 }
 
-// UpdateRecord заменяет данные записи целиком. Удалённая запись остаётся удалённой
+// UpdateRecord заменяет данные записи целиком, вместе с преподавателями и пометкой.
+// Удалённая запись остаётся удалённой
 func (s *RecordService) UpdateRecord(ctx context.Context, id uuid.UUID, data models.RecordData) (*models.Record, error) {
 	record, err := s.recordsRepo.GetRecord(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureRecordTeachersExist(ctx, data); err != nil {
 		return nil, err
 	}
 	yearID := record.YearID()
@@ -74,7 +131,7 @@ func (s *RecordService) UpdateRecord(ctx context.Context, id uuid.UUID, data mod
 	return models.NewRecord(id, yearID, data), nil
 }
 
-// DeleteRecord мягко удаляет запись
+// DeleteRecord мягко удаляет запись. Назначения остаются и в нагрузку не считаются, пока запись удалена
 func (s *RecordService) DeleteRecord(ctx context.Context, id uuid.UUID) (*models.Record, error) {
 	record, err := s.recordsRepo.GetRecord(ctx, id)
 	if err != nil {
@@ -100,4 +157,79 @@ func (s *RecordService) RestoreRecord(ctx context.Context, id uuid.UUID) (*model
 		return nil, err
 	}
 	return models.NewRecord(id, yearID, data), nil
+}
+
+// BatchEdit массовая правка: один LogSet, по одному логу на каждую изменившуюся запись.
+// Возвращает nil, если ничего не изменилось (LogSet не создаётся). Все записи должны быть из одного года
+func (s *RecordService) BatchEdit(ctx context.Context, batch RecordBatch) (*models.LogSet, error) {
+	if len(batch.RecordIDs) == 0 || (batch.AssignTeacher == nil && !batch.ClearTeachers && batch.SetFlagged == nil) {
+		return nil, fmt.Errorf("%w: empty batch", models.ErrBadRequest)
+	}
+	if batch.AssignTeacher != nil && batch.ClearTeachers {
+		return nil, fmt.Errorf("%w: cannot assign and clear in one batch", models.ErrBadRequest)
+	}
+	if batch.AssignTeacher != nil {
+		if err := s.ensureTeachersExist(ctx, []uuid.UUID{*batch.AssignTeacher}); err != nil {
+			return nil, err
+		}
+	}
+
+	var ids []uuid.UUID
+	for _, id := range batch.RecordIDs {
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+
+	// год записи не меняется, поэтому записи читаются до LogSet: ему нужен год
+	var yearID uuid.UUID
+	for i, id := range ids {
+		record, err := s.recordsRepo.GetRecord(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if i == 0 {
+			yearID = record.YearID()
+		} else if record.YearID() != yearID {
+			return nil, fmt.Errorf("%w: records from different years", models.ErrBadRequest)
+		}
+	}
+
+	logSet, err := inLogSet(ctx, s.transactor, models.LogSetKindBatchEdit, &yearID, func(ctx context.Context) error {
+		current, err := s.recordsRepo.GetStates(ctx, ids)
+		if err != nil {
+			return err
+		}
+		changed := map[uuid.UUID]models.RecordData{}
+		for _, id := range ids {
+			cur, ok := current[id]
+			if !ok {
+				return models.ErrUnknownRecord
+			}
+			next := cur
+			switch {
+			case batch.ClearTeachers:
+				next.SetTeachers(nil)
+			case batch.AssignTeacher != nil:
+				next.SetTeachers([]models.TeacherHours{models.NewTeacherHours(*batch.AssignTeacher, cur.Hours(), batch.AssignIsExtra)})
+			}
+			if batch.SetFlagged != nil {
+				next.SetFlagged(*batch.SetFlagged)
+			}
+			if next.IsFlagged() != cur.IsFlagged() || !slices.Equal(next.Teachers(), cur.Teachers()) {
+				changed[id] = next
+			}
+		}
+		if len(changed) == 0 {
+			return errNothingChanged
+		}
+		return s.recordsRepo.SetStates(ctx, changed)
+	})
+	if errors.Is(err, errNothingChanged) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return logSet, nil
 }

@@ -22,7 +22,6 @@ type LogStores struct {
 	Years           LogStore[models.YearData]
 	Users           LogStore[models.UserData]
 	Records         LogStore[models.RecordData]
-	Distributions   LogStore[models.DistributionData]
 	FileImports     LogStore[models.FileImportData]
 	FileExports     LogStore[models.FileExportData]
 	FileReports     LogStore[models.FileReportData]
@@ -41,7 +40,6 @@ type LogSetChanges struct {
 	Years           []models.Log[models.YearData]
 	Users           []models.Log[models.UserData]
 	Records         []models.Log[models.RecordData]
-	Distributions   []models.Log[models.DistributionData]
 	FileImports     []models.Log[models.FileImportData]
 	FileExports     []models.Log[models.FileExportData]
 	FileReports     []models.Log[models.FileReportData]
@@ -52,8 +50,7 @@ type domainReverter func(ctx context.Context, logSetID uuid.UUID) error
 
 // LogSetService лента операций и их откат. Откат LogSet ставит каждой его сущности prev целиком,
 // не проверяя, менялась ли она после: более поздние правки перезаписываются, но остаются в логе.
-// Откат создания (prev = nil) ставит текущему состоянию deletedAt, у распределения - пустое
-// распределение. Откат отката повторяет изменение. См. docs/adr/0001
+// Откат создания (prev = nil) ставит текущему состоянию deletedAt. Откат отката повторяет изменение. См. docs/adr/0001
 type LogSetService struct {
 	transactor  Transactor
 	logSets     LogSetRepository
@@ -84,9 +81,6 @@ func (s *LogSetService) lockYear(yearID uuid.UUID) func() {
 }
 
 func NewLogSetService(transactor Transactor, logSets LogSetRepository, s LogStores) *LogSetService {
-	emptyDistribution := func(models.DistributionData) models.DistributionData {
-		return models.NewDistributionData(nil, false)
-	}
 	return &LogSetService{
 		transactor:  transactor,
 		logSets:     logSets,
@@ -104,7 +98,6 @@ func NewLogSetService(transactor Transactor, logSets LogSetRepository, s LogStor
 			reverterOf(s.Years, markDeleted[models.YearData]),
 			reverterOf(s.Users, markDeleted[models.UserData]),
 			reverterOf(s.Records, markDeleted[models.RecordData]),
-			reverterOf(s.Distributions, emptyDistribution),
 			reverterOf(s.FileImports, markDeleted[models.FileImportData]),
 			reverterOf(s.FileExports, markDeleted[models.FileExportData]),
 			reverterOf(s.FileReports, markDeleted[models.FileReportData]),
@@ -170,7 +163,6 @@ func (s *LogSetService) GetLogSet(ctx context.Context, id uuid.UUID) (*models.Lo
 		logsOf(ctx, st.Years, id, &c.Years),
 		logsOf(ctx, st.Users, id, &c.Users),
 		logsOf(ctx, st.Records, id, &c.Records),
-		logsOf(ctx, st.Distributions, id, &c.Distributions),
 		logsOf(ctx, st.FileImports, id, &c.FileImports),
 		logsOf(ctx, st.FileExports, id, &c.FileExports),
 		logsOf(ctx, st.FileReports, id, &c.FileReports),

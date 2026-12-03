@@ -14,7 +14,7 @@ get:
     - $ref: ../components/parameters/ShowDeleted.yaml
   responses:
     '200':
-      description: Записи года с распределением
+      description: Записи года
       content:
         application/json:
           schema:
@@ -36,7 +36,7 @@ post:
   tags:
     - Records
   summary: Создать запись вручную
-  description: Одна операция `create` года. Распределение новой записи пустое.
+  description: Одна операция `create` года. Преподаватель, которого нет, - 404 `codeTeacherNotFound`; удалённый преподаватель допустим.
   requestBody:
     required: true
     content:

@@ -191,17 +191,6 @@ type RecordsRepository interface {
 	InsertRecords(ctx context.Context, records []*models.Record) error
 }
 
-// DistributionRepository интерфейс для работы с распределением часов записей по преподавателям.
-// Пишут только люди; импорт и удаление файла распределение не трогают. SetStates создаёт
-// распределение, если его ещё нет (лог с prev = nil). Записи должны существовать
-type DistributionRepository interface {
-	LogStore[models.DistributionData]
-	// GetDistribution возвращает пустое распределение, если у записи его ещё нет
-	GetDistribution(ctx context.Context, recordID uuid.UUID) (*models.Distribution, error)
-	// GetDistributionsByYear распределения записей года, в том числе удалённых записей
-	GetDistributionsByYear(ctx context.Context, yearID uuid.UUID) ([]models.Distribution, error)
-}
-
 // TeacherRepository интерфейс для работы с преподавателями
 type TeacherRepository interface {
 	LogStore[models.TeacherData]

@@ -16,6 +16,8 @@ required:
   - beforeWeek2
   - afterWeek1
   - afterWeek2
+  - teachers
+  - flagged
 properties:
   term:
     $ref: ./Term.yaml
@@ -67,3 +69,11 @@ properties:
   afterWeek2:
     description: Часов во 2-ю неделю после смены расписания
     type: integer
+  teachers:
+    description: Назначения преподавателей (колонки преподавателей шахматки), порядок сохраняется. Преподаватель, которого нет, - 404 `codeTeacherNotFound`; удалённый преподаватель допустим. Часы больше `hours` допустимы
+    type: array
+    items:
+      $ref: ./TeacherHours.yaml
+  flagged:
+    description: Ручная пометка записи «требует внимания» (например, ошибка в данных УМУ), общая для всех пользователей. На расчёт нагрузки не влияет. Только в сервисе, в шахматке нет
+    type: boolean

@@ -1,4 +1,4 @@
-description: Часы по видам нагрузки - плановые (`Plan.hours`) или распределённые (`distributedHours`). Только ненулевые; в приросте плана со знаком
+description: Часы по видам занятий - плановые (`hours` записей) или распределённые (`distributedHours` записей). Только ненулевые
 type: object
 additionalProperties: false
 properties:

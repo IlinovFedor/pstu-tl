@@ -1,4 +1,4 @@
-description: Назначение преподавателя на вид нагрузки записи. В запросах преподаватель задаётся `teacherId`, в ответах сервер добавляет `teacher` с именем
+description: Назначение преподавателя на часы записи (колонки преподавателей шахматки). В запросах преподаватель задаётся `teacherId`, в ответах сервер добавляет `teacher` с именем
 type: object
 required:
   - teacherId
@@ -15,5 +15,5 @@ properties:
   hours:
     type: integer
   isExtra:
-    description: Доп. нагрузка
+    description: Доп. нагрузка. Только в сервисе, в шахматке нет
     type: boolean

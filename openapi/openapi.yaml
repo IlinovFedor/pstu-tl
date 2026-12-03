@@ -44,8 +44,6 @@ tags:
     description: Операции (LogSet) всех доменов и их откат. История отдельной сущности - ручки `.../history`
   - name: Records
     description: Управление записями (строками РНК)
-  - name: Distribution
-    description: Распределение часов записей по преподавателям
 servers:
   - url: http://0.0.0.0:9774/api/v1
 security:
@@ -187,8 +185,6 @@ paths:
     $ref: paths/years_{yearId}_teachers_{teacherId}.yaml
   /years/{yearId}/records:
     $ref: paths/years_{yearId}_records.yaml
-  /years/{yearId}/distributions:
-    $ref: paths/years_{yearId}_distributions.yaml
   /records/batch:
     $ref: paths/records_batch.yaml
   /records/{recordId}:
@@ -197,10 +193,6 @@ paths:
     $ref: paths/records_{recordId}_restore.yaml
   /records/{recordId}/history:
     $ref: paths/records_{recordId}_history.yaml
-  /records/{recordId}/distribution:
-    $ref: paths/records_{recordId}_distribution.yaml
-  /records/{recordId}/distribution/history:
-    $ref: paths/records_{recordId}_distribution_history.yaml
   /log-sets:
     $ref: paths/log-sets.yaml
   /log-sets/{logSetId}:

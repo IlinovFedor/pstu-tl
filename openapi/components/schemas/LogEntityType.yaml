@@ -3,7 +3,7 @@ description: |
   - `faculty`, `department`, `building`, `classroom`, `specialization`, `discipline`, `teacher`, `user` - `name`;
   - `group` - `displayName` группы (`ЭТФ АСУ -21-1б`);
   - `year` - номер года (`name`) строкой;
-  - `record`, `distribution` - дисциплина и группы записи (`Математика, ЭТФ АСУ -21-1б`); `entity.id` у распределения - id записи;
+  - `record` - дисциплина и группы записи (`Математика, ЭТФ АСУ -21-1б`);
   - `fileImport` - имя загруженного файла.
 type: string
 enum:
@@ -18,5 +18,4 @@ enum:
   - user
   - year
   - record
-  - distribution
   - fileImport

@@ -80,6 +80,29 @@ func copyPtr[T any](p *T) *T {
 	return &v
 }
 
+// TeacherHours назначение преподавателя на часы записи (колонки преподавателей шахматки)
+type TeacherHours struct {
+	teacherID uuid.UUID
+	hours     int
+	isExtra   bool // доп. нагрузка; только в сервисе, в шахматке нет
+}
+
+func NewTeacherHours(teacherID uuid.UUID, hours int, isExtra bool) TeacherHours {
+	return TeacherHours{teacherID: teacherID, hours: hours, isExtra: isExtra}
+}
+
+func (t TeacherHours) TeacherID() uuid.UUID {
+	return t.teacherID
+}
+
+func (t TeacherHours) Hours() int {
+	return t.hours
+}
+
+func (t TeacherHours) IsExtra() bool {
+	return t.isExtra
+}
+
 // ClassroomRequirements требования к аудитории (колонка K шахматки), битовая маска
 type ClassroomRequirements uint8
 
@@ -110,7 +133,10 @@ type RecordData struct {
 	beforeWeek2  int                   // часов во 2-ю неделю до смены расписания
 	afterWeek1   int                   // часов в 1-ю неделю после смены расписания
 	afterWeek2   int                   // часов во 2-ю неделю после смены расписания
-	deletedAt    *time.Time
+	teachers     []TeacherHours        // назначения преподавателей, порядок сохраняется
+	// пользователь вручную отметил запись (например, ошибка в данных УМУ); только в сервисе, в шахматке нет
+	flagged   bool
+	deletedAt *time.Time
 }
 
 func NewRecordData(term Term, disciplineID uuid.UUID, groups []GroupSubgroup, students int, recordType RecordType, hours int, deletedAt *time.Time) RecordData {
@@ -146,14 +172,6 @@ func (r RecordData) RecordType() RecordType {
 }
 
 func (r RecordData) Hours() int {
-	return r.hours
-}
-
-// HoursOf часы вида t: часы записи, если это её вид, иначе 0
-func (r RecordData) HoursOf(t RecordType) int {
-	if t != r.recordType {
-		return 0
-	}
 	return r.hours
 }
 
@@ -212,6 +230,33 @@ func (r RecordData) AfterWeek2() int {
 // SetWeeklyHours часы в неделю до и после смены расписания (колонки M-P)
 func (r *RecordData) SetWeeklyHours(beforeWeek1, beforeWeek2, afterWeek1, afterWeek2 int) {
 	r.beforeWeek1, r.beforeWeek2, r.afterWeek1, r.afterWeek2 = beforeWeek1, beforeWeek2, afterWeek1, afterWeek2
+}
+
+// Teachers копия назначений преподавателей
+func (r RecordData) Teachers() []TeacherHours {
+	return slices.Clone(r.teachers)
+}
+
+func (r *RecordData) SetTeachers(teachers []TeacherHours) {
+	r.teachers = slices.Clone(teachers)
+}
+
+// DistributedHours распределённые часы - сумма часов всех назначений, включая доп. нагрузку
+// (колонка «Сумма часов» шахматки)
+func (r RecordData) DistributedHours() int {
+	var total int
+	for _, t := range r.teachers {
+		total += t.hours
+	}
+	return total
+}
+
+func (r RecordData) IsFlagged() bool {
+	return r.flagged
+}
+
+func (r *RecordData) SetFlagged(flagged bool) {
+	r.flagged = flagged
 }
 
 func (r *RecordData) SetDeletedAt(deletedAt *time.Time) {

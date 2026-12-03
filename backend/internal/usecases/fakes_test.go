@@ -129,10 +129,8 @@ func (f *fakeTransactor) WithLogSet(ctx context.Context, logSet *models.LogSet, 
 type fakeTable[D any] struct {
 	sets     *fakeLogSetRepo
 	notFound error
-	// upsert: SetStates создаёт отсутствующие сущности (распределение)
-	upsert bool
-	rows   map[uuid.UUID]D
-	logs   []models.Log[D]
+	rows     map[uuid.UUID]D
+	logs     []models.Log[D]
 }
 
 func newFakeTable[D any](sets *fakeLogSetRepo, notFound error) *fakeTable[D] {
@@ -212,7 +210,7 @@ func (t *fakeTable[D]) GetStates(_ context.Context, ids []uuid.UUID) (map[uuid.U
 
 func (t *fakeTable[D]) SetStates(ctx context.Context, states map[uuid.UUID]D) error {
 	for id := range states {
-		if _, ok := t.rows[id]; !ok && !t.upsert {
+		if _, ok := t.rows[id]; !ok {
 			return fmt.Errorf("fake: %w: %v", t.notFound, id)
 		}
 	}
@@ -471,29 +469,6 @@ func (f *fakeRecordsRepo) InsertRecords(ctx context.Context, records []*models.R
 	return nil
 }
 
-// --- Распределение ---
-
-type distributionRepoStub struct{ DistributionRepository }
-
-type fakeDistributionRepo struct {
-	distributionRepoStub
-	*fakeTable[models.DistributionData]
-	records *fakeRecordsRepo
-}
-
-func (f *fakeDistributionRepo) GetDistribution(_ context.Context, recordID uuid.UUID) (*models.Distribution, error) {
-	return models.NewDistribution(recordID, f.rows[recordID]), nil
-}
-
-func (f *fakeDistributionRepo) SetStates(ctx context.Context, states map[uuid.UUID]models.DistributionData) error {
-	for id := range states {
-		if _, ok := f.records.rows[id]; !ok {
-			return fmt.Errorf("fake: %w: %v", models.ErrUnknownRecord, id)
-		}
-	}
-	return f.fakeTable.SetStates(ctx, states)
-}
-
 // --- Набор фейков ---
 
 // fakes все фейки, связанные одной транзакцией
@@ -511,7 +486,6 @@ type fakes struct {
 	teachers        *fakeTeacherRepo
 	users           *fakeTable[models.UserData]
 	records         *fakeRecordsRepo
-	distributions   *fakeDistributionRepo
 	fileImports     *fakeFileImportRepo
 	fileExports     *fakeTable[models.FileExportData]
 	fileReports     *fakeTable[models.FileReportData]
@@ -520,8 +494,6 @@ type fakes struct {
 func newFakes() *fakes {
 	sets := newFakeLogSetRepo()
 	records := &fakeRecordsRepo{fakeTable: newFakeTable[models.RecordData](sets, models.ErrUnknownRecord), years: map[uuid.UUID]uuid.UUID{}}
-	distributions := &fakeDistributionRepo{fakeTable: newFakeTable[models.DistributionData](sets, models.ErrUnknownRecord), records: records}
-	distributions.upsert = true
 	f := &fakes{
 		logSets:         sets,
 		years:           &fakeYearRepo{fakeTable: newFakeTable[models.YearData](sets, models.ErrUnknownYear)},
@@ -535,7 +507,6 @@ func newFakes() *fakes {
 		teachers:        &fakeTeacherRepo{fakeTable: newFakeTable[models.TeacherData](sets, models.ErrTeacherNotFound)},
 		users:           newFakeTable[models.UserData](sets, models.ErrUnknownUser),
 		records:         records,
-		distributions:   distributions,
 		fileImports:     &fakeFileImportRepo{fakeTable: newFakeTable[models.FileImportData](sets, models.ErrFileNotFound), years: map[uuid.UUID]uuid.UUID{}},
 		fileExports:     newFakeTable[models.FileExportData](sets, models.ErrFileNotFound),
 		fileReports:     newFakeTable[models.FileReportData](sets, models.ErrFileNotFound),
@@ -545,14 +516,14 @@ func newFakes() *fakes {
 			logCountIn(f.departments.fakeTable, id) + logCountIn(f.disciplines, id) +
 			logCountIn(f.specializations, id) + logCountIn(f.groups.fakeTable, id) +
 			logCountIn(f.teachers.fakeTable, id) + logCountIn(f.users, id) +
-			logCountIn(f.records.fakeTable, id) + logCountIn(f.distributions.fakeTable, id) +
+			logCountIn(f.records.fakeTable, id) +
 			logCountIn(f.fileImports.fakeTable, id) + logCountIn(f.fileExports, id) +
 			logCountIn(f.fileReports, id) + logCountIn(f.buildings.fakeTable, id) +
 			logCountIn(f.classrooms.fakeTable, id)
 	}
 	f.tx = &fakeTransactor{logSets: sets, repos: []txRepo{
 		sets, f.years, f.faculties, f.departments, f.disciplines, f.specializations, f.groups, f.teachers,
-		f.users, f.records, f.distributions, f.fileImports, f.fileExports, f.fileReports, f.buildings, f.classrooms,
+		f.users, f.records, f.fileImports, f.fileExports, f.fileReports, f.buildings, f.classrooms,
 	}}
 	return f
 }
@@ -570,7 +541,6 @@ func (f *fakes) logSetService() *LogSetService {
 		Years:           f.years,
 		Users:           f.users,
 		Records:         f.records,
-		Distributions:   f.distributions,
 		FileImports:     f.fileImports,
 		FileExports:     f.fileExports,
 		FileReports:     f.fileReports,

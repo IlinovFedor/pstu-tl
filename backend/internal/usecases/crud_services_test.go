@@ -14,7 +14,6 @@ type testEnv struct {
 	f       *fakes
 	yearID  uuid.UUID
 	records *RecordService
-	dist    *DistributionService
 	logSets *LogSetService
 }
 
@@ -23,8 +22,7 @@ func newTestEnv() *testEnv {
 	return &testEnv{
 		f:       f,
 		yearID:  f.years.seed(2023),
-		records: NewRecordService(f.tx, f.years, f.records),
-		dist:    NewDistributionService(f.tx, f.records, f.distributions, f.teachers),
+		records: NewRecordService(f.tx, f.years, f.records, f.teachers),
 		logSets: f.logSetService(),
 	}
 }
@@ -165,76 +163,86 @@ func TestRevert_CreationSoftDeletesCurrentState(t *testing.T) {
 	}
 }
 
-func TestDistribution_SetBatchRevert(t *testing.T) {
+// withTeachers данные записи r с назначениями teachers и пометкой flagged
+func withTeachers(r *models.Record, flagged bool, teachers ...models.TeacherHours) models.RecordData {
+	d := r.Data()
+	d.SetTeachers(teachers)
+	d.SetFlagged(flagged)
+	return d
+}
+
+func TestRecord_TeachersBatchRevert(t *testing.T) {
 	ctx := context.Background()
 	e := newTestEnv()
 	r1 := e.create(t, 10)
 	r2 := e.create(t, 20)
 	teacher := e.f.teachers.seed()
-	recordLogs := len(e.f.records.logs)
 
-	// распределение на удалённой записи и часы больше плана разрешены
+	// назначения на удалённой записи и часы больше часов записи разрешены
 	_, err := e.records.DeleteRecord(ctx, r2.ID())
 	must(t, err)
-	d, err := e.dist.SetDistribution(ctx, r2.ID(), models.NewDistributionData(map[models.RecordType][]models.TeacherHours{
-		models.RecordTypeLecture: {models.NewTeacherHours(teacher, 999, false)},
-	}, true))
+	r2, err = e.records.GetRecord(ctx, r2.ID())
 	must(t, err)
-	if d.HoursOf(models.RecordTypeLecture) != 999 || !d.IsFlagged() {
-		t.Fatal("distribution not saved")
+	got, err := e.records.UpdateRecord(ctx, r2.ID(), withTeachers(r2, true, models.NewTeacherHours(teacher, 999, false)))
+	must(t, err)
+	if got.DistributedHours() != 999 || !got.IsFlagged() || got.DeletedAt() == nil {
+		t.Fatal("teachers not saved")
 	}
 
 	before := len(e.yearLogSets(t))
-	batch, err := e.dist.BatchEdit(ctx, DistributionBatch{
-		Targets: []DistributionTarget{
-			{r1.ID(), models.RecordTypeLecture}, {r1.ID(), models.RecordTypeLab}, {r2.ID(), models.RecordTypeLecture},
-		},
+	batch, err := e.records.BatchEdit(ctx, RecordBatch{
+		RecordIDs:     []uuid.UUID{r1.ID(), r2.ID(), r1.ID()},
 		AssignTeacher: &teacher,
 	})
 	must(t, err)
 	if len(e.yearLogSets(t)) != before+1 || batch.Kind() != models.LogSetKindBatchEdit {
 		t.Fatal("batch must be one log set")
 	}
-	d1, _ := e.dist.GetDistribution(ctx, r1.ID())
-	// часы берутся из записи; вид, которого у записи нет, получает 0
-	if d1.HoursOf(models.RecordTypeLecture) != 10 || d1.HoursOf(models.RecordTypeLab) != 0 {
-		t.Fatalf("assign by record hours: %+v", d1.TeachersHours())
+	// назначение берёт все часы записи и заменяет прежние назначения
+	want1 := []models.TeacherHours{models.NewTeacherHours(teacher, 10, false)}
+	if got, _ := e.records.GetRecord(ctx, r1.ID()); !slices.Equal(got.Teachers(), want1) {
+		t.Fatalf("assign by record hours: %+v", got.Teachers())
 	}
-	if d2, _ := e.dist.GetDistribution(ctx, r2.ID()); d2.HoursOf(models.RecordTypeLecture) != 20 {
-		t.Fatalf("assign must replace hours of the type: %+v", d2.TeachersHours())
-	}
-	if len(e.f.records.logs) != recordLogs+1 {
-		t.Fatal("distribution changes must not write record logs")
+	if got, _ := e.records.GetRecord(ctx, r2.ID()); got.DistributedHours() != 20 || !got.IsFlagged() {
+		t.Fatalf("assign must replace teachers and keep the flag: %+v", got.Teachers())
 	}
 
-	// откат батча: r1 получал распределение впервые - оно становится пустым, r2 - прежним
+	// откат батча возвращает прежние назначения
 	_, err = e.logSets.Revert(ctx, batch.ID())
 	must(t, err)
-	if d1, _ := e.dist.GetDistribution(ctx, r1.ID()); len(d1.TeachersHours()) != 0 || d1.IsFlagged() {
-		t.Fatal("revert of the first distribution must leave it empty")
+	if got, _ := e.records.GetRecord(ctx, r1.ID()); len(got.Teachers()) != 0 || got.IsFlagged() {
+		t.Fatal("revert must leave r1 without teachers")
 	}
-	if d2, _ := e.dist.GetDistribution(ctx, r2.ID()); d2.HoursOf(models.RecordTypeLecture) != 999 {
-		t.Fatalf("revert must restore prev: %+v", d2.TeachersHours())
+	if got, _ := e.records.GetRecord(ctx, r2.ID()); got.DistributedHours() != 999 {
+		t.Fatalf("revert must restore prev: %+v", got.Teachers())
 	}
 
 	n := len(e.yearLogSets(t))
-	noop, err := e.dist.BatchEdit(ctx, DistributionBatch{Targets: []DistributionTarget{{r1.ID(), models.RecordTypeLecture}}, ClearAssignments: true})
+	noop, err := e.records.BatchEdit(ctx, RecordBatch{RecordIDs: []uuid.UUID{r1.ID()}, ClearTeachers: true})
 	if err != nil || noop != nil || len(e.yearLogSets(t)) != n {
 		t.Fatal("no-op batch must not write a log set")
 	}
-	if _, err := e.dist.BatchEdit(ctx, DistributionBatch{}); !errors.Is(err, models.ErrBadRequest) {
+	if _, err := e.records.BatchEdit(ctx, RecordBatch{}); !errors.Is(err, models.ErrBadRequest) {
 		t.Fatalf("empty batch: %v", err)
+	}
+	flag := true
+	if _, err := e.records.BatchEdit(ctx, RecordBatch{RecordIDs: []uuid.UUID{r1.ID()}, SetFlagged: &flag}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.records.GetRecord(ctx, r1.ID()); !got.IsFlagged() {
+		t.Fatal("batch must set the flag")
 	}
 
 	// несуществующий преподаватель - ErrTeacherNotFound, ничего не пишется
 	unknown := uuid.NewV7()
 	n = len(e.yearLogSets(t))
-	if _, err := e.dist.SetDistribution(ctx, r1.ID(), models.NewDistributionData(map[models.RecordType][]models.TeacherHours{
-		models.RecordTypeLecture: {models.NewTeacherHours(unknown, 1, false)},
-	}, false)); !errors.Is(err, models.ErrTeacherNotFound) {
-		t.Fatalf("set with unknown teacher: %v", err)
+	if _, err := e.records.UpdateRecord(ctx, r1.ID(), withTeachers(r1, false, models.NewTeacherHours(unknown, 1, false))); !errors.Is(err, models.ErrTeacherNotFound) {
+		t.Fatalf("update with unknown teacher: %v", err)
 	}
-	if _, err := e.dist.BatchEdit(ctx, DistributionBatch{Targets: []DistributionTarget{{r1.ID(), models.RecordTypeLecture}}, AssignTeacher: &unknown}); !errors.Is(err, models.ErrTeacherNotFound) {
+	if _, err := e.records.CreateRecord(ctx, e.yearID, withTeachers(r1, false, models.NewTeacherHours(unknown, 1, false))); !errors.Is(err, models.ErrTeacherNotFound) {
+		t.Fatalf("create with unknown teacher: %v", err)
+	}
+	if _, err := e.records.BatchEdit(ctx, RecordBatch{RecordIDs: []uuid.UUID{r1.ID()}, AssignTeacher: &unknown}); !errors.Is(err, models.ErrTeacherNotFound) {
 		t.Fatalf("batch with unknown teacher: %v", err)
 	}
 	if len(e.yearLogSets(t)) != n {
@@ -243,9 +251,7 @@ func TestDistribution_SetBatchRevert(t *testing.T) {
 
 	// удалённый преподаватель разрешён
 	must(t, NewTeacherService(e.f.tx, e.f.teachers).DeleteTeacher(ctx, teacher))
-	if _, err := e.dist.SetDistribution(ctx, r1.ID(), models.NewDistributionData(map[models.RecordType][]models.TeacherHours{
-		models.RecordTypeLecture: {models.NewTeacherHours(teacher, 1, false)},
-	}, false)); err != nil {
+	if _, err := e.records.UpdateRecord(ctx, r1.ID(), withTeachers(r1, false, models.NewTeacherHours(teacher, 1, true))); err != nil {
 		t.Fatalf("deleted teacher must be allowed: %v", err)
 	}
 }
