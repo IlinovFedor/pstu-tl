@@ -249,7 +249,9 @@ type UserRepository interface {
 	// GetTakenLogins занятые login из семейства base: сам base и base с числом на конце (base2, base3, ...),
 	// без учёта регистра, удалённые пользователи тоже
 	GetTakenLogins(ctx context.Context, base string) ([]string, error)
-	// SetPasswordHashes меняет только хеши паролей: триггер не срабатывает, LogSet не нужен
+	// SetPasswordHashes меняет только хеши паролей; пустой хеш - пароля нет. Вызывать внутри LogSet вида
+	// password_change: триггер пишет лог без видимых изменений (хеша в снимке нет, ADR 0004).
+	// Несуществующий пользователь - models.ErrUnknownUser
 	SetPasswordHashes(ctx context.Context, hashes map[uuid.UUID]string) error
 }
 
