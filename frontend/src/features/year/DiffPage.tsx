@@ -34,8 +34,8 @@ function diffColumns(cur: string, target: string) {
       size: 80,
       meta: { align: 'right', headerTitle: `Часы ${cur} минус часы ${target}` },
     }),
-    col.accessor((r) => teacherNames(r.currentTeachers), { id: 'curT', header: `Преподаватели ${cur}`, size: 250 }),
-    col.accessor((r) => teacherNames(r.targetTeachers), { id: 'targetT', header: `Преподаватели ${target}`, size: 250 }),
+    col.accessor((r) => teacherNames(r.currentTeachers), { id: 'curT', header: `Преподаватели ${cur}`, size: 224 }),
+    col.accessor((r) => teacherNames(r.targetTeachers), { id: 'targetT', header: `Преподаватели ${target}`, size: 224 }),
   ];
 }
 
