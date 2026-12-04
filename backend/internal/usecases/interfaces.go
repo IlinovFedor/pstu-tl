@@ -56,9 +56,9 @@ type CalculationRepository interface {
 type DisciplineRepository interface {
 	LogStore[models.DisciplineData]
 	InsertDiscipline(ctx context.Context, discipline *models.Discipline) error
-	// UpsertDisciplines ищет дисциплины по имени, отсутствующие создаёт. Результаты в порядке входных данных. Лог пишется только
-	// для созданных: найденные не перезаписываются (INSERT ... ON CONFLICT DO NOTHING), так что upsert без
-	// новых сущностей логов не оставляет
+	// UpsertDisciplines ищет дисциплины по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
+	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
+	// (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002)
 	UpsertDisciplines(ctx context.Context, disciplines []*models.Discipline) ([]models.Discipline, error)
 	// GetDiscipline возвращает models.ErrUnknownDiscipline, если дисциплины нет
 	GetDiscipline(ctx context.Context, id uuid.UUID) (*models.Discipline, error)
@@ -71,9 +71,9 @@ type DisciplineRepository interface {
 type SpecializationRepository interface {
 	LogStore[models.SpecializationData]
 	InsertSpecialization(ctx context.Context, specialization *models.Specialization) error
-	// UpsertSpecializations ищет специальности по имени, отсутствующие создаёт. Результаты в порядке входных данных. Лог пишется только
-	// для созданных: найденные не перезаписываются (INSERT ... ON CONFLICT DO NOTHING), так что upsert без
-	// новых сущностей логов не оставляет
+	// UpsertSpecializations ищет специальности по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
+	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
+	// (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002)
 	UpsertSpecializations(ctx context.Context, specializations []*models.Specialization) ([]models.Specialization, error)
 	// GetSpecialization возвращает models.ErrUnknownSpecialization, если специальности нет
 	GetSpecialization(ctx context.Context, id uuid.UUID) (*models.Specialization, error)
@@ -86,9 +86,9 @@ type SpecializationRepository interface {
 type FacultyRepository interface {
 	LogStore[models.FacultyData]
 	InsertFaculty(ctx context.Context, faculty *models.Faculty) error
-	// UpsertFaculties ищет факультеты по имени, отсутствующие создаёт. Результаты в порядке входных данных. Лог пишется только
-	// для созданных: найденные не перезаписываются (INSERT ... ON CONFLICT DO NOTHING), так что upsert без
-	// новых сущностей логов не оставляет
+	// UpsertFaculties ищет факультеты по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
+	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
+	// (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002)
 	UpsertFaculties(ctx context.Context, faculties []*models.Faculty) ([]models.Faculty, error)
 	// GetFaculty возвращает models.ErrUnknownFaculty, если факультета нет
 	GetFaculty(ctx context.Context, id uuid.UUID) (*models.Faculty, error)
@@ -99,9 +99,9 @@ type FacultyRepository interface {
 type DepartmentRepository interface {
 	LogStore[models.DepartmentData]
 	InsertDepartment(ctx context.Context, department *models.Department) error
-	// UpsertDepartments ищет кафедры по имени, отсутствующие создаёт. Результаты в порядке входных данных. Лог пишется только
-	// для созданных: найденные не перезаписываются (INSERT ... ON CONFLICT DO NOTHING), так что upsert без
-	// новых сущностей логов не оставляет
+	// UpsertDepartments ищет кафедры по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
+	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
+	// (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002)
 	UpsertDepartments(ctx context.Context, departments []*models.Department) ([]models.Department, error)
 	// GetDepartment возвращает models.ErrUnknownDepartment, если кафедры нет
 	GetDepartment(ctx context.Context, id uuid.UUID) (*models.Department, error)
@@ -112,9 +112,9 @@ type DepartmentRepository interface {
 type BuildingRepository interface {
 	LogStore[models.BuildingData]
 	InsertBuilding(ctx context.Context, building *models.Building) error
-	// UpsertBuildings ищет корпуса по имени, отсутствующие создаёт. Результаты в порядке входных данных. Лог пишется только
-	// для созданных: найденные не перезаписываются (INSERT ... ON CONFLICT DO NOTHING), так что upsert без
-	// новых сущностей логов не оставляет
+	// UpsertBuildings ищет корпуса по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
+	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
+	// (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002)
 	UpsertBuildings(ctx context.Context, buildings []*models.Building) ([]models.Building, error)
 	// GetBuilding возвращает models.ErrUnknownBuilding, если корпуса нет; удалённые корпуса возвращаются
 	GetBuilding(ctx context.Context, id uuid.UUID) (*models.Building, error)
@@ -126,8 +126,8 @@ type ClassroomRepository interface {
 	LogStore[models.ClassroomData]
 	InsertClassroom(ctx context.Context, classroom *models.Classroom) error
 	// UpsertClassrooms ищет аудитории по ключу (корпус, имя), отсутствующие создаёт. Результаты в порядке входных данных.
-	// Лог пишется только для созданных: найденные не перезаписываются (INSERT ... ON CONFLICT DO NOTHING), так что upsert без
-	// новых сущностей логов не оставляет
+	// Варианты одного ключа в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые
+	// восстанавливаются (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002)
 	UpsertClassrooms(ctx context.Context, classrooms []*models.Classroom) ([]models.Classroom, error)
 	// GetClassroom возвращает models.ErrUnknownClassroom, если аудитории нет; удалённые аудитории возвращаются
 	GetClassroom(ctx context.Context, id uuid.UUID) (*models.Classroom, error)
@@ -139,9 +139,9 @@ type GroupRepository interface {
 	LogStore[models.GroupData]
 	InsertGroup(ctx context.Context, group *models.Group) error
 	// UpsertGroups ищет группы по ключу, отсутствующие создаёт. Ключ студентов: (факультет, специальность,
-	// год, номер, тип), аспирантов: (программа, кафедра, СНР, год набора). Результаты в порядке входных данных. Лог пишется только
-	// для созданных: найденные не перезаписываются (INSERT ... ON CONFLICT DO NOTHING), так что upsert без
-	// новых сущностей логов не оставляет
+	// год, номер, тип), аспирантов: (программа, кафедра, СНР, год набора). Результаты в порядке входных данных. Варианты
+	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
+	// (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002)
 	UpsertGroups(ctx context.Context, groups []*models.Group) ([]models.Group, error)
 	// GetGroup возвращает models.ErrUnknownGroup, если группы нет
 	GetGroup(ctx context.Context, id uuid.UUID) (*models.Group, error)
@@ -195,6 +195,11 @@ type RecordsRepository interface {
 type TeacherRepository interface {
 	LogStore[models.TeacherData]
 	InsertTeacher(ctx context.Context, teacher *models.Teacher) error
+	// UpsertTeachers ищет преподавателей по ключу (кафедра, имя), отсутствующих создаёт. Результаты в порядке входных
+	// данных. Варианты одного ключа в пачке дают одну сущность. Найденные живые не меняются (должность из файла
+	// не перезаписывает должность в БД), найденные удалённые восстанавливаются (только deletedAt), лог пишется
+	// для созданных и восстановленных (ADR 0002)
+	UpsertTeachers(ctx context.Context, teachers []*models.Teacher) ([]models.Teacher, error)
 	// GetTeacher возвращает models.ErrTeacherNotFound, если преподавателя нет
 	GetTeacher(ctx context.Context, id uuid.UUID) (*models.Teacher, error)
 	GetTeachers(ctx context.Context, showDeleted bool) ([]models.Teacher, error)
