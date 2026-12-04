@@ -1,7 +1,6 @@
-// Заглушка: экран делает агент «Год, годы и сравнение» (docs/frontend/screens.md). Агент заменяет этот файл.
 import { createFileRoute } from '@tanstack/react-router';
-import { ScreenStub } from '@/ui/ScreenStub';
+import { SettingsPage } from '@/features/year/SettingsPage';
 
 export const Route = createFileRoute('/years/$yearId/settings')({
-  component: () => <ScreenStub title="Год" brief="Год, годы и сравнение" />,
+  component: SettingsPage,
 });

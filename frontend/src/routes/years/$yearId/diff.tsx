@@ -1,10 +1,23 @@
-// Заглушка: экран делает агент «Год, годы и сравнение» (docs/frontend/screens.md). Агент заменяет этот файл.
 import { createFileRoute } from '@tanstack/react-router';
-import { ScreenStub } from '@/ui/ScreenStub';
+import { DiffPage } from '@/features/year/DiffPage';
+import { diffStatuses, type DiffStatus } from '@/features/year/diffView';
+
+export type DiffSearch = {
+  /** год, с которым сравниваем; без него — ближайший предыдущий */
+  target?: string;
+  /** поиск по дисциплине */
+  q?: string;
+  status?: DiffStatus;
+  /** открытая строка: «disciplineId:term» */
+  row?: string;
+};
 
 export const Route = createFileRoute('/years/$yearId/diff')({
-  validateSearch: (s: Record<string, unknown>): { target?: string } => ({
+  validateSearch: (s: Record<string, unknown>): DiffSearch => ({
     target: typeof s.target === 'string' ? s.target : undefined,
+    q: typeof s.q === 'string' && s.q ? s.q : undefined,
+    status: diffStatuses.find((x) => x === s.status),
+    row: typeof s.row === 'string' ? s.row : undefined,
   }),
-  component: () => <ScreenStub title="Сравнение с другим годом" brief="Год, годы и сравнение" />,
+  component: DiffPage,
 });
