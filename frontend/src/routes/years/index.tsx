@@ -1,7 +1,28 @@
-// Заглушка: экран делает агент «Год, годы и сравнение» (docs/frontend/screens.md). Агент заменяет этот файл.
 import { createFileRoute } from '@tanstack/react-router';
-import { ScreenStub } from '@/ui/ScreenStub';
+import { YearsPage } from '@/features/year/YearsPage';
+
+export type YearsSearch = {
+  /** выбранный год */
+  id?: string;
+  q?: string;
+  /** показывать удалённые */
+  deleted?: boolean;
+  /** открыта форма создания */
+  new?: boolean;
+  /** открыта история выбранного года */
+  history?: boolean;
+};
+
+const flag = (v: unknown) => (v === true || v === 'true' ? true : undefined);
 
 export const Route = createFileRoute('/years/')({
-  component: () => <ScreenStub title="Годы" brief="Год, годы и сравнение" />,
+  validateSearch: (s: Record<string, unknown>): YearsSearch => ({
+    id: typeof s.id === 'string' ? s.id : undefined,
+    // ?q=2026 роутер читает числом
+    q: typeof s.q === 'string' || typeof s.q === 'number' ? String(s.q) || undefined : undefined,
+    deleted: flag(s.deleted),
+    new: flag(s.new),
+    history: flag(s.history),
+  }),
+  component: YearsPage,
 });
