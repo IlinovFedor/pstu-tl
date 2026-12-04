@@ -76,14 +76,14 @@ var groupTypes = map[string]models.GroupType{
 // jobs должность по префиксу имени преподавателя; длинные префиксы раньше
 var jobs = []struct {
 	prefix string
-	job    models.TeacherJob
+	job    models.UserRole
 }{
-	{"зав. каф.", models.TeacherJobDepartmentHead},
-	{"ст. пр.", models.TeacherJobSeniorLecturer},
-	{"асс.", models.TeacherJobAssistant},
-	{"доц.", models.TeacherJobAssociateProfessor},
-	{"проф.", models.TeacherJobProfessor},
-	{"декан", models.TeacherJobDean},
+	{"зав. каф.", models.UserRoleDepartmentHead},
+	{"ст. пр.", models.UserRoleSeniorLecturer},
+	{"асс.", models.UserRoleAssistant},
+	{"доц.", models.UserRoleAssociateProfessor},
+	{"проф.", models.UserRoleProfessor},
+	{"декан", models.UserRoleDean},
 }
 
 // requirements требования к аудитории по сокращению
@@ -315,7 +315,7 @@ func (p *parser) parseDepartments() error {
 }
 
 // parseTeacher «Доц. Архипов А. В.» - «Архипов А. В.», доцент
-func parseTeacher(value string) (string, models.TeacherJob, bool) {
+func parseTeacher(value string) (string, models.UserRole, bool) {
 	lower := strings.ToLower(value)
 	for _, j := range jobs {
 		if rest, ok := strings.CutPrefix(lower, j.prefix+" "); ok && strings.TrimSpace(rest) != "" {

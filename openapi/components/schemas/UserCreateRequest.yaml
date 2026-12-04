@@ -1,10 +1,13 @@
 description: Модель пользователя для создания
 allOf:
-  - $ref: ./UserRequest.yaml
+  - $ref: ./UserBase.yaml
   - type: object
-    required:
-      - password
     properties:
+      login:
+        description: |
+          Логин (`UserLogin`). Если не задан, генерируется из имени: «Архипов А. В.» → `arkhipov.av`, при совпадении `arkhipov.av2`, `arkhipov.av3`, ... Транслитерация как в загранпаспорте (приказ МВД № 995 / ICAO); имя не в виде «Фамилия И. О.» транслитерируется целиком, пробелы становятся точками, прочие символы отбрасываются
+        $ref: ./UserLogin.yaml
       password:
-        description: Начальный пароль
+        description: Начальный пароль. Если не задан, пользователь создаётся без пароля и не может войти, пока ему не выдадут пароль (`POST /users/reset-passwords` или `change-password`)
         type: string
+        minLength: 1

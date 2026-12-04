@@ -1,0 +1,253 @@
+package usecases
+
+import (
+	"context"
+	"crypto/rand"
+	"fmt"
+	"slices"
+	"uuid"
+
+	"github.com/IlinovFedor/pstu-tl/internal/models"
+)
+
+// PasswordHasher хеширует пароли; реализация (bcrypt) живёт вне usecases
+type PasswordHasher interface {
+	Hash(password string) (string, error)
+}
+
+// IssuedPassword временный пароль, выданный пользователю. Пароль в открытом виде есть только здесь
+type IssuedPassword struct {
+	User     models.User
+	Password string
+}
+
+// UserService пользователи, в том числе преподаватели (docs/adr/0003). Каждый вызов, который пишет данные, -
+// один LogSet без года; пароли пишутся мимо лога. Роль admin через сервис не назначается (только seed).
+// Несуществующая кафедра - models.ErrUnknownDepartment; удалённая кафедра подходит
+type UserService struct {
+	transactor     Transactor
+	repo           UserRepository
+	departmentRepo DepartmentRepository
+	recordsRepo    RecordsRepository
+	hasher         PasswordHasher
+}
+
+func NewUserService(transactor Transactor, repo UserRepository, departmentRepo DepartmentRepository, recordsRepo RecordsRepository, hasher PasswordHasher) *UserService {
+	return &UserService{transactor: transactor, repo: repo, departmentRepo: departmentRepo, recordsRepo: recordsRepo, hasher: hasher}
+}
+
+func (s *UserService) GetUsers(ctx context.Context, filter UserFilter) ([]models.User, error) {
+	return s.repo.GetUsers(ctx, filter)
+}
+
+func (s *UserService) GetUser(ctx context.Context, id uuid.UUID) (*models.User, error) {
+	return s.repo.GetUser(ctx, id)
+}
+
+// GetHistory история пользователя; смена пароля в неё не попадает
+func (s *UserService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.UserData], error) {
+	return s.repo.GetEntityLogs(ctx, id)
+}
+
+// CreateUser создаёт пользователя. Пустой login генерируется из имени (models.LoginBase, первый свободный);
+// пустой password - пользователь без пароля. deletedAt данных игнорируется
+func (s *UserService) CreateUser(ctx context.Context, data models.UserData, password string) (*models.User, error) {
+	if data.Role() == models.UserRoleAdmin {
+		return nil, fmt.Errorf("%w: admin role is not assignable", models.ErrBadRequest)
+	}
+	data.SetDeletedAt(nil)
+	generate := data.Login() == ""
+	if generate {
+		data.SetLogin(models.LoginBase(data.Name())) // для Validate; свободный login выбирается в транзакции
+	}
+	if err := s.validate(ctx, data); err != nil {
+		return nil, err
+	}
+	hash, err := s.hash(password)
+	if err != nil {
+		return nil, err
+	}
+	user := models.NewUser(uuid.NewV7(), data, hash)
+	_, err = inLogSet(ctx, s.transactor, models.LogSetKindCreate, nil, func(ctx context.Context) error {
+		if generate {
+			logins, err := pickLogins(ctx, s.repo, []string{data.Name()})
+			if err != nil {
+				return err
+			}
+			data.SetLogin(logins[0])
+			user.SetData(data)
+		}
+		return s.repo.InsertUser(ctx, user)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return user, nil
+}
+
+// UpdateUser заменяет данные пользователя целиком; удалённый остаётся удалённым. Назначить роль admin нельзя,
+// сохранить её у admin можно. Если пользователь перестаёт быть преподавателем, а у него есть часы в записях
+// (включая удалённые) - models.ErrTeacherHasHours
+func (s *UserService) UpdateUser(ctx context.Context, id uuid.UUID, data models.UserData) (*models.User, error) {
+	if err := s.validate(ctx, data); err != nil {
+		return nil, err
+	}
+	next, err := changeState(ctx, s.transactor, s.repo, models.LogSetKindUpdate, nil, id, models.ErrUnknownUser,
+		func(cur models.UserData) (models.UserData, error) {
+			if data.Role() == models.UserRoleAdmin && cur.Role() != models.UserRoleAdmin {
+				return cur, fmt.Errorf("%w: admin role is not assignable", models.ErrBadRequest)
+			}
+			if cur.IsTeacher() && !data.IsTeacher() {
+				withHours, err := s.recordsRepo.GetUsersWithHours(ctx, []uuid.UUID{id})
+				if err != nil {
+					return cur, err
+				}
+				if len(withHours) > 0 {
+					return cur, fmt.Errorf("%w: %v", models.ErrTeacherHasHours, id)
+				}
+			}
+			data.SetDeletedAt(cur.DeletedAt())
+			return data, nil
+		})
+	if err != nil {
+		return nil, err
+	}
+	user, err := s.repo.GetUser(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	user.SetData(next)
+	return user, nil
+}
+
+// DeleteUser мягко удаляет пользователя: он не может войти, а преподаватель не считается живым.
+// Часы преподавателя остаются в записях
+func (s *UserService) DeleteUser(ctx context.Context, id uuid.UUID) error {
+	_, err := softDelete(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownUser)
+	return err
+}
+
+func (s *UserService) RestoreUser(ctx context.Context, id uuid.UUID) error {
+	_, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownUser)
+	return err
+}
+
+// ChangePassword ставит пароль пользователю; в лог не пишется. Пустой пароль - models.ErrBadRequest
+func (s *UserService) ChangePassword(ctx context.Context, id uuid.UUID, password string) (*models.User, error) {
+	if password == "" {
+		return nil, fmt.Errorf("%w: empty password", models.ErrBadRequest)
+	}
+	user, err := s.repo.GetUser(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	hash, err := s.hash(password)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.SetPasswordHashes(ctx, map[uuid.UUID]string{id: hash}); err != nil {
+		return nil, err
+	}
+	user.SetPasswordHash(hash)
+	return user, nil
+}
+
+// ResetPasswords выдаёт временные пароли пользователям ids (повторы не важны) и возвращает их в порядке ids.
+// Прежние пароли перестают действовать; в лог не пишется. Пустой список, удалённый пользователь или admin -
+// models.ErrBadRequest, несуществующий - models.ErrUnknownUser; тогда пароли не меняются ни у кого
+func (s *UserService) ResetPasswords(ctx context.Context, ids []uuid.UUID) ([]IssuedPassword, error) {
+	var unique []uuid.UUID
+	for _, id := range ids {
+		if !slices.Contains(unique, id) {
+			unique = append(unique, id)
+		}
+	}
+	if len(unique) == 0 {
+		return nil, fmt.Errorf("%w: no users", models.ErrBadRequest)
+	}
+	users, err := s.repo.GetUsersByIDs(ctx, unique)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[uuid.UUID]models.User, len(users))
+	for _, u := range users {
+		byID[u.ID()] = u
+	}
+	res := make([]IssuedPassword, 0, len(unique))
+	hashes := make(map[uuid.UUID]string, len(unique))
+	for _, id := range unique {
+		user, ok := byID[id]
+		switch {
+		case !ok:
+			return nil, fmt.Errorf("%w: %v", models.ErrUnknownUser, id)
+		case user.DeletedAt() != nil:
+			return nil, fmt.Errorf("%w: user %v is deleted", models.ErrBadRequest, id)
+		case user.Role() == models.UserRoleAdmin:
+			return nil, fmt.Errorf("%w: admin password is not reset here", models.ErrBadRequest)
+		}
+		password := temporaryPassword()
+		hash, err := s.hash(password)
+		if err != nil {
+			return nil, err
+		}
+		user.SetPasswordHash(hash)
+		hashes[id] = hash
+		res = append(res, IssuedPassword{User: user, Password: password})
+	}
+	if err := s.repo.SetPasswordHashes(ctx, hashes); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// validate данные пользователя и существование кафедры
+func (s *UserService) validate(ctx context.Context, data models.UserData) error {
+	if err := data.Validate(); err != nil {
+		return err
+	}
+	if dep := data.DepartmentID(); dep != nil {
+		if _, err := s.departmentRepo.GetDepartment(ctx, *dep); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// hash пустой пароль - пустой хеш (пароля нет)
+func (s *UserService) hash(password string) (string, error) {
+	if password == "" {
+		return "", nil
+	}
+	return s.hasher.Hash(password)
+}
+
+// temporaryPassword 12 символов base32 (60 бит) из crypto/rand
+func temporaryPassword() string {
+	return rand.Text()[:12]
+}
+
+// pickLogins свободные login для новых пользователей с именами names, в их порядке. Одинаковые базы в пачке
+// получают разные login. Вызывать в транзакции вставки: гонку с параллельной вставкой ловит уникальный индекс
+// (models.ErrDuplicateLogin)
+func pickLogins(ctx context.Context, repo UserRepository, names []string) ([]string, error) {
+	taken := map[string]bool{}
+	loaded := map[string]bool{}
+	res := make([]string, 0, len(names))
+	for _, name := range names {
+		base := models.LoginBase(name)
+		if !loaded[base] {
+			logins, err := repo.GetTakenLogins(ctx, base)
+			if err != nil {
+				return nil, err
+			}
+			for _, l := range logins {
+				taken[l] = true
+			}
+			loaded[base] = true
+		}
+		login := models.PickLogin(base, func(l string) bool { return taken[l] })
+		taken[login] = true
+		res = append(res, login)
+	}
+	return res, nil
+}

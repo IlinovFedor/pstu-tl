@@ -18,10 +18,9 @@ type LogStores struct {
 	Disciplines     LogStore[models.DisciplineData]
 	Specializations LogStore[models.SpecializationData]
 	Groups          LogStore[models.GroupData]
-	Teachers        LogStore[models.TeacherData]
 	Years           LogStore[models.YearData]
 	Users           LogStore[models.UserData]
-	Records         LogStore[models.RecordData]
+	Records         RecordsRepository // и для проверки часов после отката
 	FileImports     LogStore[models.FileImportData]
 	FileExports     LogStore[models.FileExportData]
 	FileReports     LogStore[models.FileReportData]
@@ -36,7 +35,6 @@ type LogSetChanges struct {
 	Disciplines     []models.Log[models.DisciplineData]
 	Specializations []models.Log[models.SpecializationData]
 	Groups          []models.Log[models.GroupData]
-	Teachers        []models.Log[models.TeacherData]
 	Years           []models.Log[models.YearData]
 	Users           []models.Log[models.UserData]
 	Records         []models.Log[models.RecordData]
@@ -50,7 +48,8 @@ type domainReverter func(ctx context.Context, logSetID uuid.UUID) error
 
 // LogSetService лента операций и их откат. Откат LogSet ставит каждой его сущности prev целиком,
 // не проверяя, менялась ли она после: более поздние правки перезаписываются, но остаются в логе.
-// Откат создания (prev = nil) ставит текущему состоянию deletedAt. Откат отката повторяет изменение. См. docs/adr/0001
+// Откат создания (prev = nil) ставит текущему состоянию deletedAt. Откат отката повторяет изменение. См. docs/adr/0001.
+// Откат, после которого часы в записях оказались бы у не преподавателя, - models.ErrTeacherHasHours (docs/adr/0003)
 type LogSetService struct {
 	transactor  Transactor
 	logSets     LogSetRepository
@@ -94,7 +93,6 @@ func NewLogSetService(transactor Transactor, logSets LogSetRepository, s LogStor
 			reverterOf(s.Disciplines, markDeleted[models.DisciplineData]),
 			reverterOf(s.Specializations, markDeleted[models.SpecializationData]),
 			reverterOf(s.Groups, markDeleted[models.GroupData]),
-			reverterOf(s.Teachers, markDeleted[models.TeacherData]),
 			reverterOf(s.Years, markDeleted[models.YearData]),
 			reverterOf(s.Users, markDeleted[models.UserData]),
 			reverterOf(s.Records, markDeleted[models.RecordData]),
@@ -159,7 +157,6 @@ func (s *LogSetService) GetLogSet(ctx context.Context, id uuid.UUID) (*models.Lo
 		logsOf(ctx, st.Disciplines, id, &c.Disciplines),
 		logsOf(ctx, st.Specializations, id, &c.Specializations),
 		logsOf(ctx, st.Groups, id, &c.Groups),
-		logsOf(ctx, st.Teachers, id, &c.Teachers),
 		logsOf(ctx, st.Years, id, &c.Years),
 		logsOf(ctx, st.Users, id, &c.Users),
 		logsOf(ctx, st.Records, id, &c.Records),
@@ -286,8 +283,57 @@ func (s *LogSetService) revertAs(ctx context.Context, target *models.LogSet, kin
 				return err
 			}
 		}
-		return nil
+		return s.ensureHoursOnTeachers(ctx, targetID)
 	})
+}
+
+// ensureHoursOnTeachers проверяет после отката logSetID, что часы в записях есть только у преподавателей.
+// Нарушить это может откат правки роли и откат записи к назначениям пользователя, который с тех пор стал
+// не преподавателем; откат создания записи часы не меняет
+func (s *LogSetService) ensureHoursOnTeachers(ctx context.Context, logSetID uuid.UUID) error {
+	var ids []uuid.UUID
+	userLogs, err := s.stores.Users.GetLogsByLogSet(ctx, logSetID)
+	if err != nil {
+		return err
+	}
+	for _, l := range userLogs {
+		ids = append(ids, l.EntityID())
+	}
+	recordLogs, err := s.stores.Records.GetLogsByLogSet(ctx, logSetID)
+	if err != nil {
+		return err
+	}
+	for _, l := range recordLogs {
+		if prev, ok := l.Prev(); ok {
+			for _, t := range prev.Teachers() {
+				ids = append(ids, t.TeacherID())
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	states, err := s.stores.Users.GetStates(ctx, ids)
+	if err != nil {
+		return err
+	}
+	var notTeachers []uuid.UUID
+	for id, state := range states {
+		if !state.IsTeacher() {
+			notTeachers = append(notTeachers, id)
+		}
+	}
+	if len(notTeachers) == 0 {
+		return nil
+	}
+	withHours, err := s.stores.Records.GetUsersWithHours(ctx, notTeachers)
+	if err != nil {
+		return err
+	}
+	if len(withHours) > 0 {
+		return fmt.Errorf("%w: %v", models.ErrTeacherHasHours, withHours)
+	}
+	return nil
 }
 
 func (s *LogSetService) fileHistory(ctx context.Context, fileID uuid.UUID) ([]models.LogEntry[models.FileImportData], error) {

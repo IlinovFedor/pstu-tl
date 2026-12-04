@@ -26,18 +26,18 @@ type RecordBatch struct {
 
 // RecordService правки записей (строк шахматки) человеком: создание, изменение, удаление, восстановление,
 // массовая правка преподавателей. Каждый вызов - один LogSet года записи; откат через LogSetService.
-// Права (IsAdminOrEditor) проверяет вызывающий слой. Часы преподавателей больше часов записи, назначения
-// на удалённой записи и на удалённого преподавателя разрешены; несуществующий преподаватель -
-// models.ErrTeacherNotFound
+// Права (IsAdminOrDispatcher) проверяет вызывающий слой. Часы преподавателей больше часов записи, назначения
+// на удалённой записи и на удалённого преподавателя разрешены; пользователь, которого нет или который
+// не преподаватель (роль не должность), - models.ErrTeacherNotFound
 type RecordService struct {
 	transactor  Transactor
 	yearRepo    YearRepository
 	recordsRepo RecordsRepository
-	teacherRepo TeacherRepository
+	userRepo    UserRepository
 }
 
-func NewRecordService(transactor Transactor, yearRepo YearRepository, recordsRepo RecordsRepository, teacherRepo TeacherRepository) *RecordService {
-	return &RecordService{transactor: transactor, yearRepo: yearRepo, recordsRepo: recordsRepo, teacherRepo: teacherRepo}
+func NewRecordService(transactor Transactor, yearRepo YearRepository, recordsRepo RecordsRepository, userRepo UserRepository) *RecordService {
+	return &RecordService{transactor: transactor, yearRepo: yearRepo, recordsRepo: recordsRepo, userRepo: userRepo}
 }
 
 func (s *RecordService) GetRecords(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.Record, error) {
@@ -53,18 +53,18 @@ func (s *RecordService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.
 	return s.recordsRepo.GetEntityLogs(ctx, id)
 }
 
-// ensureTeachersExist проверяет, что преподаватели есть (удалённые тоже подходят)
+// ensureTeachersExist проверяет, что пользователи есть и они преподаватели (удалённые тоже подходят)
 func (s *RecordService) ensureTeachersExist(ctx context.Context, ids []uuid.UUID) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	teachers, err := s.teacherRepo.GetTeachersByIDs(ctx, ids, true)
+	users, err := s.userRepo.GetUsersByIDs(ctx, ids)
 	if err != nil {
 		return err
 	}
-	found := make(map[uuid.UUID]bool, len(teachers))
-	for _, t := range teachers {
-		found[t.ID()] = true
+	found := make(map[uuid.UUID]bool, len(users))
+	for _, u := range users {
+		found[u.ID()] = u.IsTeacher()
 	}
 	for _, id := range ids {
 		if !found[id] {

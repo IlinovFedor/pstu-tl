@@ -30,7 +30,7 @@ get:
               - records
             properties:
               teacher:
-                $ref: ../components/schemas/TeacherResponse.yaml
+                $ref: ../components/schemas/UserResponse.yaml
               calculations:
                 description: Калькуляция преподавателя в году, как его строка в `/years/{yearId}/teachers`
                 $ref: ../components/schemas/Calculations.yaml

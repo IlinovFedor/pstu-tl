@@ -72,7 +72,7 @@ func (i LogSetFeedItem) ChangesCount() int {
 }
 
 // Log изменение одной сущности в одном LogSet: состояние до и после. Только читается,
-// пишут триггеры БД. D - Data домена (TeacherData, RecordData, ...)
+// пишут триггеры БД. D - Data домена (UserData, RecordData, ...)
 type Log[D any] struct {
 	logSetID uuid.UUID
 	entityID uuid.UUID

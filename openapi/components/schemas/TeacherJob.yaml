@@ -1,9 +1,0 @@
-description: Должности преподавателей
-type: string
-enum:
-  - assistant
-  - associateProfessor
-  - departmentHead
-  - professor
-  - seniorLecturer
-  - dean

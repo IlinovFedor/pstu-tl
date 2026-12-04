@@ -55,7 +55,7 @@ post:
               teachers:
                 type: array
                 items:
-                  $ref: ../components/schemas/TeacherResponse.yaml
+                  $ref: ../components/schemas/UserResponse.yaml
     '400':
       $ref: ../components/responses/BadRequest.yaml
     '401':
@@ -91,7 +91,7 @@ get:
               teachers:
                 type: array
                 items:
-                  $ref: ../components/schemas/TeacherResponse.yaml
+                  $ref: ../components/schemas/UserResponse.yaml
     '400':
       $ref: ../components/responses/BadRequest.yaml
     '401':

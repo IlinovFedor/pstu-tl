@@ -22,7 +22,7 @@ func newTestEnv() *testEnv {
 	return &testEnv{
 		f:       f,
 		yearID:  f.years.seed(2023),
-		records: NewRecordService(f.tx, f.years, f.records, f.teachers),
+		records: NewRecordService(f.tx, f.years, f.records, f.users),
 		logSets: f.logSetService(),
 	}
 }
@@ -176,7 +176,7 @@ func TestRecord_TeachersBatchRevert(t *testing.T) {
 	e := newTestEnv()
 	r1 := e.create(t, 10)
 	r2 := e.create(t, 20)
-	teacher := e.f.teachers.seed()
+	teacher := e.f.users.seedTeacher()
 
 	// назначения на удалённой записи и часы больше часов записи разрешены
 	_, err := e.records.DeleteRecord(ctx, r2.ID())
@@ -245,12 +245,20 @@ func TestRecord_TeachersBatchRevert(t *testing.T) {
 	if _, err := e.records.BatchEdit(ctx, RecordBatch{RecordIDs: []uuid.UUID{r1.ID()}, AssignTeacher: &unknown}); !errors.Is(err, models.ErrTeacherNotFound) {
 		t.Fatalf("batch with unknown teacher: %v", err)
 	}
+	// пользователь не преподаватель - тоже ErrTeacherNotFound
+	dispatcher := e.f.users.seed(models.UserRoleDispatcher)
+	if _, err := e.records.UpdateRecord(ctx, r1.ID(), withTeachers(r1, false, models.NewTeacherHours(dispatcher, 1, false))); !errors.Is(err, models.ErrTeacherNotFound) {
+		t.Fatalf("update with a dispatcher: %v", err)
+	}
+	if _, err := e.records.BatchEdit(ctx, RecordBatch{RecordIDs: []uuid.UUID{r1.ID()}, AssignTeacher: &dispatcher}); !errors.Is(err, models.ErrTeacherNotFound) {
+		t.Fatalf("batch with a dispatcher: %v", err)
+	}
 	if len(e.yearLogSets(t)) != n {
 		t.Fatal("unknown teacher must not write a log set")
 	}
 
 	// удалённый преподаватель разрешён
-	must(t, NewTeacherService(e.f.tx, e.f.teachers, e.f.departments).DeleteTeacher(ctx, teacher))
+	must(t, e.users().DeleteUser(ctx, teacher))
 	if _, err := e.records.UpdateRecord(ctx, r1.ID(), withTeachers(r1, false, models.NewTeacherHours(teacher, 1, true))); err != nil {
 		t.Fatalf("deleted teacher must be allowed: %v", err)
 	}
@@ -341,20 +349,23 @@ func TestFile_RevertRedirects(t *testing.T) {
 func TestCatalogs_LogSetsWithoutYear(t *testing.T) {
 	ctx := context.Background()
 	e := newTestEnv()
-	ts := NewTeacherService(e.f.tx, e.f.teachers, e.f.departments)
+	us := e.users()
 	dep := e.f.departments.seed()
-	if _, err := ts.CreateTeacher(ctx, "Иванов", uuid.NewV7(), models.TeacherJobAssistant, models.WageFull); !errors.Is(err, models.ErrUnknownDepartment) {
+	if _, err := us.CreateUser(ctx, teacherData("", "Иванов", uuid.NewV7(), models.WageFull), ""); !errors.Is(err, models.ErrUnknownDepartment) {
 		t.Fatalf("create with unknown department: %v", err)
 	}
-	teacher, err := ts.CreateTeacher(ctx, " Иванов ", dep, models.TeacherJobAssistant, models.WageFull)
+	teacher, err := us.CreateUser(ctx, teacherData("", " Иванов  И. ", dep, models.WageFull), "")
 	must(t, err)
-	if _, err := ts.UpdateTeacher(ctx, teacher.ID(), "петров", uuid.NewV7(), models.TeacherJobAssistant, models.WageHalf); !errors.Is(err, models.ErrUnknownDepartment) {
+	if teacher.Name() != "Иванов И." || teacher.Login() != "ivanov.i" || teacher.HasPassword() {
+		t.Fatalf("created teacher: %q %q", teacher.Name(), teacher.Login())
+	}
+	if _, err := us.UpdateUser(ctx, teacher.ID(), teacherData("ivanov.i", "петров", uuid.NewV7(), models.WageHalf)); !errors.Is(err, models.ErrUnknownDepartment) {
 		t.Fatalf("update with unknown department: %v", err)
 	}
-	_, err = ts.UpdateTeacher(ctx, teacher.ID(), "петров", dep, models.TeacherJobAssistant, models.WageHalf)
+	_, err = us.UpdateUser(ctx, teacher.ID(), teacherData("ivanov.i", "петров", dep, models.WageHalf))
 	must(t, err)
-	must(t, ts.DeleteTeacher(ctx, teacher.ID()))
-	if err := ts.DeleteTeacher(ctx, teacher.ID()); !errors.Is(err, models.ErrBadRequest) {
+	must(t, us.DeleteUser(ctx, teacher.ID()))
+	if err := us.DeleteUser(ctx, teacher.ID()); !errors.Is(err, models.ErrBadRequest) {
 		t.Fatalf("double delete: %v", err)
 	}
 	catalog, err := e.logSets.GetLogSets(ctx, nil)
@@ -365,11 +376,11 @@ func TestCatalogs_LogSetsWithoutYear(t *testing.T) {
 	// откат правки имени при удалённом преподавателе: prev целиком, удаление тоже откатывается
 	_, err = e.logSets.Revert(ctx, catalog[1].ID())
 	must(t, err)
-	got, _ := ts.GetTeacher(ctx, teacher.ID())
-	if got.Name() != "Иванов" || got.Wage() != models.WageFull || got.DeletedAt() != nil {
+	got, _ := us.GetUser(ctx, teacher.ID())
+	if got.Name() != "Иванов И." || *got.Wage() != models.WageFull || got.DeletedAt() != nil {
 		t.Fatalf("revert must put prev: %+v", got.Data())
 	}
-	h, _ := ts.GetHistory(ctx, teacher.ID())
+	h, _ := us.GetHistory(ctx, teacher.ID())
 	if len(h) != 4 || h[3].Kind() != models.LogSetKindRevert {
 		t.Fatalf("history: %d", len(h))
 	}

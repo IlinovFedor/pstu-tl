@@ -20,7 +20,7 @@ type Building struct {
 type Teacher struct {
 	Department string
 	Name       string
-	Job        models.TeacherJob
+	Job        models.UserRole
 }
 
 // Group группа из ячейки «Факультет, группа»: `ЭТФ   РИС -21-1,2бз` даёт две группы с номерами 1 и 2.

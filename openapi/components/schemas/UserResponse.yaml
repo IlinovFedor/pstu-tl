@@ -1,14 +1,11 @@
-description: Модель пользователя для ответов. Привязанный преподаватель отдаётся сразу с именем
+description: Модель пользователя для ответов
 allOf:
   - $ref: ./EntityId.yaml
-  - $ref: ./UserBase.yaml
-  - $ref: ./SoftDeleted.yaml
+  - $ref: ./UserData.yaml
   - type: object
     required:
-      - associatedTeacher
+      - hasPassword
     properties:
-      associatedTeacher:
-        description: Преподаватель, к которому привязан пользователь, в том числе удалённый; `null`, если не привязан
-        oneOf:
-          - $ref: ./EntityRef.yaml
-          - type: 'null'
+      hasPassword:
+        description: Пароль задан; без пароля войти нельзя
+        type: boolean

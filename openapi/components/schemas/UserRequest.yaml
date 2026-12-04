@@ -1,13 +1,9 @@
-description: Модель пользователя для правки. Пароль здесь не меняется, для этого `POST /users/{userId}/change-password`
+description: Модель пользователя для правки. Заменяет данные целиком. Пароль здесь не меняется, для этого `POST /users/{userId}/change-password`
 allOf:
   - $ref: ./UserBase.yaml
   - type: object
     required:
-      - associatedTeacherId
+      - login
     properties:
-      associatedTeacherId:
-        description: Преподаватель, к которому привязан пользователь; `null`, если не привязан
-        type:
-          - string
-          - 'null'
-        format: uuid
+      login:
+        $ref: ./UserLogin.yaml
