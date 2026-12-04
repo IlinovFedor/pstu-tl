@@ -57,31 +57,23 @@ $$;
 -- +goose StatementBegin
 -- log_capture BEFORE ROW: при первом касании сущности в statement'е открывает её лог с prev = снимок до
 -- изменения. Row-level BEFORE видит только уже обработанные строки statement'а, поэтому на первой строке
--- сущности снимок ещё нетронутый. TG_ARGV: домен, колонка с id сущности
+-- сущности снимок ещё нетронутый. TG_ARGV: домен, колонка с id сущности. Колонку с id сервис менять
+-- не может (поколоночные права), поэтому строка всегда относится к одной сущности
 CREATE FUNCTION log_capture() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
 $$
 DECLARE
     ls  uuid       := nullif(current_setting('app.log_set_id', true), '')::uuid;
     d   log_domain := TG_ARGV[0]::log_domain;
-    ids uuid[];
-    eid uuid;
+    eid uuid       := (to_jsonb(coalesce(NEW, OLD)) ->> TG_ARGV[1])::uuid;
 BEGIN
     IF ls IS NULL THEN
         RAISE EXCEPTION 'write to % outside of LogSet: app.log_set_id is not set', TG_TABLE_NAME;
     END IF;
-    IF TG_OP <> 'INSERT' THEN
-        ids := ids || (to_jsonb(OLD) ->> TG_ARGV[1])::uuid;
+    IF NOT EXISTS (SELECT FROM log l
+                   WHERE l.log_set_id = ls AND l.domain = d AND l.entity_id = eid AND l.new IS NULL) THEN
+        INSERT INTO log (log_set_id, domain, entity_id, prev) VALUES (ls, d, eid, log_snapshot(d, eid));
     END IF;
-    IF TG_OP <> 'DELETE' THEN
-        ids := ids || (to_jsonb(NEW) ->> TG_ARGV[1])::uuid;
-    END IF;
-    FOREACH eid IN ARRAY ids LOOP
-        IF NOT EXISTS (SELECT FROM log l
-                       WHERE l.log_set_id = ls AND l.domain = d AND l.entity_id = eid AND l.new IS NULL) THEN
-            INSERT INTO log (log_set_id, domain, entity_id, prev) VALUES (ls, d, eid, log_snapshot(d, eid));
-        END IF;
-    END LOOP;
     IF TG_OP = 'DELETE' THEN
         RETURN OLD;
     END IF;
