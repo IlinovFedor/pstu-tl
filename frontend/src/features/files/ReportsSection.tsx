@@ -79,10 +79,10 @@ export function ReportsSection({ yearId, showDeleted }: { yearId: string; showDe
         <SurnamePicker label="Исключить преподавателей" placeholder="Фамилия" teachers={teacherList} value={exclude} onChange={setExclude} />
         <div className="flex items-center gap-4">
           <Checkbox isSelected={isProject} onChange={setProject}>
-            проект отчёта
+            Проект отчёта
           </Checkbox>
           <Checkbox isSelected={overwrite} onChange={setOverwrite}>
-            перезаписывать
+            Перезаписывать
           </Checkbox>
         </div>
         <div className="flex items-center gap-3">

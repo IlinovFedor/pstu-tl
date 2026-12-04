@@ -32,6 +32,9 @@ declare module '@tanstack/react-table' {
   }
 }
 
+/** Постоянная пустая ссылка: новый `[]` на каждый рендер зацикливает TanStack Table на сбросе состояния */
+const NO_ROWS: never[] = [];
+
 export type DataTableProps<T> = {
   data: T[] | undefined;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -106,7 +109,7 @@ export function DataTable<T>({
   }, [columns, selectable]);
 
   const table = useReactTable({
-    data: data ?? [],
+    data: data ?? NO_ROWS,
     columns: allColumns,
     getRowId: (r) => getRowId(r),
     getCoreRowModel: getCoreRowModel(),

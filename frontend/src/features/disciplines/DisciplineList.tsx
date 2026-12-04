@@ -99,10 +99,10 @@ export function DisciplineList({
           <SearchInput value={filter.q} onChange={(q) => onFilterChange({ q })} placeholder="Поиск дисциплины" />
           <div className="flex items-center gap-4">
             <Checkbox isSelected={filter.incomplete} onChange={(v) => onFilterChange({ incomplete: v })}>
-              нераспр. <span className="tnum text-muted">{counts.incomplete}</span>
+              Нераспр. <span className="tnum text-muted">{counts.incomplete}</span>
             </Checkbox>
             <Checkbox isSelected={filter.errors} onChange={(v) => onFilterChange({ errors: v })}>
-              с ошибками <span className="tnum text-muted">{counts.errors}</span>
+              С ошибками <span className="tnum text-muted">{counts.errors}</span>
             </Checkbox>
           </div>
         </div>

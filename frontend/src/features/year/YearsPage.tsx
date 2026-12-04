@@ -16,7 +16,7 @@ import { Checkbox, Field, NumberInput, SearchInput } from '@/ui/fields';
 import { HistoryDrawer } from '@/ui/HistoryDrawer';
 import { Icon } from '@/ui/Icon';
 import { SaveIndicator, useSaveStatus } from '@/ui/save';
-import { Deleted } from '@/ui/StatusBadge';
+import { Deleted, Tag } from '@/ui/StatusBadge';
 import { useToast } from '@/ui/Toast';
 import { ParamsFields } from './ParamsFields';
 import { yearParams } from './view';
@@ -31,7 +31,7 @@ const columns = [
     cell: ({ row: { original: y }, getValue }) => (
       <span className="flex items-center gap-2">
         <Deleted deleted={!!y.deletedAt}>{getValue()}</Deleted>
-        {y.deletedAt && <span className="text-sm text-muted">удалён</span>}
+        {y.deletedAt && <Tag tone="muted">удалён</Tag>}
       </span>
     ),
   }),

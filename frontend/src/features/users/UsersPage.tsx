@@ -20,7 +20,7 @@ import { Checkbox, SearchInput } from '@/ui/fields';
 import { HistoryDrawer } from '@/ui/HistoryDrawer';
 import { Icon } from '@/ui/Icon';
 import { SaveIndicator, useSaveStatus, type SaveState } from '@/ui/save';
-import { Deleted, WarnTag } from '@/ui/StatusBadge';
+import { Deleted, Tag, WarnTag } from '@/ui/StatusBadge';
 import { useToast } from '@/ui/Toast';
 import { CreateForm } from './CreateForm';
 import { EditForm } from './EditForm';
@@ -42,7 +42,7 @@ function useColumns() {
             <span className="truncate">
               <Deleted deleted={!!u.deletedAt}>{u.name}</Deleted>
             </span>
-            {u.deletedAt && <span className="text-sm text-muted">удалён</span>}
+            {u.deletedAt && <Tag tone="muted">удалён</Tag>}
           </span>
         ),
       }),
@@ -142,7 +142,7 @@ export function UsersPage() {
       title: `${verb} пользователя`,
       text: restore
         ? `Восстановить пользователя «${u.name}».`
-        : `Удалить пользователя «${u.name}». Он не сможет войти, его часы останутся в записях. Восстановить можно здесь же: «Удалённые».`,
+        : `Удалить пользователя «${u.name}». Он не сможет войти, его часы останутся в записях. Восстановить можно здесь же: «Показать удалённые».`,
       action: verb,
     });
     if (ok) toggle.mutate(u, { onError: (e) => toast.error(e, restore ? 'Не восстановлен' : 'Не удалён') });
@@ -206,7 +206,7 @@ export function UsersPage() {
               Без пароля
             </Checkbox>
             <Checkbox isSelected={showDeleted} onChange={(v) => set({ deleted: v || undefined })}>
-              Удалённые
+              Показать удалённые
             </Checkbox>
             {picked.length > 0 && (
               <div className="flex w-full items-center gap-2">

@@ -5,7 +5,7 @@ import type { CatalogEntity } from '@/api/queries/catalog';
 import { useCatalog } from '@/api/queries/common';
 import type { CatalogKind } from '@/api/queries/keys';
 import { studyFormOf } from '@/lib/labels';
-import { Deleted, FormTag } from '@/ui/StatusBadge';
+import { Deleted, FormTag, Tag } from '@/ui/StatusBadge';
 import { entityName } from './spec';
 
 const col = createColumnHelper<CatalogEntity>();
@@ -20,7 +20,7 @@ const nameColumn = (header: string) =>
           <Deleted deleted={!!x.deletedAt}>{getValue()}</Deleted>
         </span>
         {'groupType' in x && <FormTag form={studyFormOf(x.groupType)} />}
-        {x.deletedAt && <span className="shrink-0 text-sm text-muted">удалено</span>}
+        {x.deletedAt && <Tag tone="muted">удалено</Tag>}
       </span>
     ),
   });

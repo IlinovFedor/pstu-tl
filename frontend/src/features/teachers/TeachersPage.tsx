@@ -74,7 +74,7 @@ export function TeachersPage() {
         <>
           <SearchInput className="w-60" placeholder="Поиск преподавателя" value={q} onChange={(v) => setSearch({ q: v })} />
           <Checkbox isSelected={dev} onChange={(v) => setSearch({ dev: v })}>
-            с отклонением <span className="tnum text-muted">{devCount}</span>
+            С отклонением <span className="tnum text-muted">{devCount}</span>
           </Checkbox>
           {tolerance !== undefined && (
             <span className="ml-auto text-sm text-muted">
