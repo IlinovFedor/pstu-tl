@@ -2,8 +2,6 @@ package repository
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
@@ -75,11 +73,6 @@ func (r *FileImportRepository) GetFileImport(ctx context.Context, id uuid.UUID) 
 	}
 	f, err := toFileImport(row)
 	return &f, err
-}
-
-// GetFileImportData байтов в БД нет (ADR 0004): их отдаёт FileStorage по id файла
-func (r *FileImportRepository) GetFileImportData(_ context.Context, id uuid.UUID) ([]byte, error) {
-	return nil, fmt.Errorf("%w: file import %v: data is kept in FileStorage, not in the database", errors.ErrUnsupported, id)
 }
 
 func (r *FileImportRepository) GetFileImportByHash(ctx context.Context, yearID uuid.UUID, hash string) (*models.FileImport, error) {

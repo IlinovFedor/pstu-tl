@@ -161,22 +161,20 @@ type GroupRepository interface {
 	GetGroupsByIDs(ctx context.Context, ids []uuid.UUID, showDeleted bool) ([]models.Group, error)
 }
 
-// FileExportRepository интерфейс для работы с файлами экспорта
+// FileExportRepository интерфейс для работы с файлами экспорта. Байты файла отдаёт FileStorage по id
 type FileExportRepository interface {
 	LogStore[models.FileExportData]
 	InsertFileExport(ctx context.Context, fileExport *models.FileExport) error
 	GetFileExport(ctx context.Context, id uuid.UUID) (*models.FileExport, error)
-	GetFileExportData(ctx context.Context, id uuid.UUID) ([]byte, error)
 	GetFileExportsByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileExport, error)
 }
 
-// FileImportRepository интерфейс для работы с файлами импорта
+// FileImportRepository интерфейс для работы с файлами импорта. Байты файла отдаёт FileStorage по id
 type FileImportRepository interface {
 	LogStore[models.FileImportData]
 	InsertFileImport(ctx context.Context, fileImport *models.FileImport) error
 	// GetFileImport возвращает models.ErrFileNotFound, если файла нет
 	GetFileImport(ctx context.Context, id uuid.UUID) (*models.FileImport, error)
-	GetFileImportData(ctx context.Context, id uuid.UUID) ([]byte, error)
 	// GetFileImportByHash ищет файл импорта в учебном году по хешу разобранных строк, в том числе удалённый
 	// (UNIQUE(year_id, hash) учитывает удалённые: дубликат надо восстановить, а не импортировать заново).
 	// Возвращает models.ErrFileNotFound, если файл не найден
@@ -184,14 +182,12 @@ type FileImportRepository interface {
 	GetFileImportsByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileImport, error)
 }
 
-// FileReportRepository интерфейс для работы с файлами индивидуальной нагрузки
+// FileReportRepository интерфейс для работы с файлами индивидуальной нагрузки. Байты файла отдаёт FileStorage по id
 type FileReportRepository interface {
 	LogStore[models.FileReportData]
 	InsertFileReport(ctx context.Context, fileReport *models.FileReport) error
 	GetFileReport(ctx context.Context, id uuid.UUID) (*models.FileReport, error)
-	GetFileReportData(ctx context.Context, id uuid.UUID) ([]byte, error)
 	GetFileReportsByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileReport, error)
-	GetFileReportsDataByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([][]byte, error)
 }
 
 // RecordsRepository интерфейс для работы с записями (строками шахматки). Правки идут через SetStates

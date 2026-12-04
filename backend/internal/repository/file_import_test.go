@@ -94,9 +94,6 @@ func TestFileImportInsertGet(t *testing.T) {
 	if zf := logs[0].New().Options().ZeroForms(); !slices.Equal(zf, replace.Options().ZeroForms()) {
 		t.Errorf("snapshot zero forms = %v", zf)
 	}
-
-	_, err = repo.GetFileImportData(t.Context(), replace.ID())
-	wantErr(t, err, errors.ErrUnsupported)
 }
 
 func TestFileImportDuplicateHash(t *testing.T) {
