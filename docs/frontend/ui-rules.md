@@ -108,6 +108,8 @@ frontend/src/
 | `flag` / `on-flag` | `yellow` / `space-gray` | `yellow` / `space-gray` | пометка `flagged` |
 | `tag-part` / `on-tag` | `lilac` / `space-gray` | `lilac` / `space-gray` | метка «З» (заочники) |
 | `focus` | `blue` 30% | `lilac` 60% | кольцо фокуса 2px |
+| `selected` | `space-gray-8` | `white-12` | активная и выбранная строка, hover строки |
+| `overlay` | `space-gray-56` | `space-gray-56` | затемнение под диалогом |
 
 Синий текст на тёмном фоне не используется (контраст 2.0), поэтому в тёмной теме `accent` лиловый. Оранжевый и жёлтый служат только фоном под тёмным текстом. Тема по умолчанию следует `prefers-color-scheme`, выбор пользователя хранится в `localStorage`.
 
@@ -180,6 +182,38 @@ frontend/src/
 - [ ] Каждый статус показан иконкой или текстом, а не только цветом.
 - [ ] Есть состояния загрузки, пустое и ошибки.
 - [ ] Основной сценарий экрана проходится с клавиатуры.
+
+## Фундамент: что уже есть
+
+Эталон — экран «Дисциплины»: `features/disciplines/`, `features/records/`. Новый экран повторяет его раскладку, работу с API, состояния и клавиатуру.
+
+**Команды** (в `frontend/`): `pnpm dev:mock` — моки в браузере, вход `orlova.ms` / `demo` (сессия мока уже открыта); `pnpm gen:api` — после правки схемы; `pnpm typecheck`, `pnpm lint`, `pnpm build`.
+
+**Снимки.** `pnpm shots` без аргументов снимает все маршруты. С аргументами — только нужные: путь с подстановками из `SEED` (`src/mocks/ids.ts`) и шаги через `|`:
+
+```
+pnpm shots '/years/{year}/teachers' '/years/{year}/teachers/{teacherOverloaded}|name=teacher'
+pnpm shots '/years/{year}/disciplines/{disciplineBig}?record={recordOver}|click=История|name=disc-history'
+```
+
+Шаги: `click=<имя кнопки, ссылки или пункта меню>`, `key=<клавиша>`, `focus=<css>`, `wait=<мс>`, `name=<имя файла>`. В конце скрипт печатает замечания: ошибки JS и горизонтальный скролл страницы.
+
+**Классы темы.** Цвета: `bg-bg`, `bg-surface`, `text-text`, `text-muted`, `border-border`, `border-rule`, `text-accent`, `bg-primary`/`text-on-primary`, `bg-hover`/`text-on-hover`, `bg-warn`/`text-on-warn`, `bg-flag`, `bg-tag-part`, `bg-selected`, `bg-overlay`. Размеры текста — ровно таблица плотности: `text-xs` 11/16, `text-sm` 12/16, `text-base` 14/20, `text-md` 16/20, `text-lg` 20/24. Радиус: `rounded-xs` 2px, `rounded-sm` 4px. Утилиты: `tnum` (табличные цифры), `scroll-y` (внутренний скролл панели). Дефолтной палитры Tailwind, теней и больших радиусов в теме нет, а `pnpm lint` ловит HEX, `rgb()` и классы вроде `bg-blue-600`.
+
+**API** (`src/api/`):
+- `types.ts` — короткие имена типов схемы (`S<'YearResponse'>`, `RecordResponse`, `LogEntry` …);
+- `client.ts` — `api` (openapi-fetch) и `unwrap(api.GET(...))`: отдаёт `data` или бросает `ApiError`; `errors.ts` — `describeError(e)` даёт текст и «Подробнее», `isApiError(e, 'codeDuplicateLogin')`;
+- `queries/keys.ts` — ключи кэша, `invalidateYear(qc, yearId)`, `invalidateCatalog(qc, key)`;
+- `queries/common.ts` — `useMe`, `useYears`, `useCatalog(kind, showDeleted)`, `usersQuery(params)`, `useTeachers()` (преподаватели с удалёнными, для комбобоксов);
+- `queries/records.ts` — правка записей для любого экрана. Список записей в своём `queryFn` зовёт `seedRecords(qc, yearId, records)`, тогда `RecordPanel` и автосохранение работают и на нём.
+
+**UI** (`src/ui/`): `Panel`/`Section` — линия `rule` и заголовок; `DataTable` — виртуальная таблица с активной строкой, выбором и клавиатурой; `CatalogLayout` — таблица и форма 360px; `EntityCombo`; `fields.tsx` — `AutoTextField`/`AutoNumberField` (автосохранение), `TextInput`/`NumberInput` (формы создания), `Field`, `Select`, `Checkbox`, `SearchInput` (с `/`); `save.tsx` — `useSaveStatus` и `SaveIndicator`; `useConfirm()`; `useToast()`; `ModalDialog`, `DialogBody`, `DialogFooter`; `MenuButton`; `HistoryDrawer`, `LogChangeView`; `StatusBadge.tsx` — `Tag`, `WarnTag`, `RemainTag`, `FlagTag`, `FormTag`, `CompleteMark`; `DataState.tsx` — `SkeletonRows`, `EmptyState`, `ErrorState`, `FormError`; `Icon`.
+
+**Записи** (`src/features/records/`): `RecordsTable` (с `showDiscipline` — колонка «Дисциплина»), `RecordPanel`, `BatchActions`, `RecordPlanForm`, помощники в `view.ts`.
+
+**Моки** (`src/mocks/`): `db.ts` — хранилище и производные поля (`recordResponse`, `calculations`, `sumCalculations`, `tierOf`, `historyOf`, `addLogSet`, `change`, `userResponse`, `groupResponse`); `http.ts` — `json`, `apiError`, `noContent`, `notFound`, `latency`, `boolParam`; `ids.ts` — `SEED` и `newId()`. GET-списки справочников, пользователей и годов уже лежат в `handlers/common.ts`: не дублируй их, свой файл держи для остальных ручек области. Без сессии мок отвечает 401 на всё (`handlers/auth.ts`).
+
+**Маршруты-заглушки** уже лежат в файлах владельцев: `years/$yearId/teachers.index.tsx`, `teachers.$teacherId.tsx`, `files.tsx`, `log.tsx`, `settings.tsx`, `diff.tsx`, `years/index.tsx`, `catalog.index.tsx`, `catalog.$kind.{-$id}.tsx`, `catalog-log.tsx`, `users.tsx`. `src/routeTree.gen.ts` генерируется (`pnpm typecheck` / `pnpm dev`) и в git не попадает, поэтому новые файлы маршрутов не конфликтуют.
 
 ## Процесс
 
