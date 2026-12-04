@@ -332,7 +332,11 @@ func (f *fakeUserRepo) GetTakenLogins(_ context.Context, base string) ([]string,
 	return res, nil
 }
 
-func (f *fakeUserRepo) SetPasswordHashes(_ context.Context, hashes map[uuid.UUID]string) error {
+// SetPasswordHashes требует LogSet, как триггер; лога не пишет: снимок без хеша не меняется
+func (f *fakeUserRepo) SetPasswordHashes(ctx context.Context, hashes map[uuid.UUID]string) error {
+	if _, ok := ctx.Value(logSetKey{}).(uuid.UUID); !ok {
+		return errors.New("fake: password change outside of a log set")
+	}
 	for id := range hashes {
 		if _, ok := f.rows[id]; !ok {
 			return models.ErrUnknownUser

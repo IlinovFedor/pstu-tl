@@ -22,8 +22,9 @@ type IssuedPassword struct {
 }
 
 // UserService пользователи, в том числе преподаватели (docs/adr/0003). Каждый вызов, который пишет данные, -
-// один LogSet без года; пароли пишутся мимо лога. Роль admin через сервис не назначается (только seed).
-// Несуществующая кафедра - models.ErrUnknownDepartment; удалённая кафедра подходит
+// один LogSet без года; смена паролей - LogSet password_change без видимых изменений (ADR 0004).
+// Роль admin через сервис не назначается (только seed). Несуществующая кафедра - models.ErrUnknownDepartment;
+// удалённая кафедра подходит
 type UserService struct {
 	transactor     Transactor
 	repo           UserRepository
@@ -44,7 +45,7 @@ func (s *UserService) GetUser(ctx context.Context, id uuid.UUID) (*models.User, 
 	return s.repo.GetUser(ctx, id)
 }
 
-// GetHistory история пользователя; смена пароля в неё не попадает
+// GetHistory история пользователя; смена пароля видна как LogSet password_change без изменений
 func (s *UserService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.UserData], error) {
 	return s.repo.GetEntityLogs(ctx, id)
 }
@@ -132,7 +133,8 @@ func (s *UserService) RestoreUser(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-// ChangePassword ставит пароль пользователю; в лог не пишется. Пустой пароль - models.ErrBadRequest
+// ChangePassword ставит пароль пользователю в LogSet password_change без видимых изменений (хеша в логе нет).
+// Пустой пароль - models.ErrBadRequest
 func (s *UserService) ChangePassword(ctx context.Context, id uuid.UUID, password string) (*models.User, error) {
 	if password == "" {
 		return nil, fmt.Errorf("%w: empty password", models.ErrBadRequest)
@@ -145,7 +147,7 @@ func (s *UserService) ChangePassword(ctx context.Context, id uuid.UUID, password
 	if err != nil {
 		return nil, err
 	}
-	if err := s.repo.SetPasswordHashes(ctx, map[uuid.UUID]string{id: hash}); err != nil {
+	if err := s.setPasswordHashes(ctx, map[uuid.UUID]string{id: hash}); err != nil {
 		return nil, err
 	}
 	user.SetPasswordHash(hash)
@@ -153,8 +155,9 @@ func (s *UserService) ChangePassword(ctx context.Context, id uuid.UUID, password
 }
 
 // ResetPasswords выдаёт временные пароли пользователям ids (повторы не важны) и возвращает их в порядке ids.
-// Прежние пароли перестают действовать; в лог не пишется. Пустой список, удалённый пользователь или admin -
-// models.ErrBadRequest, несуществующий - models.ErrUnknownUser; тогда пароли не меняются ни у кого
+// Прежние пароли перестают действовать; пишется LogSet password_change без видимых изменений.
+// Пустой список, удалённый пользователь или admin - models.ErrBadRequest, несуществующий - models.ErrUnknownUser;
+// тогда пароли не меняются ни у кого
 func (s *UserService) ResetPasswords(ctx context.Context, ids []uuid.UUID) ([]IssuedPassword, error) {
 	var unique []uuid.UUID
 	for _, id := range ids {
@@ -194,10 +197,19 @@ func (s *UserService) ResetPasswords(ctx context.Context, ids []uuid.UUID) ([]Is
 		hashes[id] = hash
 		res = append(res, IssuedPassword{User: user, Password: password})
 	}
-	if err := s.repo.SetPasswordHashes(ctx, hashes); err != nil {
+	if err := s.setPasswordHashes(ctx, hashes); err != nil {
 		return nil, err
 	}
 	return res, nil
+}
+
+// setPasswordHashes пишет хеши одним LogSet password_change. Хеши считаются до него: bcrypt долгий,
+// а LogSet держит мьютекс записи
+func (s *UserService) setPasswordHashes(ctx context.Context, hashes map[uuid.UUID]string) error {
+	_, err := inLogSet(ctx, s.transactor, models.LogSetKindPasswordChange, nil, func(ctx context.Context) error {
+		return s.repo.SetPasswordHashes(ctx, hashes)
+	})
+	return err
 }
 
 // validate данные пользователя и существование кафедры
