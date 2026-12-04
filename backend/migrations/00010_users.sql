@@ -35,8 +35,8 @@ ALTER TABLE log_set ADD FOREIGN KEY (actor_id) REFERENCES users (id);
 GRANT SELECT, INSERT ON users TO service;
 GRANT UPDATE (login, name, role, department_id, wage, password_hash, deleted_at) ON users TO service;
 
-CREATE FUNCTION snapshot_user(entity_id uuid) RETURNS jsonb
-    LANGUAGE sql AS 'SELECT to_jsonb(t) - ''password_hash'' FROM users t WHERE t.id = entity_id';
+CREATE FUNCTION snapshots_user(ids uuid[]) RETURNS TABLE (id uuid, snap jsonb)
+    LANGUAGE sql STABLE AS 'SELECT t.id, to_jsonb(t) - ''password_hash'' FROM users t WHERE t.id = ANY(ids)';
 
 SELECT attach_log('users', 'user', 'id');
 
@@ -45,6 +45,7 @@ SELECT attach_log('users', 'user', 'id');
 DELETE FROM log WHERE domain = 'user';
 ALTER TABLE log_set DROP CONSTRAINT log_set_actor_id_fkey;
 DROP TABLE users;
-DROP FUNCTION snapshot_user(uuid);
+DROP FUNCTION snapshots_user(uuid[]);
+DROP FUNCTION log_capture_users();
 DROP TYPE teacher_wage;
 DROP TYPE user_role;

@@ -9,7 +9,6 @@ import (
 	"time"
 	"uuid"
 
-
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 	"github.com/IlinovFedor/pstu-tl/internal/repository"
 )
@@ -192,11 +191,11 @@ func TestRecordInsertGet(t *testing.T) {
 	_, err := repo.GetRecord(t.Context(), uuid.NewV7())
 	wantErr(t, err, models.ErrUnknownRecord)
 
-	// лог на каждый COPY: у full запись, группы и преподаватели, у bare только запись, у gone запись и группы
+	// запись со связками вставляется одним statement'ом: один лог на запись
 	logs, err := repo.GetLogsByLogSet(t.Context(), lsID)
 	mustNoErr(t, err)
 	byEntity := logsByEntity(logs)
-	for rec, n := range map[*models.Record]int{full: 3, bare: 1, gone: 2} {
+	for rec, n := range map[*models.Record]int{full: 1, bare: 1, gone: 1} {
 		ls := byEntity[rec.ID()]
 		if len(ls) != n {
 			t.Fatalf("record %v: %d logs, want %d", rec.ID(), len(ls), n)
@@ -206,7 +205,7 @@ func TestRecordInsertGet(t *testing.T) {
 		}
 		sameRecord(t, "last log", ls[len(ls)-1].New(), rec.Data())
 	}
-	if len(logs) != 6 {
+	if len(logs) != 3 {
 		t.Fatalf("%d logs", len(logs))
 	}
 
@@ -264,14 +263,14 @@ func TestRecordSetStates(t *testing.T) {
 		sameRecord(t, "after SetStates", got.Data(), want)
 	}
 
-	// лог на statement, задевший запись: same только UPDATE, untouched ничего
+	// SetStates - один statement: по логу на каждую переданную запись, untouched без лога
 	logs, err := repo.GetLogsByLogSet(t.Context(), lsID)
 	mustNoErr(t, err)
 	byEntity := logsByEntity(logs)
 	for rec, c := range map[*models.Record]struct {
 		n    int
 		want models.RecordData
-	}{changed: {3, next}, cleared: {3, clearedNext}, same: {1, same.Data()}} {
+	}{changed: {1, next}, cleared: {1, clearedNext}, same: {1, same.Data()}} {
 		ls := byEntity[rec.ID()]
 		if len(ls) != c.n {
 			t.Fatalf("record %v: %d logs, want %d", rec.ID(), len(ls), c.n)
@@ -293,7 +292,7 @@ func TestRecordSetStates(t *testing.T) {
 
 	history, err := repo.GetEntityLogs(t.Context(), changed.ID())
 	mustNoErr(t, err)
-	if len(history) != 6 || history[5].LogSet.ID() != lsID {
+	if len(history) != 2 || history[1].LogSet.ID() != lsID {
 		t.Fatalf("history = %d", len(history))
 	}
 
@@ -381,7 +380,7 @@ func TestRecordUsersWithHours(t *testing.T) {
 	}
 }
 
-// пачки COPY и MERGE на размере импорта: 2000 записей по 2 группы и 2 преподавателя
+// запись и правка одним statement'ом на размере импорта: 2000 записей по 2 группы и 2 преподавателя
 func TestRecordBulk(t *testing.T) {
 	const n = 2000
 	db, _ := newDB(t)
@@ -443,8 +442,8 @@ func TestRecordBulk(t *testing.T) {
 	for _, lsID := range []uuid.UUID{insertID, updateID} {
 		logs, err := repo.GetLogsByLogSet(t.Context(), lsID)
 		mustNoErr(t, err)
-		if len(logs) != 3*n {
-			t.Fatalf("log set %v: %d logs, want %d", lsID, len(logs), 3*n)
+		if len(logs) != n {
+			t.Fatalf("log set %v: %d logs, want %d", lsID, len(logs), n)
 		}
 	}
 }

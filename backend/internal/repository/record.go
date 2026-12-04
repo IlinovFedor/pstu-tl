@@ -3,12 +3,9 @@ package repository
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"maps"
 	"slices"
 	"uuid"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 	"github.com/IlinovFedor/pstu-tl/internal/repository/sqlcgen"
@@ -239,135 +236,78 @@ func (r *RecordsRepository) GetStates(ctx context.Context, ids []uuid.UUID) (map
 	return res, nil
 }
 
-// InsertRecords три COPY: record, record_group, record_teacher. Каждый COPY - один statement, поэтому
-// у новой записи три лога (ADR 0004); пустой COPY не выполняется
+// recordWrite jsonb-массивы строк record, record_group и record_teacher для запросов записи
+type recordWrite struct {
+	records, groups, teachers []byte
+}
+
+func newRecordWrite(ids []uuid.UUID, yearOf func(uuid.UUID) uuid.UUID, dataOf func(uuid.UUID) models.RecordData) (recordWrite, error) {
+	rows := make([]sqlcgen.Record, 0, len(ids))
+	links := recordLinks{groups: []sqlcgen.RecordGroup{}, teachers: []sqlcgen.RecordTeacher{}}
+	for _, id := range ids {
+		d := dataOf(id)
+		row, err := recordRow(id, yearOf(id), d)
+		if err != nil {
+			return recordWrite{}, err
+		}
+		rows = append(rows, row)
+		if err := links.add(id, d); err != nil {
+			return recordWrite{}, err
+		}
+	}
+	var w recordWrite
+	var err error
+	if w.records, err = json.Marshal(rows); err != nil {
+		return recordWrite{}, err
+	}
+	if w.groups, err = json.Marshal(links.groups); err != nil {
+		return recordWrite{}, err
+	}
+	if w.teachers, err = json.Marshal(links.teachers); err != nil {
+		return recordWrite{}, err
+	}
+	return w, nil
+}
+
+// InsertRecords вставляет записи со связками одним statement'ом: у новой записи один лог
 func (r *RecordsRepository) InsertRecords(ctx context.Context, records []*models.Record) error {
 	if len(records) == 0 {
 		return nil
 	}
-	rows := make([]sqlcgen.InsertRecordsParams, 0, len(records))
-	var links recordLinks
+	byID := make(map[uuid.UUID]*models.Record, len(records))
+	ids := make([]uuid.UUID, 0, len(records))
 	for _, rec := range records {
-		row, err := recordRow(rec.ID(), rec.YearID(), rec.Data())
-		if err != nil {
-			return err
-		}
-		rows = append(rows, sqlcgen.InsertRecordsParams(row))
-		if err := links.add(rec.ID(), rec.Data()); err != nil {
-			return err
-		}
+		byID[rec.ID()] = rec
+		ids = append(ids, rec.ID())
 	}
-	q := r.db.q(ctx)
-	if _, err := q.InsertRecords(ctx, rows); err != nil {
-		return mapErr(fmt.Errorf("copy record: %w", err))
+	w, err := newRecordWrite(ids,
+		func(id uuid.UUID) uuid.UUID { return byID[id].YearID() },
+		func(id uuid.UUID) models.RecordData { return byID[id].Data() })
+	if err != nil {
+		return err
 	}
-	if len(links.groups) > 0 {
-		params := make([]sqlcgen.InsertRecordGroupsParams, 0, len(links.groups))
-		for _, g := range links.groups {
-			params = append(params, sqlcgen.InsertRecordGroupsParams(g))
-		}
-		if _, err := q.InsertRecordGroups(ctx, params); err != nil {
-			return mapErr(fmt.Errorf("copy record_group: %w", err))
-		}
-	}
-	if len(links.teachers) > 0 {
-		params := make([]sqlcgen.InsertRecordTeachersParams, 0, len(links.teachers))
-		for _, t := range links.teachers {
-			params = append(params, sqlcgen.InsertRecordTeachersParams(t))
-		}
-		if _, err := q.InsertRecordTeachers(ctx, params); err != nil {
-			return mapErr(fmt.Errorf("copy record_teacher: %w", err))
-		}
-	}
-	return nil
+	return mapErr(r.db.q(ctx).InsertRecords(ctx, sqlcgen.InsertRecordsParams{
+		Records: w.records, Groups: w.groups, Teachers: w.teachers,
+	}))
 }
 
-// Запросы SetStates в Go: sqlc не разбирает MERGE с параметрами, а UPDATE идёт с MERGE одной пачкой
-const (
-	// $1 - jsonb-массив строк record. public.record: просто record - псевдотип PG
-	setRecordStates = `UPDATE record t
-SET term = s.term, discipline_id = s.discipline_id, students = s.students, record_type = s.record_type,
-    hours = s.hours, stream = s.stream, classroom_id = s.classroom_id, requirements = s.requirements,
-    comment = s.comment, before_week1 = s.before_week1, before_week2 = s.before_week2,
-    after_week1 = s.after_week1, after_week2 = s.after_week2, flagged = s.flagged, deleted_at = s.deleted_at
-FROM jsonb_populate_recordset(NULL::public.record, $1::jsonb) s
-WHERE t.id = s.id`
-
-	// $1 - записи, чьи группы заменяются; $2..$4 - новые строки record_group этих записей. Неизменённая
-	// связка не трогается и лога не даёт. NOT MATCHED BY SOURCE читает всю таблицу связки (full join)
-	mergeRecordGroups = `MERGE INTO record_group t
-USING (SELECT unnest($2::uuid[]) AS record_id, unnest($3::uuid[]) AS group_id,
-              unnest($4::text[])::subgroup AS subgroup) s
-ON t.record_id = s.record_id AND t.group_id = s.group_id
-WHEN MATCHED AND t.subgroup <> s.subgroup THEN UPDATE SET subgroup = s.subgroup
-WHEN NOT MATCHED THEN INSERT (record_id, group_id, subgroup) VALUES (s.record_id, s.group_id, s.subgroup)
-WHEN NOT MATCHED BY SOURCE AND t.record_id = ANY($1::uuid[]) THEN DELETE`
-
-	// $1 - записи, чьи преподаватели заменяются; $2..$5 - новые строки record_teacher этих записей
-	mergeRecordTeachers = `MERGE INTO record_teacher t
-USING (SELECT unnest($2::uuid[]) AS record_id, unnest($3::uuid[]) AS teacher_id,
-              unnest($4::bool[]) AS is_extra, unnest($5::int[]) AS hours) s
-ON t.record_id = s.record_id AND t.teacher_id = s.teacher_id AND t.is_extra = s.is_extra
-WHEN MATCHED AND t.hours <> s.hours THEN UPDATE SET hours = s.hours
-WHEN NOT MATCHED THEN INSERT (record_id, teacher_id, is_extra, hours)
-    VALUES (s.record_id, s.teacher_id, s.is_extra, s.hours)
-WHEN NOT MATCHED BY SOURCE AND t.record_id = ANY($1::uuid[]) THEN DELETE`
-)
-
-// SetStates одним round trip: UPDATE record и по MERGE на связку. Лог у записи - на каждый statement,
-// который её задел: UPDATE задевает все, MERGE - только записи с изменёнными связками
+// SetStates заменяет состояние записей вместе со связками одним statement'ом: у каждой записи один лог.
+// Связки меняются только там, где есть разница с БД
 func (r *RecordsRepository) SetStates(ctx context.Context, states map[uuid.UUID]models.RecordData) error {
 	if len(states) == 0 {
 		return nil
 	}
 	ids := slices.SortedFunc(maps.Keys(states), uuid.UUID.Compare)
-	rows := make([]sqlcgen.Record, 0, len(ids))
-	var links recordLinks
-	for _, id := range ids {
-		d := states[id]
-		row, err := recordRow(id, uuid.Nil(), d)
-		if err != nil {
-			return err
-		}
-		rows = append(rows, row)
-		if err := links.add(id, d); err != nil {
-			return err
-		}
-	}
-	data, err := json.Marshal(rows)
+	// year_id не меняется (нет права на колонку), в строку идёт любой
+	w, err := newRecordWrite(ids,
+		func(uuid.UUID) uuid.UUID { return uuid.Nil() },
+		func(id uuid.UUID) models.RecordData { return states[id] })
 	if err != nil {
 		return err
 	}
-
-	var (
-		gRecords, gGroups = make([]uuid.UUID, 0, len(links.groups)), make([]uuid.UUID, 0, len(links.groups))
-		gSubgroups        = make([]string, 0, len(links.groups))
-	)
-	for _, g := range links.groups {
-		gRecords, gGroups, gSubgroups = append(gRecords, g.RecordID), append(gGroups, g.GroupID), append(gSubgroups, string(g.Subgroup))
-	}
-	var (
-		tRecords, tTeachers = make([]uuid.UUID, 0, len(links.teachers)), make([]uuid.UUID, 0, len(links.teachers))
-		tExtra              = make([]bool, 0, len(links.teachers))
-		tHours              = make([]int32, 0, len(links.teachers))
-	)
-	for _, t := range links.teachers {
-		tRecords, tTeachers = append(tRecords, t.RecordID), append(tTeachers, t.TeacherID)
-		tExtra, tHours = append(tExtra, t.IsExtra), append(tHours, t.Hours)
-	}
-
-	b := &pgx.Batch{}
-	b.Queue(setRecordStates, data)
-	b.Queue(mergeRecordGroups, ids, gRecords, gGroups, gSubgroups)
-	b.Queue(mergeRecordTeachers, ids, tRecords, tTeachers, tExtra, tHours)
-	br := r.db.conn(ctx).SendBatch(ctx, b)
-	for _, name := range []string{"update record", "merge record_group", "merge record_teacher"} {
-		if _, err := br.Exec(); err != nil {
-			_ = br.Close()
-			return mapErr(fmt.Errorf("%s: %w", name, err))
-		}
-	}
-	return br.Close()
+	return mapErr(r.db.q(ctx).SetRecordStates(ctx, sqlcgen.SetRecordStatesParams{
+		States: w.records, Groups: w.groups, Teachers: w.teachers,
+	}))
 }
 
 func (r *RecordsRepository) GetUsersWithHours(ctx context.Context, userIDs []uuid.UUID) ([]uuid.UUID, error) {

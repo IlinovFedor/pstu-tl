@@ -7,7 +7,6 @@ package sqlcgen
 
 import (
 	"context"
-	"time"
 
 	"uuid"
 )
@@ -208,35 +207,100 @@ func (q *Queries) GetUsersWithHours(ctx context.Context, userIds []uuid.UUID) ([
 	return items, nil
 }
 
-type InsertRecordGroupsParams struct {
-	RecordID uuid.UUID `json:"record_id"`
-	GroupID  uuid.UUID `json:"group_id"`
-	Subgroup Subgroup  `json:"subgroup"`
-}
-
-type InsertRecordTeachersParams struct {
-	RecordID  uuid.UUID `json:"record_id"`
-	TeacherID uuid.UUID `json:"teacher_id"`
-	IsExtra   bool      `json:"is_extra"`
-	Hours     int32     `json:"hours"`
-}
+const insertRecords = `-- name: InsertRecords :exec
+WITH g AS (
+    INSERT INTO record_group (record_id, group_id, subgroup)
+    SELECT p.record_id, p.group_id, p.subgroup
+    FROM jsonb_to_recordset($2::jsonb) AS p(record_id uuid, group_id uuid, subgroup subgroup)
+), t AS (
+    INSERT INTO record_teacher (record_id, teacher_id, is_extra, hours)
+    SELECT p.record_id, p.teacher_id, p.is_extra, p.hours
+    FROM jsonb_to_recordset($3::jsonb) AS p(record_id uuid, teacher_id uuid, is_extra bool, hours int)
+)
+INSERT INTO record (id, year_id, term, discipline_id, students, record_type, hours, stream, classroom_id,
+                    requirements, comment, before_week1, before_week2, after_week1, after_week2, flagged, deleted_at)
+SELECT p.id, p.year_id, p.term, p.discipline_id, p.students, p.record_type, p.hours, p.stream, p.classroom_id,
+       p.requirements, p.comment, p.before_week1, p.before_week2, p.after_week1, p.after_week2, p.flagged,
+       p.deleted_at
+FROM jsonb_to_recordset($1::jsonb) AS p(id uuid, year_id uuid, term term, discipline_id uuid, students int,
+                                              record_type record_type, hours int, stream int, classroom_id uuid,
+                                              requirements classroom_requirement[], comment text,
+                                              before_week1 int, before_week2 int, after_week1 int,
+                                              after_week2 int, flagged bool, deleted_at timestamptz)
+`
 
 type InsertRecordsParams struct {
-	ID           uuid.UUID              `json:"id"`
-	YearID       uuid.UUID              `json:"year_id"`
-	Term         Term                   `json:"term"`
-	DisciplineID uuid.UUID              `json:"discipline_id"`
-	Students     int32                  `json:"students"`
-	RecordType   RecordType             `json:"record_type"`
-	Hours        int32                  `json:"hours"`
-	Stream       *int32                 `json:"stream"`
-	ClassroomID  *uuid.UUID             `json:"classroom_id"`
-	Requirements []ClassroomRequirement `json:"requirements"`
-	Comment      string                 `json:"comment"`
-	BeforeWeek1  int32                  `json:"before_week1"`
-	BeforeWeek2  int32                  `json:"before_week2"`
-	AfterWeek1   int32                  `json:"after_week1"`
-	AfterWeek2   int32                  `json:"after_week2"`
-	Flagged      bool                   `json:"flagged"`
-	DeletedAt    *time.Time             `json:"deleted_at"`
+	Records  []byte `json:"records"`
+	Groups   []byte `json:"groups"`
+	Teachers []byte `json:"teachers"`
+}
+
+// запись и её связки одним statement'ом: у новой записи один лог (ADR 0004). Входы - jsonb-массивы строк
+// таблиц, разбираются jsonb_to_recordset со списком колонок (jsonb_populate_recordset с этими таблицами sqlc
+// не разбирает, record ещё и псевдотип PG). Вставка в record - главная команда: она выполняется раньше CTE,
+// поэтому лог записи открывается без снимка. FK связок проверяются в конце запроса
+func (q *Queries) InsertRecords(ctx context.Context, arg InsertRecordsParams) error {
+	_, err := q.db.Exec(ctx, insertRecords, arg.Records, arg.Groups, arg.Teachers)
+	return err
+}
+
+const setRecordStates = `-- name: SetRecordStates :exec
+WITH g_del AS (
+    DELETE FROM record_group t
+    USING jsonb_to_recordset($1::jsonb) AS s(id uuid)
+    WHERE t.record_id = s.id
+      AND NOT EXISTS (SELECT FROM jsonb_to_recordset($2::jsonb) AS gs(record_id uuid, group_id uuid, subgroup subgroup)
+                      WHERE gs.record_id = t.record_id AND gs.group_id = t.group_id)
+), g_upd AS (
+    UPDATE record_group t SET subgroup = gs.subgroup
+    FROM jsonb_to_recordset($2::jsonb) AS gs(record_id uuid, group_id uuid, subgroup subgroup)
+    WHERE t.record_id = gs.record_id AND t.group_id = gs.group_id AND t.subgroup <> gs.subgroup
+), g_ins AS (
+    INSERT INTO record_group (record_id, group_id, subgroup)
+    SELECT gs.record_id, gs.group_id, gs.subgroup
+    FROM jsonb_to_recordset($2::jsonb) AS gs(record_id uuid, group_id uuid, subgroup subgroup)
+    WHERE NOT EXISTS (SELECT FROM record_group t WHERE t.record_id = gs.record_id AND t.group_id = gs.group_id)
+), t_del AS (
+    DELETE FROM record_teacher t
+    USING jsonb_to_recordset($1::jsonb) AS s(id uuid)
+    WHERE t.record_id = s.id
+      AND NOT EXISTS (SELECT FROM jsonb_to_recordset($3::jsonb) AS ts(record_id uuid, teacher_id uuid, is_extra bool, hours int)
+                      WHERE ts.record_id = t.record_id AND ts.teacher_id = t.teacher_id AND ts.is_extra = t.is_extra)
+), t_upd AS (
+    UPDATE record_teacher t SET hours = ts.hours
+    FROM jsonb_to_recordset($3::jsonb) AS ts(record_id uuid, teacher_id uuid, is_extra bool, hours int)
+    WHERE t.record_id = ts.record_id AND t.teacher_id = ts.teacher_id AND t.is_extra = ts.is_extra
+      AND t.hours <> ts.hours
+), t_ins AS (
+    INSERT INTO record_teacher (record_id, teacher_id, is_extra, hours)
+    SELECT ts.record_id, ts.teacher_id, ts.is_extra, ts.hours
+    FROM jsonb_to_recordset($3::jsonb) AS ts(record_id uuid, teacher_id uuid, is_extra bool, hours int)
+    WHERE NOT EXISTS (SELECT FROM record_teacher t
+                      WHERE t.record_id = ts.record_id AND t.teacher_id = ts.teacher_id AND t.is_extra = ts.is_extra)
+)
+UPDATE record t
+SET term = s.term, discipline_id = s.discipline_id, students = s.students, record_type = s.record_type,
+    hours = s.hours, stream = s.stream, classroom_id = s.classroom_id, requirements = s.requirements,
+    comment = s.comment, before_week1 = s.before_week1, before_week2 = s.before_week2,
+    after_week1 = s.after_week1, after_week2 = s.after_week2, flagged = s.flagged, deleted_at = s.deleted_at
+FROM jsonb_to_recordset($1::jsonb) AS s(id uuid, term term, discipline_id uuid, students int,
+         record_type record_type, hours int, stream int, classroom_id uuid,
+         requirements classroom_requirement[], comment text, before_week1 int, before_week2 int,
+         after_week1 int, after_week2 int, flagged bool, deleted_at timestamptz)
+WHERE t.id = s.id
+`
+
+type SetRecordStatesParams struct {
+	States   []byte `json:"states"`
+	Groups   []byte `json:"groups"`
+	Teachers []byte `json:"teachers"`
+}
+
+// заменяет состояние записей вместе со связками одним statement'ом: один лог на запись. Связки сверяются
+// с новыми строками по ключу и меняются только там, где есть разница; условия идут по индексам связок.
+// jsonb разбирается в каждой части заново: колонки CTE из jsonb_to_recordset sqlc не видит. UPDATE record -
+// главная команда: она выполняется раньше CTE, и снимок prev снимается на первой же строке записи
+func (q *Queries) SetRecordStates(ctx context.Context, arg SetRecordStatesParams) error {
+	_, err := q.db.Exec(ctx, setRecordStates, arg.States, arg.Groups, arg.Teachers)
+	return err
 }

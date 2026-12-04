@@ -33,8 +33,8 @@ GRANT SELECT, INSERT ON "group" TO service;
 GRANT UPDATE (specialization_id, year_of_enrollment, group_type, faculty_id, sequence_number,
               department_id, snr, deleted_at) ON "group" TO service;
 
-CREATE FUNCTION snapshot_group(entity_id uuid) RETURNS jsonb
-    LANGUAGE sql AS 'SELECT to_jsonb(t) FROM "group" t WHERE t.id = entity_id';
+CREATE FUNCTION snapshots_group(ids uuid[]) RETURNS TABLE (id uuid, snap jsonb)
+    LANGUAGE sql STABLE AS 'SELECT t.id, to_jsonb(t) FROM "group" t WHERE t.id = ANY(ids)';
 
 SELECT attach_log('"group"', 'group', 'id');
 
@@ -42,5 +42,6 @@ SELECT attach_log('"group"', 'group', 'id');
 -- значение log_domain удалить нельзя, остаётся
 DELETE FROM log WHERE domain = 'group';
 DROP TABLE "group";
-DROP FUNCTION snapshot_group(uuid);
+DROP FUNCTION snapshots_group(uuid[]);
+DROP FUNCTION log_capture_group();
 DROP TYPE group_type;

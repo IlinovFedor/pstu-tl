@@ -14,8 +14,8 @@ CREATE TABLE classroom (
 GRANT SELECT, INSERT ON classroom TO service;
 GRANT UPDATE (building_id, name, deleted_at) ON classroom TO service;
 
-CREATE FUNCTION snapshot_classroom(entity_id uuid) RETURNS jsonb
-    LANGUAGE sql AS 'SELECT to_jsonb(t) FROM classroom t WHERE t.id = entity_id';
+CREATE FUNCTION snapshots_classroom(ids uuid[]) RETURNS TABLE (id uuid, snap jsonb)
+    LANGUAGE sql STABLE AS 'SELECT t.id, to_jsonb(t) FROM classroom t WHERE t.id = ANY(ids)';
 
 SELECT attach_log('classroom', 'classroom', 'id');
 
@@ -23,4 +23,5 @@ SELECT attach_log('classroom', 'classroom', 'id');
 -- значение log_domain удалить нельзя, остаётся
 DELETE FROM log WHERE domain = 'classroom';
 DROP TABLE classroom;
-DROP FUNCTION snapshot_classroom(uuid);
+DROP FUNCTION snapshots_classroom(uuid[]);
+DROP FUNCTION log_capture_classroom();

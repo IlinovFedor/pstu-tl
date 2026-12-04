@@ -12,8 +12,8 @@ CREATE TABLE department (
 GRANT SELECT, INSERT ON department TO service;
 GRANT UPDATE (name, deleted_at) ON department TO service;
 
-CREATE FUNCTION snapshot_department(entity_id uuid) RETURNS jsonb
-    LANGUAGE sql AS 'SELECT to_jsonb(t) FROM department t WHERE t.id = entity_id';
+CREATE FUNCTION snapshots_department(ids uuid[]) RETURNS TABLE (id uuid, snap jsonb)
+    LANGUAGE sql STABLE AS 'SELECT t.id, to_jsonb(t) FROM department t WHERE t.id = ANY(ids)';
 
 SELECT attach_log('department', 'department', 'id');
 
@@ -21,4 +21,5 @@ SELECT attach_log('department', 'department', 'id');
 -- значение log_domain удалить нельзя, остаётся
 DELETE FROM log WHERE domain = 'department';
 DROP TABLE department;
-DROP FUNCTION snapshot_department(uuid);
+DROP FUNCTION snapshots_department(uuid[]);
+DROP FUNCTION log_capture_department();

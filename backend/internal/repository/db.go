@@ -2,12 +2,13 @@
 //
 // Запросы лежат в queries/<домен>.sql, код по ним генерирует sqlc в sqlcgen (`sqlc generate` из backend).
 // Пачки передаются одним statement'ом: массивы-параметры через unnest, если все колонки NOT NULL, иначе
-// jsonb-массив строк через jsonb_populate_recordset. Новые записи вставляются COPY. ON CONFLICT на таблицах
-// с логом запрещён: BEFORE INSERT триггер лога срабатывает до проверки конфликта и оставляет лог несуществующей
-// сущности; вместо него WHERE NOT EXISTS, гонок нет под мьютексом записи (см. DB.WithTx). Запросы, которые
-// sqlc не разбирает (MERGE), и запросы одного pgx.Batch с ними написаны в Go константами.
+// jsonb-массив строк через jsonb_populate_recordset / jsonb_to_recordset. Лог пишется на statement (ADR 0004),
+// поэтому операция над сущностью - один statement: запись со связками пишется одним запросом из
+// data-modifying CTE. ON CONFLICT на таблицах с логом запрещён: BEFORE INSERT триггер лога срабатывает до
+// проверки конфликта и оставляет лог несуществующей сущности; вместо него WHERE NOT EXISTS, гонок нет под
+// мьютексом записи (см. DB.WithTx).
 //
-// Пул создаётся NewPool: он регистрирует массивы enum, без них pgx не пишет и не читает record.requirements
+// Пул создаётся NewPool: он регистрирует массивы enum, без них pgx не читает record.requirements
 // и file_import.zero_forms
 package repository
 
@@ -25,12 +26,8 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/repository/sqlcgen"
 )
 
-// conn соединение или транзакция: всё, что нужно sqlc и пачкам pgx
-type conn interface {
-	sqlcgen.DBTX
-	SendBatch(ctx context.Context, b *pgx.Batch) pgx.BatchResults
-	CopyFrom(ctx context.Context, table pgx.Identifier, columns []string, src pgx.CopyFromSource) (int64, error)
-}
+// conn соединение или транзакция
+type conn = sqlcgen.DBTX
 
 // DB пул соединений и Transactor. Пишущие транзакции идут по одной: внешний WithTx/WithLogSet держит
 // mu от BEGIN до COMMIT/ROLLBACK (ADR 0004). Чтение вне транзакции идёт в пул без мьютекса

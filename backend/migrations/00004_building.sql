@@ -12,8 +12,8 @@ CREATE TABLE building (
 GRANT SELECT, INSERT ON building TO service;
 GRANT UPDATE (name, deleted_at) ON building TO service;
 
-CREATE FUNCTION snapshot_building(entity_id uuid) RETURNS jsonb
-    LANGUAGE sql AS 'SELECT to_jsonb(t) FROM building t WHERE t.id = entity_id';
+CREATE FUNCTION snapshots_building(ids uuid[]) RETURNS TABLE (id uuid, snap jsonb)
+    LANGUAGE sql STABLE AS 'SELECT t.id, to_jsonb(t) FROM building t WHERE t.id = ANY(ids)';
 
 SELECT attach_log('building', 'building', 'id');
 
@@ -21,4 +21,5 @@ SELECT attach_log('building', 'building', 'id');
 -- значение log_domain удалить нельзя, остаётся
 DELETE FROM log WHERE domain = 'building';
 DROP TABLE building;
-DROP FUNCTION snapshot_building(uuid);
+DROP FUNCTION snapshots_building(uuid[]);
+DROP FUNCTION log_capture_building();

@@ -22,8 +22,8 @@ CREATE TABLE file_import (
 GRANT SELECT, INSERT ON file_import TO service;
 GRANT UPDATE (deleted_at) ON file_import TO service;
 
-CREATE FUNCTION snapshot_file_import(entity_id uuid) RETURNS jsonb
-    LANGUAGE sql AS 'SELECT to_jsonb(t) FROM file_import t WHERE t.id = entity_id';
+CREATE FUNCTION snapshots_file_import(ids uuid[]) RETURNS TABLE (id uuid, snap jsonb)
+    LANGUAGE sql STABLE AS 'SELECT t.id, to_jsonb(t) FROM file_import t WHERE t.id = ANY(ids)';
 
 SELECT attach_log('file_import', 'file_import', 'id');
 
@@ -31,6 +31,7 @@ SELECT attach_log('file_import', 'file_import', 'id');
 -- значение log_domain удалить нельзя, остаётся
 DELETE FROM log WHERE domain = 'file_import';
 DROP TABLE file_import;
-DROP FUNCTION snapshot_file_import(uuid);
+DROP FUNCTION snapshots_file_import(uuid[]);
+DROP FUNCTION log_capture_file_import();
 DROP TYPE study_form;
 DROP TYPE import_mode;

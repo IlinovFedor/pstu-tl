@@ -1,6 +1,6 @@
 -- Запись (строка шахматки) и её связки с группами и преподавателями. Связки - часть домена record:
--- их триггеры пишут снимок всей записи. Репозиторий правит каждую связку одним MERGE
--- (WHEN NOT MATCHED BY SOURCE THEN DELETE), чтобы не плодить промежуточных снимков
+-- их триггеры пишут снимок всей записи. Репозиторий пишет запись вместе со связками одним statement'ом
+-- (data-modifying CTE), поэтому у записи один лог на операцию и нет промежуточных снимков
 
 -- +goose Up
 ALTER TYPE log_domain ADD VALUE 'record';
@@ -65,16 +65,16 @@ GRANT UPDATE (subgroup) ON record_group TO service;
 GRANT UPDATE (hours) ON record_teacher TO service;
 
 -- +goose StatementBegin
-CREATE FUNCTION snapshot_record(entity_id uuid) RETURNS jsonb
-    LANGUAGE sql AS
+CREATE FUNCTION snapshots_record(ids uuid[]) RETURNS TABLE (id uuid, snap jsonb)
+    LANGUAGE sql STABLE AS
 $$
-SELECT to_jsonb(r) || jsonb_build_object(
+SELECT r.id, to_jsonb(r) || jsonb_build_object(
         'groups', coalesce((SELECT jsonb_agg(to_jsonb(g) - 'record_id' ORDER BY g.group_id)
                             FROM record_group g WHERE g.record_id = r.id), '[]'),
         'teachers', coalesce((SELECT jsonb_agg(to_jsonb(t) - 'record_id' ORDER BY t.teacher_id, t.is_extra)
                               FROM record_teacher t WHERE t.record_id = r.id), '[]'))
 FROM record r
-WHERE r.id = entity_id
+WHERE r.id = ANY(ids)
 $$;
 -- +goose StatementEnd
 
@@ -88,7 +88,10 @@ DELETE FROM log WHERE domain = 'record';
 DROP TABLE record_teacher;
 DROP TABLE record_group;
 DROP TABLE record;
-DROP FUNCTION snapshot_record(uuid);
+DROP FUNCTION snapshots_record(uuid[]);
+DROP FUNCTION log_capture_record();
+DROP FUNCTION log_capture_record_group();
+DROP FUNCTION log_capture_record_teacher();
 DROP TYPE subgroup;
 DROP TYPE classroom_requirement;
 DROP TYPE record_type;

@@ -20,8 +20,8 @@ GRANT SELECT, INSERT ON year TO service;
 GRANT UPDATE (name, wage_normal_hours, ext_hourly_wage_tier1, ext_hourly_wage_tier2, ext_hourly_wage_tier3,
               wage_tolerance, deleted_at) ON year TO service;
 
-CREATE FUNCTION snapshot_year(entity_id uuid) RETURNS jsonb
-    LANGUAGE sql AS 'SELECT to_jsonb(t) FROM year t WHERE t.id = entity_id';
+CREATE FUNCTION snapshots_year(ids uuid[]) RETURNS TABLE (id uuid, snap jsonb)
+    LANGUAGE sql STABLE AS 'SELECT t.id, to_jsonb(t) FROM year t WHERE t.id = ANY(ids)';
 
 SELECT attach_log('year', 'year', 'id');
 
@@ -30,4 +30,5 @@ SELECT attach_log('year', 'year', 'id');
 DELETE FROM log WHERE domain = 'year';
 ALTER TABLE log_set DROP CONSTRAINT log_set_year_id_fkey;
 DROP TABLE year;
-DROP FUNCTION snapshot_year(uuid);
+DROP FUNCTION snapshots_year(uuid[]);
+DROP FUNCTION log_capture_year();
