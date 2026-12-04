@@ -20,7 +20,7 @@ import (
 	"github.com/IlinovFedor/pstu-tl/migrations"
 )
 
-// Интеграционные тесты: один контейнер postgres:19 на пакет. Роли migrator и service создаёт initRoles
+// Интеграционные тесты: один контейнер postgres:19 на пакет. Роли migrator и service создаёт prepareTemplate
 // (как будущий init-скрипт), миграции катит migrator в базу-шаблон, каждый тест получает свою копию шаблона
 // и работает от service, поэтому проверяются и права, и триггеры лога
 
@@ -111,7 +111,7 @@ func newDB(t *testing.T) (*repository.DB, *pgxpool.Pool) {
 	if _, err := adminPool.Exec(ctx, fmt.Sprintf("CREATE DATABASE %s TEMPLATE %s OWNER migrator", name, templateDB)); err != nil {
 		t.Fatalf("create database: %v", err)
 	}
-	pool, err := pgxpool.New(ctx, baseDSN("service", name))
+	pool, err := repository.NewPool(ctx, baseDSN("service", name))
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}

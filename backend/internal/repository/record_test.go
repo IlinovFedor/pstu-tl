@@ -9,25 +9,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 	"github.com/IlinovFedor/pstu-tl/internal/repository"
 )
-
-// newTypedDB как newDB, но пул регистрирует массивы enum (repository.RegisterTypes в AfterConnect)
-func newTypedDB(t *testing.T) *repository.DB {
-	t.Helper()
-	_, pool := newDB(t)
-	cfg := pool.Config()
-	cfg.AfterConnect = repository.RegisterTypes
-	typed, err := pgxpool.NewWithConfig(t.Context(), cfg)
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	t.Cleanup(typed.Close)
-	return repository.NewDB(typed)
-}
 
 // recordWorld справочники для записей: год, дисциплина, группы, преподаватели, аудитория
 type recordWorld struct {
@@ -182,7 +167,7 @@ func logsByEntity[D any](logs []models.Log[D]) map[uuid.UUID][]models.Log[D] {
 }
 
 func TestRecordInsertGet(t *testing.T) {
-	db := newTypedDB(t)
+	db, _ := newDB(t)
 	repo := repository.NewRecordsRepository(db)
 	w := newRecordWorld(t, db, 2, 2)
 	full := fullRecord(w)
@@ -229,7 +214,7 @@ func TestRecordInsertGet(t *testing.T) {
 }
 
 func TestRecordSetStates(t *testing.T) {
-	db := newTypedDB(t)
+	db, _ := newDB(t)
 	repo := repository.NewRecordsRepository(db)
 	w := newRecordWorld(t, db, 3, 3)
 	changed, cleared, same, untouched := fullRecord(w), fullRecord(w), fullRecord(w), fullRecord(w)
@@ -316,7 +301,7 @@ func TestRecordSetStates(t *testing.T) {
 }
 
 func TestRecordsByYear(t *testing.T) {
-	db := newTypedDB(t)
+	db, _ := newDB(t)
 	repo := repository.NewRecordsRepository(db)
 	w := newRecordWorld(t, db, 2, 2)
 	other := w
@@ -364,7 +349,7 @@ func TestRecordsByYear(t *testing.T) {
 }
 
 func TestRecordUsersWithHours(t *testing.T) {
-	db := newTypedDB(t)
+	db, _ := newDB(t)
 	repo := repository.NewRecordsRepository(db)
 	w := newRecordWorld(t, db, 1, 5)
 	deletedYear := w
@@ -399,7 +384,7 @@ func TestRecordUsersWithHours(t *testing.T) {
 // пачки COPY и MERGE на размере импорта: 2000 записей по 2 группы и 2 преподавателя
 func TestRecordBulk(t *testing.T) {
 	const n = 2000
-	db := newTypedDB(t)
+	db, _ := newDB(t)
 	repo := repository.NewRecordsRepository(db)
 	w := newRecordWorld(t, db, 3, 3)
 	records := make([]*models.Record, 0, n)

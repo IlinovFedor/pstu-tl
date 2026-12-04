@@ -38,7 +38,7 @@ func fileImportYears(t *testing.T, db *repository.DB) (uuid.UUID, uuid.UUID) {
 }
 
 func TestFileImportInsertGet(t *testing.T) {
-	db := newTypedDB(t)
+	db, _ := newDB(t)
 	repo := repository.NewFileImportRepository(db)
 	year, other := fileImportYears(t, db)
 	replace := newFileImport(year, "a", models.NewImportOptions(models.ImportModeReplace,
@@ -100,7 +100,7 @@ func TestFileImportInsertGet(t *testing.T) {
 }
 
 func TestFileImportDuplicateHash(t *testing.T) {
-	db := newTypedDB(t)
+	db, _ := newDB(t)
 	repo := repository.NewFileImportRepository(db)
 	year, _ := fileImportYears(t, db)
 	gone := models.NewFileImport(uuid.NewV7(), year, models.NewFileImportData("old.xlsx", "h",
@@ -116,7 +116,7 @@ func TestFileImportDuplicateHash(t *testing.T) {
 }
 
 func TestFileImportStates(t *testing.T) {
-	db := newTypedDB(t)
+	db, _ := newDB(t)
 	repo := repository.NewFileImportRepository(db)
 	year, _ := fileImportYears(t, db)
 	f := newFileImport(year, "h", models.NewImportOptions(models.ImportModeReplace, []models.StudyForm{models.StudyFormPartTime}))

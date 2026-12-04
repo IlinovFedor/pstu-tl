@@ -5,7 +5,10 @@
 // jsonb-массив строк через jsonb_populate_recordset. Новые записи вставляются COPY. ON CONFLICT на таблицах
 // с логом запрещён: BEFORE INSERT триггер лога срабатывает до проверки конфликта и оставляет лог несуществующей
 // сущности; вместо него WHERE NOT EXISTS, гонок нет под мьютексом записи (см. DB.WithTx). Запросы, которые
-// sqlc не разбирает (MERGE), написаны в Go константами
+// sqlc не разбирает (MERGE), и запросы одного pgx.Batch с ними написаны в Go константами.
+//
+// Пул создаётся NewPool: он регистрирует массивы enum, без них pgx не пишет и не читает record.requirements
+// и file_import.zero_forms
 package repository
 
 import (
