@@ -16,7 +16,7 @@ import (
 )
 
 // newDepartment кафедра сырым SQL: репозитория кафедр здесь нет
-func newDepartment(t *testing.T, db *repository.DB, name string) uuid.UUID {
+func seedDepartment(t *testing.T, db *repository.DB, name string) uuid.UUID {
 	t.Helper()
 	id := uuid.NewV7()
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
@@ -66,7 +66,7 @@ func hashInLogs(t *testing.T, pool *pgxpool.Pool, logSetID uuid.UUID) int {
 func TestUserInsertGet(t *testing.T) {
 	db, pool := newDB(t)
 	repo := repository.NewUserRepository(db)
-	dep := newDepartment(t, db, "ИТАС")
+	dep := seedDepartment(t, db, "ИТАС")
 	u := newTeacher("arkhipov.av", "Архипов  А. В.", dep, nil)
 	u.SetPasswordHash("hash")
 	plain := newDispatcher("disp", "Диспетчер", dep)
@@ -121,7 +121,7 @@ func TestUserInsertGet(t *testing.T) {
 func TestUserDuplicates(t *testing.T) {
 	db, _ := newDB(t)
 	repo := repository.NewUserRepository(db)
-	dep, other := newDepartment(t, db, "ИТАС"), newDepartment(t, db, "АТП")
+	dep, other := seedDepartment(t, db, "ИТАС"), seedDepartment(t, db, "АТП")
 	gone := newTeacher("ivanov", "Иванов И. И.", dep, ptr(now()))
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
 		if err := repo.InsertUser(ctx, gone); err != nil {
@@ -159,7 +159,7 @@ func TestUserDuplicates(t *testing.T) {
 func TestUserGetUsers(t *testing.T) {
 	db, _ := newDB(t)
 	repo := repository.NewUserRepository(db)
-	dep := newDepartment(t, db, "ИТАС")
+	dep := seedDepartment(t, db, "ИТАС")
 	teacher := newTeacher("t1", "Преподаватель", dep, nil)
 	withPass := newTeacher("t2", "С паролем", dep, nil)
 	withPass.SetPasswordHash("hash")
@@ -205,7 +205,7 @@ func TestUserGetUsers(t *testing.T) {
 func TestUserUpsertTeachers(t *testing.T) {
 	db, _ := newDB(t)
 	repo := repository.NewUserRepository(db)
-	dep, other := newDepartment(t, db, "ИТАС"), newDepartment(t, db, "АТП")
+	dep, other := seedDepartment(t, db, "ИТАС"), seedDepartment(t, db, "АТП")
 	live := models.NewUser(uuid.NewV7(),
 		models.NewUserData("petrov", "Петров П. П.", models.UserRoleProfessor, &dep, ptr(models.WageHalf), nil), "hash")
 	gone := newTeacher("sidorov", "Сидоров С. С.", dep, ptr(now()))
@@ -283,7 +283,7 @@ func TestUserUpsertTeachers(t *testing.T) {
 func TestUserGetTakenLogins(t *testing.T) {
 	db, _ := newDB(t)
 	repo := repository.NewUserRepository(db)
-	dep := newDepartment(t, db, "ИТАС")
+	dep := seedDepartment(t, db, "ИТАС")
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
 		var errs []error
 		for i, l := range []string{"base", "base2", "basex", "base.2", "bas", "ba.e", "xbase"} {
@@ -317,7 +317,7 @@ func TestUserGetTakenLogins(t *testing.T) {
 func TestUserSetPasswordHashes(t *testing.T) {
 	db, pool := newDB(t)
 	repo := repository.NewUserRepository(db)
-	dep := newDepartment(t, db, "ИТАС")
+	dep := seedDepartment(t, db, "ИТАС")
 	a, b := newTeacher("a", "А", dep, nil), newTeacher("b", "Б", dep, nil)
 	b.SetPasswordHash("old")
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
@@ -378,7 +378,7 @@ func TestUserSetPasswordHashes(t *testing.T) {
 func TestUserStatesKeepPassword(t *testing.T) {
 	db, _ := newDB(t)
 	repo := repository.NewUserRepository(db)
-	dep, other := newDepartment(t, db, "ИТАС"), newDepartment(t, db, "АТП")
+	dep, other := seedDepartment(t, db, "ИТАС"), seedDepartment(t, db, "АТП")
 	u := newTeacher("a", "А", dep, nil)
 	u.SetPasswordHash("hash")
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
@@ -426,7 +426,7 @@ func TestUserGetTeachersByYear(t *testing.T) {
 	db, _ := newDB(t)
 	repo := repository.NewUserRepository(db)
 	years := repository.NewYearRepository(db)
-	dep := newDepartment(t, db, "ИТАС")
+	dep := seedDepartment(t, db, "ИТАС")
 	year, otherYear := newYear(2025), newYear(2024)
 	live := newTeacher("live", "Живой", dep, nil)
 	goneLive := newTeacher("gone.live", "Удалён, часы в живой записи", dep, ptr(now()))
