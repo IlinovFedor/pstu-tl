@@ -1,0 +1,251 @@
+// Хранилище мока в памяти и производные поля по формулам из описаний схемы.
+// Мок нужен для глаз (ui-rules.md, «Мок-сервис»): правдоподобно, но не эталон бизнес-логики.
+import type { LogChange, LogEntry, LogSet, LogSetKind, RecordResponse, S, UserResponse } from '@/api/types';
+import { newId } from './ids';
+import { seed } from './seed';
+
+export type Named = { id: string; name: string; deletedAt: string | null };
+export type DbUser = UserResponse & { password: string | null };
+export type DbRecord = S<'RecordData'> & { id: string; yearId: string };
+export type DbGroup = S<'GroupData'> & { id: string };
+export type DbClassroom = S<'ClassroomData'> & { id: string };
+
+export type Db = {
+  /** id пользователя, от имени которого идут операции мока */
+  meId: string;
+  users: DbUser[];
+  faculties: Named[];
+  departments: Named[];
+  buildings: Named[];
+  specializations: Named[];
+  disciplines: Named[];
+  classrooms: DbClassroom[];
+  groups: DbGroup[];
+  years: S<'YearResponse'>[];
+  records: DbRecord[];
+  /** Операции от старых к новым */
+  logSets: LogSet[];
+  imports: S<'FileImportResponse'>[];
+  exports: S<'FileExportResponse'>[];
+  reports: S<'FileReportResponse'>[];
+};
+
+export const db: Db = seed();
+
+export const clone = <T>(x: T): T => structuredClone(x);
+export const nowIso = () => new Date().toISOString();
+
+export function find<T extends { id: string }>(list: T[], id: string): T | undefined {
+  return list.find((x) => x.id === id);
+}
+
+export function nameOf(list: Named[], id: string): string {
+  return find(list, id)?.name ?? '?';
+}
+
+export function ref(list: Named[], id: string): S<'EntityRef'> {
+  return { id, name: nameOf(list, id) };
+}
+
+// ---------- группы ----------
+
+export function groupDisplayName(g: S<'GroupData'>): string {
+  const yy = String(g.yearOfEnrollment % 100).padStart(2, '0');
+  if (g.groupType === 'асп') {
+    return `${nameOf(db.specializations, g.specializationId)} ${nameOf(db.departments, g.departmentId)} ${g.snr} -${yy}`;
+  }
+  return `${nameOf(db.faculties, g.facultyId)} ${nameOf(db.specializations, g.specializationId)} -${yy}-${g.sequenceNumber}${g.groupType}`;
+}
+
+export function groupResponse(g: DbGroup): S<'GroupResponse'> {
+  return { ...clone(g), displayName: groupDisplayName(g) } as S<'GroupResponse'>;
+}
+
+export function studyFormOfGroup(groupId: string): S<'StudyForm'> {
+  const t = find(db.groups, groupId)?.groupType;
+  if (t === 'асп') return 'postgraduate';
+  return t === 'б' || t === 'с' || t === 'м' ? 'fullTime' : 'partTime';
+}
+
+// ---------- пользователи ----------
+
+const teacherRoles = ['assistant', 'seniorLecturer', 'associateProfessor', 'professor', 'departmentHead', 'dean'];
+export const isTeacher = (u: { role: string }) => teacherRoles.includes(u.role);
+
+export function userResponse(u: DbUser): UserResponse {
+  const { password: _password, ...rest } = u;
+  return clone(rest);
+}
+
+export function userRef(id: string): S<'EntityRef'> {
+  return { id, name: find(db.users, id)?.name ?? '?' };
+}
+
+// ---------- записи ----------
+
+export function recordData(r: DbRecord): S<'RecordData'> {
+  const { id: _id, yearId: _yearId, ...data } = r;
+  return clone(data);
+}
+
+export function recordName(r: DbRecord): string {
+  const groups = r.groups.map((g) => (find(db.groups, g.groupId) ? groupDisplayName(find(db.groups, g.groupId)!) : '?'));
+  return `${nameOf(db.disciplines, r.disciplineId)}, ${groups.join(', ')}`;
+}
+
+export function recordResponse(r: DbRecord): RecordResponse {
+  const year = find(db.years, r.yearId)!;
+  const distributedHours = r.teachers.reduce((s, t) => s + t.hours, 0);
+  const issues: S<'RecordIssue'>[] = [];
+  if (distributedHours > r.hours) issues.push('overDistributed');
+  if (r.teachers.some((t) => find(db.users, t.teacherId)?.deletedAt)) issues.push('deletedTeacher');
+  if (r.deletedAt && r.teachers.length > 0) issues.push('deletedRecordWithDistribution');
+  const cl = r.classroomId ? find(db.classrooms, r.classroomId) : undefined;
+  return {
+    id: r.id,
+    yearId: r.yearId,
+    term: r.term,
+    discipline: ref(db.disciplines, r.disciplineId),
+    groups: r.groups.map((g) => {
+      const grp = find(db.groups, g.groupId)!;
+      return {
+        group: { id: g.groupId, name: groupDisplayName(grp) },
+        subgroup: g.subgroup,
+        course: year.name - grp.yearOfEnrollment + 1,
+      };
+    }),
+    students: r.students,
+    recordType: r.recordType,
+    hours: r.hours,
+    stream: r.stream,
+    classroom: cl ? { id: cl.id, name: cl.name } : null,
+    requirements: [...r.requirements],
+    comment: r.comment,
+    beforeWeek1: r.beforeWeek1,
+    beforeWeek2: r.beforeWeek2,
+    afterWeek1: r.afterWeek1,
+    afterWeek2: r.afterWeek2,
+    teachers: r.teachers.map((t) => ({ teacherId: t.teacherId, teacher: userRef(t.teacherId), hours: t.hours, isExtra: t.isExtra })),
+    distributedHours,
+    isComplete: distributedHours === r.hours,
+    flagged: r.flagged,
+    issues,
+    deletedAt: r.deletedAt,
+  };
+}
+
+/** Записи дисциплины года так, как их отдаёт GetRecordsByYearAndDiscipline: живые и удалённые с распределением */
+export function visibleRecords(yearId: string, pred: (r: DbRecord) => boolean): DbRecord[] {
+  return db.records.filter((r) => r.yearId === yearId && pred(r) && (!r.deletedAt || r.teachers.length > 0));
+}
+
+// ---------- калькуляции ----------
+
+function emptyCalc(): S<'Calculations'> {
+  return {
+    fullTimeHoursTerm1: 0,
+    fullTimeHoursTerm2: 0,
+    postgraduateHoursTerm1: 0,
+    postgraduateHoursTerm2: 0,
+    extraHoursTerm1: 0,
+    extraHoursTerm2: 0,
+    calculatedWage: 0,
+    extraWage: 0,
+    partTimeHoursTerm1: 0,
+    partTimeHoursTerm2: 0,
+    partTimeCostYearly: 0,
+    wageDiffHours: 0,
+  };
+}
+
+/** Ставочная группа по должности: 1 — ассистенты и ст. преп., 2 — доценты, 3 — профессора и зав. каф. */
+export function tierOf(role: S<'UserRole'>): 1 | 2 | 3 | null {
+  if (role === 'assistant' || role === 'seniorLecturer') return 1;
+  if (role === 'associateProfessor') return 2;
+  if (role === 'professor' || role === 'departmentHead') return 3;
+  return null;
+}
+
+/** Калькуляция преподавателя в году по формулам из описания Calculations */
+export function calculations(yearId: string, teacherId: string): S<'Calculations'> {
+  const year = find(db.years, yearId)!;
+  const user = find(db.users, teacherId);
+  const c = emptyCalc();
+  for (const r of db.records) {
+    if (r.yearId !== yearId || r.deletedAt) continue;
+    const form = r.groups[0] ? studyFormOfGroup(r.groups[0].groupId) : 'fullTime';
+    for (const t of r.teachers) {
+      if (t.teacherId !== teacherId) continue;
+      const term = r.term;
+      if (form === 'partTime') {
+        if (term === 1) c.partTimeHoursTerm1 += t.hours;
+        else c.partTimeHoursTerm2 += t.hours;
+        continue;
+      }
+      if (form === 'fullTime') {
+        if (term === 1) c.fullTimeHoursTerm1 += t.hours;
+        else c.fullTimeHoursTerm2 += t.hours;
+      } else if (term === 1) c.postgraduateHoursTerm1 += t.hours;
+      else c.postgraduateHoursTerm2 += t.hours;
+      if (t.isExtra) {
+        if (term === 1) c.extraHoursTerm1 += t.hours;
+        else c.extraHoursTerm2 += t.hours;
+      }
+    }
+  }
+  const extra = c.extraHoursTerm1 + c.extraHoursTerm2;
+  const main =
+    c.fullTimeHoursTerm1 + c.fullTimeHoursTerm2 + c.postgraduateHoursTerm1 + c.postgraduateHoursTerm2 - extra;
+  const norm = year.wageNormalHours;
+  c.calculatedWage = round2(main / norm);
+  c.extraWage = round2(extra / norm);
+  const tier = user ? tierOf(user.role) : null;
+  const rate = tier === 1 ? year.extHourlyWageTier1 : tier === 2 ? year.extHourlyWageTier2 : year.extHourlyWageTier3;
+  c.partTimeCostYearly = (c.partTimeHoursTerm1 + c.partTimeHoursTerm2) * rate;
+  c.wageDiffHours = main - norm * (user?.wage ?? 0);
+  return c;
+}
+
+/** Сумма калькуляций (итоговые строки ведомости) */
+export function sumCalculations(list: S<'Calculations'>[]): S<'Calculations'> {
+  const s = emptyCalc();
+  for (const c of list) for (const k of Object.keys(s) as (keyof S<'Calculations'>)[]) s[k] += c[k];
+  for (const k of ['calculatedWage', 'extraWage'] as const) s[k] = round2(s[k]);
+  return s;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// ---------- журнал ----------
+
+/** Изменение одной сущности для LogSet */
+export function change<T extends LogChange['entityType']>(
+  entityType: T,
+  entity: S<'EntityRef'>,
+  prev: unknown,
+  next: unknown,
+): LogChange {
+  return { entityType, entity, prev: clone(prev), new: clone(next) } as LogChange;
+}
+
+/** Добавляет операцию в ленту от имени текущего пользователя */
+export function addLogSet(
+  kind: LogSetKind,
+  yearId: string | null,
+  changes: LogChange[],
+  revertsLogSetId: string | null = null,
+): LogSet {
+  const ls: LogSet = { id: newId(), author: userRef(db.meId), kind, yearId, revertsLogSetId, changes };
+  db.logSets.push(ls);
+  return ls;
+}
+
+/** История сущности (`*LogEntry`) по ленте операций, от старых к новым */
+export function historyOf(entityId: string): LogEntry[] {
+  const out: LogEntry[] = [];
+  for (const ls of db.logSets) {
+    const { changes, ...summary } = ls;
+    for (const c of changes) if (c.entity.id === entityId) out.push({ logSet: summary, ...c } as LogEntry);
+  }
+  return out;
+}
