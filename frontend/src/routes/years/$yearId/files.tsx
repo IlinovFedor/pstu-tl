@@ -1,7 +1,17 @@
-// Заглушка: экран делает агент «Файлы» (docs/frontend/screens.md). Агент заменяет этот файл.
 import { createFileRoute } from '@tanstack/react-router';
-import { ScreenStub } from '@/ui/ScreenStub';
+import { FilesPage } from '@/features/files/FilesPage';
+
+export type FilesSearch = {
+  /** показывать удалённые файлы */
+  deleted?: boolean;
+  /** файл импорта, чья история открыта */
+  history?: string;
+};
 
 export const Route = createFileRoute('/years/$yearId/files')({
-  component: () => <ScreenStub title="Файлы" brief="Файлы" />,
+  validateSearch: (s: Record<string, unknown>): FilesSearch => ({
+    deleted: s.deleted === true || s.deleted === 'true' ? true : undefined,
+    history: typeof s.history === 'string' ? s.history : undefined,
+  }),
+  component: FilesPage,
 });
