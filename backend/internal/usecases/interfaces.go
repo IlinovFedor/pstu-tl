@@ -7,7 +7,10 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-// Transactor интерфейс для работы сервисов внутри одной SQL транзакции
+// Transactor интерфейс для работы сервисов внутри одной SQL транзакции. Пишущие транзакции идут
+// по одной: внешний WithTx или WithLogSet берёт глобальный мьютекс до BEGIN и отпускает после
+// COMMIT/ROLLBACK, вложенный его не берёт. Поэтому проверка и запись внутри одной транзакции не гоняются
+// с другими правками, а снимки в логе не расходятся (docs/adr/0004). Работает при одном экземпляре сервиса
 type Transactor interface {
 	WithTx(ctx context.Context, fn func(ctx context.Context) error) error
 	// WithLogSet выполняет fn в транзакции одной операции. Вставляет logSet, ставит ему actorID текущего
