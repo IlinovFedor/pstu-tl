@@ -6,8 +6,6 @@ info:
 tags:
   - name: Auth
     description: Авторизация
-  - name: Catalog teachers
-    description: Управление справочником преподавателей
   - name: Catalog groups
     description: Управление справочником учебных групп
   - name: Catalog disciplines
@@ -23,7 +21,7 @@ tags:
   - name: Catalog specializations
     description: Управление справочником специальностей
   - name: Catalog users
-    description: Управление пользователями
+    description: Управление пользователями, в том числе преподавателями
   - name: Years
     description: Управление справочником учебных годов
   - name: Import
@@ -95,14 +93,6 @@ paths:
     $ref: paths/specializations_{specializationId}_restore.yaml
   /specializations/{specializationId}/history:
     $ref: paths/specializations_{specializationId}_history.yaml
-  /teachers:
-    $ref: paths/teachers.yaml
-  /teachers/{teacherId}:
-    $ref: paths/teachers_{teacherId}.yaml
-  /teachers/{teacherId}/restore:
-    $ref: paths/teachers_{teacherId}_restore.yaml
-  /teachers/{teacherId}/history:
-    $ref: paths/teachers_{teacherId}_history.yaml
   /groups:
     $ref: paths/groups.yaml
   /groups/{groupId}:
@@ -121,8 +111,8 @@ paths:
     $ref: paths/disciplines_{disciplineId}_history.yaml
   /users:
     $ref: paths/users.yaml
-  /users/create-users-for-teachers:
-    $ref: paths/users_create-users-for-teachers.yaml
+  /users/reset-passwords:
+    $ref: paths/users_reset-passwords.yaml
   /users/{userId}:
     $ref: paths/users_{userId}.yaml
   /users/{userId}/restore:

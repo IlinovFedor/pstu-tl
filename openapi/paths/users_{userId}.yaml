@@ -30,7 +30,10 @@ get:
 put:
   summary: Изменить данные пользователя
   operationId: UpdateUser
-  description: Пароль здесь не меняется, для этого `POST /users/{userId}/change-password`
+  description: |
+    Заменяет данные целиком, одна операция `update` без года; удалённый пользователь остаётся удалённым. Пароль здесь не меняется, для этого `POST /users/{userId}/change-password`.
+
+    Назначить роль `admin` нельзя (400), у пользователя, который уже `admin`, её можно оставить. Кафедра, которой нет, - 404 `codeUnknownDepartment`. Занятый `login` - 409 `codeDuplicateLogin`. Если преподаватель становится `dispatcher`, а у него есть часы хотя бы в одной записи любого года, включая удалённые, - 409 `codeTeacherHasHours`: сначала снимите назначения
   tags:
     - Catalog users
   requestBody:
@@ -55,11 +58,13 @@ put:
       $ref: ../components/responses/Forbidden.yaml
     '404':
       $ref: ../components/responses/NotFound.yaml
+    '409':
+      $ref: ../components/responses/Conflict.yaml
     '500':
       $ref: ../components/responses/InternalServerError.yaml
 delete:
   summary: Удалить пользователя
-  description: Мягкое удаление, удалённый пользователь не может войти
+  description: Мягкое удаление, одна операция `delete` без года. Удалённый пользователь не может войти, удалённый преподаватель не считается живым; его часы остаются в записях
   operationId: DeleteUser
   tags:
     - Catalog users

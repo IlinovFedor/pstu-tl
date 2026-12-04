@@ -1,4 +1,0 @@
-description: Состояние преподавателя (TeacherData)
-allOf:
-  - $ref: ./TeacherBase.yaml
-  - $ref: ./SoftDeleted.yaml

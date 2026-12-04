@@ -6,7 +6,6 @@ oneOf:
   - $ref: ./ClassroomLogChange.yaml
   - $ref: ./DisciplineLogChange.yaml
   - $ref: ./SpecializationLogChange.yaml
-  - $ref: ./TeacherLogChange.yaml
   - $ref: ./GroupLogChange.yaml
   - $ref: ./UserLogChange.yaml
   - $ref: ./YearLogChange.yaml
@@ -21,7 +20,6 @@ discriminator:
     classroom: ./ClassroomLogChange.yaml
     discipline: ./DisciplineLogChange.yaml
     specialization: ./SpecializationLogChange.yaml
-    teacher: ./TeacherLogChange.yaml
     group: ./GroupLogChange.yaml
     user: ./UserLogChange.yaml
     year: ./YearLogChange.yaml

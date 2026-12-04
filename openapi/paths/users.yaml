@@ -3,6 +3,19 @@ get:
   operationId: GetUsers
   parameters:
     - $ref: ../components/parameters/ShowDeleted.yaml
+    - name: teachersOnly
+      in: query
+      required: false
+      description: Только преподаватели (роль-должность)
+      schema:
+        type: boolean
+        default: false
+    - name: hasPassword
+      in: query
+      required: false
+      description: Только с паролем (`true`) или только без пароля (`false`); без параметра - все
+      schema:
+        type: boolean
   tags:
     - Catalog users
   responses:
@@ -24,6 +37,7 @@ get:
       $ref: ../components/responses/InternalServerError.yaml
 post:
   summary: Создать пользователя
+  description: Одна операция `create` без года. Роль `admin` - 400. Кафедра, которой нет, - 404 `codeUnknownDepartment`. Занятый `login` - 409 `codeDuplicateLogin`
   operationId: CreateUser
   tags:
     - Catalog users
@@ -47,5 +61,9 @@ post:
       $ref: ../components/responses/Unauthorized.yaml
     '403':
       $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '409':
+      $ref: ../components/responses/Conflict.yaml
     '500':
       $ref: ../components/responses/InternalServerError.yaml

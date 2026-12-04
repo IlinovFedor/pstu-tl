@@ -1,3 +1,0 @@
-description: Модель преподавателя для запросов. Кафедра, которой нет, - 404 `codeUnknownDepartment`; удалённая кафедра допустима
-allOf:
-  - $ref: ./TeacherBase.yaml

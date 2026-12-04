@@ -2,12 +2,14 @@ description: |
   Код ошибки. Соответствует ошибкам `models`:
   - `codeBadRequest` - ErrBadRequest (в том числе повторное удаление, восстановление неудалённого, неверный тип группы);
   - `codeUnauthorized`, `codeForbidden` - ErrUnauthorized, ErrForbidden;
-  - `codeUnknownYear`, `codeTeacherNotFound`, `codeUnknownGroup`, `codeUnknownDiscipline`, `codeUnknownFaculty`, `codeUnknownSpecialization`, `codeUnknownDepartment`, `codeUnknownBuilding`, `codeUnknownClassroom`, `codeUnknownUser`, `codeFileNotFound`, `codeUnknownRecord`, `codeUnknownLogSet` - сущность не найдена (ErrUnknown*, ErrTeacherNotFound, ErrFileNotFound);
+  - `codeUnknownYear`, `codeTeacherNotFound`, `codeUnknownGroup`, `codeUnknownDiscipline`, `codeUnknownFaculty`, `codeUnknownSpecialization`, `codeUnknownDepartment`, `codeUnknownBuilding`, `codeUnknownClassroom`, `codeUnknownUser`, `codeFileNotFound`, `codeUnknownRecord`, `codeUnknownLogSet` - сущность не найдена (ErrUnknown*, ErrTeacherNotFound, ErrFileNotFound). `codeTeacherNotFound` - пользователя нет или он не преподаватель (роль не должность);
   - `codeCannotRevert` - ErrCannotRevert;
   - `codeDuplicateFileName`, `codeDuplicateFileData` - ErrDuplicateFileName, ErrDuplicateFileData;
   - `codeInvalidFileData` - ErrInvalidFileData (файл не читается как РНК или в нём нет строк);
   - `codeInvalidImportOptions` - ErrInvalidImportOptions;
   - `codeDuplicateRecordKey` - ErrDuplicateRecordKey;
+  - `codeDuplicateLogin` - ErrDuplicateLogin (логин занят, в том числе удалённым пользователем);
+  - `codeTeacherHasHours` - ErrTeacherHasHours: у пользователя есть часы в записях (в том числе удалённых), а операция сделала бы его не преподавателем (смена роли, откат);
   - `codeInternal` - внутренняя ошибка сервера (500), подробности только в логах сервера
 type: string
 enum:
@@ -33,4 +35,6 @@ enum:
   - codeInvalidFileData
   - codeInvalidImportOptions
   - codeDuplicateRecordKey
+  - codeDuplicateLogin
+  - codeTeacherHasHours
   - codeInternal

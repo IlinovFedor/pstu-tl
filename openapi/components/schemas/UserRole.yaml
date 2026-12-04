@@ -1,6 +1,15 @@
-description: Роль пользователя
+description: |
+  Роль пользователя. Преподаватель - пользователь с ролью-должностью, часы в записях бывают только у таких (docs/adr/0003):
+  - `admin` - служебная роль, назначается только при развёртывании (seed), не через API: в запросах - 400, если пользователь ещё не admin. Без кафедры и ставки;
+  - `dispatcher` - диспетчер расписания: распределяет нагрузку. Кафедра есть, ставки нет;
+  - `assistant`, `associateProfessor`, `departmentHead`, `professor`, `seniorLecturer`, `dean` - должности преподавателей. Кафедра и ставка есть
 type: string
 enum:
   - admin
-  - editor
-  - teacher
+  - dispatcher
+  - assistant
+  - associateProfessor
+  - departmentHead
+  - professor
+  - seniorLecturer
+  - dean
