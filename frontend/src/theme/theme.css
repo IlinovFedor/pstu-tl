@@ -1,0 +1,107 @@
+/*
+  Семантический слой темы поверх фирменных токенов (pstu-tokens.css — копия из скилла без правок).
+  Экраны пользуются только классами Tailwind из @theme ниже: bg-surface, text-muted, border-rule…
+  Таблица токенов и правила — docs/frontend/ui-rules.md, «Тема».
+*/
+@import './pstu-tokens.css';
+
+:root {
+  color-scheme: light;
+  --ui-bg: var(--pstu-white);
+  --ui-surface: var(--pstu-surface);
+  --ui-text: var(--pstu-space-gray);
+  --ui-muted: var(--pstu-space-gray-56);
+  --ui-border: var(--pstu-space-gray-24);
+  --ui-rule: var(--pstu-space-gray-40);
+  --ui-accent: var(--pstu-blue);
+  --ui-primary: var(--pstu-blue);
+  --ui-on-primary: var(--pstu-white);
+  --ui-hover: var(--pstu-orange);
+  --ui-on-hover: var(--pstu-space-gray);
+  --ui-warn: var(--pstu-orange);
+  --ui-on-warn: var(--pstu-space-gray);
+  --ui-flag: var(--pstu-yellow);
+  --ui-on-flag: var(--pstu-space-gray);
+  --ui-tag-part: var(--pstu-lilac);
+  --ui-on-tag: var(--pstu-space-gray);
+  --ui-focus: rgba(0, 47, 231, 0.3);
+  /* активная строка таблицы и выделение */
+  --ui-selected: var(--pstu-space-gray-8);
+  /* затемнение под диалогом */
+  --ui-overlay: var(--pstu-space-gray-56);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --ui-bg: var(--pstu-space-gray);
+  --ui-surface: var(--pstu-black);
+  --ui-text: var(--pstu-white);
+  --ui-muted: var(--pstu-white-72);
+  --ui-border: var(--pstu-white-24);
+  --ui-rule: var(--pstu-white-48);
+  --ui-accent: var(--pstu-lilac);
+  --ui-primary: var(--pstu-blue);
+  --ui-on-primary: var(--pstu-white);
+  --ui-hover: var(--pstu-orange);
+  --ui-on-hover: var(--pstu-space-gray);
+  --ui-warn: var(--pstu-orange);
+  --ui-on-warn: var(--pstu-space-gray);
+  --ui-flag: var(--pstu-yellow);
+  --ui-on-flag: var(--pstu-space-gray);
+  --ui-tag-part: var(--pstu-lilac);
+  --ui-on-tag: var(--pstu-space-gray);
+  --ui-focus: rgba(150, 138, 225, 0.6);
+  --ui-selected: var(--pstu-white-12);
+  --ui-overlay: var(--pstu-space-gray-56);
+}
+
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-bg: var(--ui-bg);
+  --color-surface: var(--ui-surface);
+  --color-text: var(--ui-text);
+  --color-muted: var(--ui-muted);
+  --color-border: var(--ui-border);
+  --color-rule: var(--ui-rule);
+  --color-accent: var(--ui-accent);
+  --color-primary: var(--ui-primary);
+  --color-on-primary: var(--ui-on-primary);
+  --color-hover: var(--ui-hover);
+  --color-on-hover: var(--ui-on-hover);
+  --color-warn: var(--ui-warn);
+  --color-on-warn: var(--ui-on-warn);
+  --color-flag: var(--ui-flag);
+  --color-on-flag: var(--ui-on-flag);
+  --color-tag-part: var(--ui-tag-part);
+  --color-on-tag: var(--ui-on-tag);
+  --color-focus: var(--ui-focus);
+  --color-selected: var(--ui-selected);
+  --color-overlay: var(--ui-overlay);
+
+  --font-*: initial;
+  --font-sans: var(--pstu-font-text);
+
+  /* Шкала плотности (ui-rules.md, «Плотность и типографика») */
+  --text-*: initial;
+  --text-xs: 11px; /* надпись капсом */
+  --text-xs--line-height: 16px;
+  --text-sm: 12px; /* подпись, шапка таблицы */
+  --text-sm--line-height: 16px;
+  --text-base: 14px; /* основной текст, ячейки, поля */
+  --text-base--line-height: 20px;
+  --text-md: 16px; /* заголовок экрана или панели */
+  --text-md--line-height: 20px;
+  --text-lg: 20px; /* крупная цифра */
+  --text-lg--line-height: 24px;
+
+  --radius-*: initial;
+  --radius-xs: 2px; /* теги */
+  --radius-sm: 4px; /* кнопки, поля, диалоги */
+
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --blur-*: initial;
+}
