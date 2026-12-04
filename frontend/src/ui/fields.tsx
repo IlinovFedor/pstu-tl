@@ -276,7 +276,9 @@ export function Select<K extends Key>({
       className={cx('min-w-0', className)}
     >
       <RacButton className={cx(inputClass, 'flex w-full items-center gap-1 text-left data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus')}>
-        <SelectValue className="min-w-0 flex-1 truncate data-[placeholder]:text-muted" />
+        <SelectValue className="min-w-0 flex-1 truncate data-[placeholder]:text-muted">
+          {({ selectedText, isPlaceholder, defaultChildren }) => (isPlaceholder ? defaultChildren : selectedText)}
+        </SelectValue>
         <Icon as={ChevronDown} className="shrink-0 text-muted" />
       </RacButton>
       <Popover className="min-w-(--trigger-width) rounded-sm border border-border bg-bg">

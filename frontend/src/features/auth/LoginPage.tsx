@@ -52,7 +52,7 @@ export function LoginPage() {
             onChange={(v) => setForm((f) => ({ ...f, password: v }))}
           />
         </Field>
-        <Button type="submit" variant="primary" isDisabled={login.isPending || !form.login.trim() || !form.password}>
+        <Button type="submit" variant="primary" isDisabled={login.isPending}>
           {login.isPending ? 'Вход…' : 'Войти'}
         </Button>
         <FormError error={login.error} />

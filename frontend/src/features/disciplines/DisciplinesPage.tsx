@@ -1,3 +1,75 @@
+// Экран «Дисциплины» (эталон): master-detail. Слева список дисциплин года, справа записи выбранной дисциплины.
+// Состояние экрана — в URL: дисциплина в path, поиск, фильтры, активная запись и фильтр записей в search.
+import { useRef, useState } from 'react';
+import { getRouteApi } from '@tanstack/react-router';
+import { useYearDisciplines } from '@/api/queries/disciplines';
+import { EmptyState } from '@/ui/DataState';
+import { Panel } from '@/ui/Panel';
+import { DisciplineDetail, type DisciplineDetailHandle } from './DisciplineDetail';
+import { DisciplineList, type ListFilter } from './DisciplineList';
+
+const route = getRouteApi('/years/$yearId/disciplines/{-$disciplineId}');
+
 export function DisciplinesPage() {
-  return null;
+  const { yearId, disciplineId } = route.useParams();
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
+  const list = useYearDisciplines(yearId);
+  const detail = useRef<DisciplineDetailHandle>(null);
+  const [panelCollapsed, setPanelCollapsed] = useState(false);
+
+  const filter: ListFilter = { q: search.q ?? '', incomplete: !!search.incomplete, errors: !!search.errors };
+
+  const setFilter = (p: Partial<ListFilter>) =>
+    void navigate({
+      search: (s) => ({
+        ...s,
+        q: (p.q ?? s.q) || undefined,
+        incomplete: (p.incomplete ?? s.incomplete) || undefined,
+        errors: (p.errors ?? s.errors) || undefined,
+      }),
+      replace: true,
+    });
+
+  const selectDiscipline = (id: string, recordId?: string) =>
+    void navigate({
+      params: { yearId, disciplineId: id },
+      search: (s) => ({ q: s.q, incomplete: s.incomplete, errors: s.errors, record: recordId }),
+      replace: true,
+    });
+
+  return (
+    <div className="flex h-full min-h-0">
+      <DisciplineList
+        data={list.data}
+        isLoading={list.isLoading}
+        error={list.error}
+        onRetry={() => void list.refetch()}
+        filter={filter}
+        onFilterChange={setFilter}
+        activeId={disciplineId ?? null}
+        onActiveChange={(id) => selectDiscipline(id)}
+        onOpen={() => detail.current?.focusTable()}
+      />
+      {disciplineId ? (
+        <DisciplineDetail
+          key={disciplineId}
+          ref={detail}
+          yearId={yearId}
+          disciplineId={disciplineId}
+          recordId={search.record}
+          onRecordChange={(record) => void navigate({ search: (s) => ({ ...s, record }), replace: true })}
+          filter={search.rq ?? ''}
+          onFilterChange={(rq) => void navigate({ search: (s) => ({ ...s, rq: rq || undefined }), replace: true })}
+          panelCollapsed={panelCollapsed}
+          onTogglePanel={() => setPanelCollapsed((x) => !x)}
+          onGoToDiscipline={selectDiscipline}
+        />
+      ) : (
+        <Panel title="Записи" className="min-w-0 flex-1">
+          <EmptyState>Выберите дисциплину в списке слева: стрелками или мышью, Enter переводит фокус в записи.</EmptyState>
+        </Panel>
+      )}
+    </div>
+  );
 }

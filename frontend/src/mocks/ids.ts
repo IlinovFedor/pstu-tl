@@ -57,6 +57,8 @@ export const SEED = {
   teacherOverloaded: seedId(KIND.user, 2),
   /** Текущий пользователь мока, диспетчер. Логин orlova.ms, пароль demo */
   dispatcher: seedId(KIND.user, 100),
+  /** Запись «Базы данных» с перераспределением (Лаб, подгр. 2) */
+  recordOver: seedId(KIND.record, 4),
   /** Группа АСУ-23-1б */
   group: seedId(KIND.group, 1),
 } as const;

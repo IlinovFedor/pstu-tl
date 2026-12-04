@@ -30,7 +30,7 @@ export const EntityCombo = forwardRef<
   return (
     <ComboBox
       aria-label={label}
-      items={list}
+      defaultItems={list}
       selectedKey={value}
       onSelectionChange={(k) => onChange(k === null ? null : String(k))}
       defaultFilter={contains}
@@ -39,7 +39,7 @@ export const EntityCombo = forwardRef<
       isInvalid={isInvalid}
       className={cx('group relative min-w-0', className)}
     >
-      <Input ref={ref} autoFocus={autoFocus} placeholder={placeholder} className={cx(inputClass, 'w-full pr-7')} />
+      <Input ref={ref} autoFocus={autoFocus} onFocus={(e) => e.currentTarget.select()} placeholder={placeholder} className={cx(inputClass, 'w-full pr-7')} />
       <RacButton className="absolute top-0 right-0 flex h-8 w-7 items-center justify-center text-muted outline-none" excludeFromTabOrder>
         <Icon as={ChevronDown} />
       </RacButton>
