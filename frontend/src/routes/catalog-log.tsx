@@ -1,7 +1,12 @@
-// Заглушка: экран делает агент «Журнал» (docs/frontend/screens.md). Агент заменяет этот файл.
 import { createFileRoute } from '@tanstack/react-router';
-import { ScreenStub } from '@/ui/ScreenStub';
+import { LogPage } from '@/features/log/LogPage';
+import { validateLogSearch } from '@/features/log/search';
 
 export const Route = createFileRoute('/catalog-log')({
-  component: () => <ScreenStub title="Журнал справочников" brief="Журнал" />,
+  validateSearch: validateLogSearch,
+  component: CatalogLog,
 });
+
+function CatalogLog() {
+  return <LogPage yearId={null} search={Route.useSearch()} />;
+}
