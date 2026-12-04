@@ -149,17 +149,12 @@ func (t *fakeTable[D]) write(ctx context.Context, id uuid.UUID, d D) error {
 	if !ok {
 		return fmt.Errorf("fake: write of %v outside of a log set", id)
 	}
-	for _, l := range t.logs {
-		if l.LogSetID() == logSetID && l.EntityID() == id {
-			return fmt.Errorf("fake: %v written twice in log set %v", id, logSetID)
-		}
-	}
 	var prev *D
 	if old, ok := t.rows[id]; ok {
 		prev = &old
 	}
 	t.rows[id] = d
-	t.logs = append(t.logs, models.NewLog(logSetID, id, prev, d))
+	t.logs = append(t.logs, models.NewLog(uuid.NewV7(), logSetID, id, prev, d))
 	return nil
 }
 
@@ -674,7 +669,7 @@ func TestFakes_TriggerSemantics(t *testing.T) {
 		}
 		return f.records.SetStates(ctx, map[uuid.UUID]models.RecordData{record.ID(): testRecordData(20)})
 	})
-	if err == nil {
-		t.Fatal("second write of one entity in a log set must fail")
+	if err != nil || len(f.records.logs) != 2 {
+		t.Fatalf("second write of one entity in a log set must add a log: err=%v logs=%d", err, len(f.records.logs))
 	}
 }

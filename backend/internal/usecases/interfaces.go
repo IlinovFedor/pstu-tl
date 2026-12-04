@@ -12,8 +12,8 @@ type Transactor interface {
 	WithTx(ctx context.Context, fn func(ctx context.Context) error) error
 	// WithLogSet выполняет fn в транзакции одной операции. Вставляет logSet, ставит ему actorID текущего
 	// пользователя из ctx и делает его текущим для триггеров (SET LOCAL app.log_set_id). Каждая запись
-	// в таблицы состояния внутри fn получает Log этого LogSet; запись вне WithLogSet и повторная запись
-	// одной сущности в одном LogSet - ошибка. Возвращает сохранённый LogSet.
+	// в таблицы состояния внутри fn получает Log этого LogSet; запись вне WithLogSet - ошибка;
+	// повторная запись одной сущности в одном LogSet даёт ещё один Log. Возвращает сохранённый LogSet.
 	// Внутри WithTx работает в его транзакции через savepoint: ошибка fn откатывает только этот LogSet
 	// и его записи, а следующий WithLogSet в той же транзакции делает текущим свой LogSet
 	WithLogSet(ctx context.Context, logSet *models.LogSet, fn func(ctx context.Context) error) (*models.LogSet, error)
@@ -21,7 +21,7 @@ type Transactor interface {
 
 // LogStore общая часть репозиториев доменов с историей. D - Data домена. Логи пишут триггеры БД
 type LogStore[D any] interface {
-	// GetLogsByLogSet логи домена в одном LogSet
+	// GetLogsByLogSet логи домена в одном LogSet по возрастанию id; у одной сущности их может быть несколько
 	GetLogsByLogSet(ctx context.Context, logSetID uuid.UUID) ([]models.Log[D], error)
 	// GetEntityLogs история сущности по порядку LogSet
 	GetEntityLogs(ctx context.Context, entityID uuid.UUID) ([]models.LogEntry[D], error)
@@ -166,7 +166,8 @@ type FileImportRepository interface {
 	// GetFileImport возвращает models.ErrFileNotFound, если файла нет
 	GetFileImport(ctx context.Context, id uuid.UUID) (*models.FileImport, error)
 	GetFileImportData(ctx context.Context, id uuid.UUID) ([]byte, error)
-	// GetFileImportByHash ищет неудалённый файл импорта в учебном году по хешу разобранных строк.
+	// GetFileImportByHash ищет файл импорта в учебном году по хешу разобранных строк, в том числе удалённый
+	// (UNIQUE(year_id, hash) учитывает удалённые: дубликат надо восстановить, а не импортировать заново).
 	// Возвращает models.ErrFileNotFound, если файл не найден
 	GetFileImportByHash(ctx context.Context, yearID uuid.UUID, hash string) (*models.FileImport, error)
 	GetFileImportsByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileImport, error)

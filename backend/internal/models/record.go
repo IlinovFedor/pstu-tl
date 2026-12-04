@@ -121,7 +121,7 @@ func (c ClassroomRequirements) Has(r ClassroomRequirements) bool {
 type RecordData struct {
 	term         Term
 	disciplineID uuid.UUID
-	groups       []GroupSubgroup
+	groups       []GroupSubgroup       // по groupID
 	students     int                   // кол. студ.
 	recordType   RecordType            // вид занятий
 	hours        int                   // кол-во часов
@@ -133,7 +133,7 @@ type RecordData struct {
 	beforeWeek2  int                   // часов во 2-ю неделю до смены расписания
 	afterWeek1   int                   // часов в 1-ю неделю после смены расписания
 	afterWeek2   int                   // часов во 2-ю неделю после смены расписания
-	teachers     []TeacherHours        // назначения преподавателей, порядок сохраняется
+	teachers     []TeacherHours        // назначения преподавателей, по (teacherID, isExtra)
 	// пользователь вручную отметил запись (например, ошибка в данных УМУ); только в сервисе, в шахматке нет
 	flagged   bool
 	deletedAt *time.Time
@@ -143,7 +143,7 @@ func NewRecordData(term Term, disciplineID uuid.UUID, groups []GroupSubgroup, st
 	return RecordData{
 		term:         term,
 		disciplineID: disciplineID,
-		groups:       slices.Clone(groups),
+		groups:       sortedGroups(groups),
 		students:     students,
 		recordType:   recordType,
 		hours:        hours,
@@ -239,6 +239,25 @@ func (r RecordData) Teachers() []TeacherHours {
 
 func (r *RecordData) SetTeachers(teachers []TeacherHours) {
 	r.teachers = slices.Clone(teachers)
+	slices.SortFunc(r.teachers, func(a, b TeacherHours) int {
+		if c := a.teacherID.Compare(b.teacherID); c != 0 {
+			return c
+		}
+		switch {
+		case a.isExtra == b.isExtra:
+			return 0
+		case !a.isExtra:
+			return -1
+		}
+		return 1
+	})
+}
+
+// sortedGroups копия groups по groupID: порядок групп не значим
+func sortedGroups(groups []GroupSubgroup) []GroupSubgroup {
+	res := slices.Clone(groups)
+	slices.SortFunc(res, func(a, b GroupSubgroup) int { return a.groupID.Compare(b.groupID) })
+	return res
 }
 
 // DistributedHours распределённые часы - сумма часов всех назначений, включая доп. нагрузку

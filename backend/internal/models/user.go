@@ -20,10 +20,13 @@ const (
 	UserRoleProfessor
 	UserRoleSeniorLecturer
 	UserRoleDean
+	// служебный пользователь для операций без человека (seed, data-миграции); без кафедры, ставки
+	// и пароля, через API не назначается
+	UserRoleSystem
 )
 
 func (r UserRole) IsValid() bool {
-	return r >= UserRoleAdmin && r <= UserRoleDean
+	return r >= UserRoleAdmin && r <= UserRoleSystem
 }
 
 // IsTeacher роль - должность преподавателя: только у таких пользователей бывают часы в записях
@@ -39,6 +42,14 @@ func (r UserRole) IsTeacher() bool {
 func (r UserRole) IsAdminOrDispatcher() bool {
 	return r == UserRoleAdmin || r == UserRoleDispatcher
 }
+
+// hasNoDepartment роль без кафедры
+func (r UserRole) hasNoDepartment() bool {
+	return r == UserRoleAdmin || r == UserRoleSystem
+}
+
+// SystemUserID id системного пользователя: actor операций без человека. Вставляет миграция 00010_users
+var SystemUserID = uuid.MustParse("00000000-0000-7000-8000-000000000001")
 
 type TeacherWage float32
 
@@ -58,7 +69,7 @@ type UserData struct {
 	login        string       // уникален без учёта регистра среди всех пользователей, включая удалённых
 	name         string       // ФИО; у пользователей с кафедрой уникально в паре (кафедра, имя)
 	role         UserRole     //
-	departmentID *uuid.UUID   // nil только у admin
+	departmentID *uuid.UUID   // nil только у admin и system
 	wage         *TeacherWage // только у преподавателей
 	deletedAt    *time.Time   // удалённый пользователь не может войти и не считается живым преподавателем
 }
@@ -74,7 +85,7 @@ func NewUserData(login, name string, role UserRole, departmentID *uuid.UUID, wag
 	}
 }
 
-// Validate проверяет сочетание полей: роль, login, непустое имя; кафедра есть у всех, кроме admin;
+// Validate проверяет сочетание полей: роль, login, непустое имя; кафедра есть у всех, кроме admin и system;
 // ставка есть только у преподавателей. Ошибка - ErrBadRequest
 func (u UserData) Validate() error {
 	switch {
@@ -84,9 +95,9 @@ func (u UserData) Validate() error {
 		return fmt.Errorf("%w: login %q must match [a-z0-9._-]+", ErrBadRequest, u.login)
 	case u.name == "":
 		return fmt.Errorf("%w: empty name", ErrBadRequest)
-	case u.role == UserRoleAdmin && u.departmentID != nil:
-		return fmt.Errorf("%w: admin has no department", ErrBadRequest)
-	case u.role != UserRoleAdmin && u.departmentID == nil:
+	case u.role.hasNoDepartment() && u.departmentID != nil:
+		return fmt.Errorf("%w: admin and system have no department", ErrBadRequest)
+	case !u.role.hasNoDepartment() && u.departmentID == nil:
 		return fmt.Errorf("%w: department is required", ErrBadRequest)
 	case u.role.IsTeacher() && u.wage == nil:
 		return fmt.Errorf("%w: wage is required for a teacher", ErrBadRequest)

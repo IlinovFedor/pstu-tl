@@ -82,10 +82,10 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 	fileStored := false
 	var logSet *models.LogSet
 	err = f.transactor.WithTx(ctx, func(ctx context.Context) error {
-		_, errFind := f.fileRepo.GetFileImportByHash(ctx, yearID, file.Hash)
+		existing, errFind := f.fileRepo.GetFileImportByHash(ctx, yearID, file.Hash)
 		switch {
-		case errFind == nil:
-			return models.ErrDuplicateFileData
+		case errFind == nil: // в том числе удалённый: его нужно восстановить
+			return fmt.Errorf("%w: file %v", models.ErrDuplicateFileData, existing.ID())
 		case !errors.Is(errFind, models.ErrFileNotFound):
 			return fmt.Errorf("failed to find file import by hash: %w", errFind)
 		}

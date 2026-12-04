@@ -475,7 +475,7 @@ func TestBuildingAndClassroomServices(t *testing.T) {
 	if len(history) != 4 {
 		t.Fatalf("classroom history: %d entries", len(history))
 	}
-	_, err = e.logSets.Revert(ctx, history[1].ID())
+	_, err = e.logSets.Revert(ctx, history[1].LogSet.ID())
 	must(t, err)
 	got, err := cs.GetClassroom(ctx, c.ID())
 	must(t, err)
