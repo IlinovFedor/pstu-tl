@@ -154,7 +154,7 @@ func TestUser_RevertKeepsHoursOnTeachers(t *testing.T) {
 	_, err = e.records.BatchEdit(ctx, RecordBatch{RecordIDs: []uuid.UUID{r.ID()}, AssignTeacher: ptrTo(back.ID())})
 	must(t, err)
 	history, _ := us.GetHistory(ctx, teacher.ID())
-	if _, err := e.logSets.Revert(ctx, history[len(history)-1].ID()); !errors.Is(err, models.ErrTeacherHasHours) {
+	if _, err := e.logSets.Revert(ctx, history[len(history)-1].LogSet.ID()); !errors.Is(err, models.ErrTeacherHasHours) {
 		t.Fatalf("revert of role change with hours: %v", err)
 	}
 	if got, _ := us.GetUser(ctx, teacher.ID()); !got.IsTeacher() {

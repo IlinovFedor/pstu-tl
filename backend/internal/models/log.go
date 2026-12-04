@@ -6,19 +6,22 @@ import "uuid"
 type LogSetKind int
 
 const (
-	LogSetKindCreate      LogSetKind = iota // создание сущности человеком
-	LogSetKindUpdate                        // правка
-	LogSetKindDelete                        // мягкое удаление
-	LogSetKindRestore                       // восстановление
-	LogSetKindBatchEdit                     // массовая правка
-	LogSetKindImport                        // импорт файла
-	LogSetKindFileDelete                    // удаление файла: откат LogSet его импорта
-	LogSetKindFileRestore                   // восстановление файла: откат LogSet его удаления
-	LogSetKindRevert                        // откат другого LogSet
+	LogSetKindCreate         LogSetKind = iota // создание сущности человеком
+	LogSetKindUpdate                           // правка
+	LogSetKindDelete                           // мягкое удаление
+	LogSetKindRestore                          // восстановление
+	LogSetKindBatchEdit                        // массовая правка
+	LogSetKindImport                           // импорт файла
+	LogSetKindFileDelete                       // удаление файла: откат LogSet его импорта
+	LogSetKindFileRestore                      // восстановление файла: откат LogSet его удаления
+	LogSetKindRevert                           // откат другого LogSet
+	LogSetKindAutofill                         // автозаполнение
+	LogSetKindAutoremove                       // автоудаление
+	LogSetKindPasswordChange                   // смена или сброс паролей; откатить нельзя
 )
 
 // LogSet одна операция. Может затрагивать сущности разных доменов: каждая изменённая сущность
-// получает ровно один Log с этим logSetID. Логи пишут триггеры БД, см. docs/adr/0001
+// получает Log с этим logSetID на каждый SQL-запрос (одна сущность может иметь несколько). Логи пишут триггеры БД, см. docs/adr/0001
 type LogSet struct {
 	id              uuid.UUID  // v7: время и порядок
 	actorID         uuid.UUID  // ставит Transactor.WithLogSet из ctx
@@ -71,17 +74,22 @@ func (i LogSetFeedItem) ChangesCount() int {
 	return i.changesCount
 }
 
-// Log изменение одной сущности в одном LogSet: состояние до и после. Только читается,
+// Log изменение одной сущности одним SQL-запросом в LogSet: состояние до и после. Только читается,
 // пишут триггеры БД. D - Data домена (UserData, RecordData, ...)
 type Log[D any] struct {
+	id       uuid.UUID // v7: порядок логов
 	logSetID uuid.UUID
 	entityID uuid.UUID
 	prev     *D // nil - сущность создана в этом LogSet
 	new      D
 }
 
-func NewLog[D any](logSetID uuid.UUID, entityID uuid.UUID, prev *D, new D) Log[D] {
-	return Log[D]{logSetID: logSetID, entityID: entityID, prev: copyPtr(prev), new: new}
+func NewLog[D any](id uuid.UUID, logSetID uuid.UUID, entityID uuid.UUID, prev *D, new D) Log[D] {
+	return Log[D]{id: id, logSetID: logSetID, entityID: entityID, prev: copyPtr(prev), new: new}
+}
+
+func (l Log[D]) ID() uuid.UUID {
+	return l.id
 }
 
 func (l Log[D]) LogSetID() uuid.UUID {

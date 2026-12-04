@@ -145,7 +145,7 @@ func (f *fakeGroupRepo) GetGroupsByIDs(_ context.Context, ids []uuid.UUID, showD
 
 func (f *fakeFileImportRepo) GetFileImportByHash(_ context.Context, yearID uuid.UUID, hash string) (*models.FileImport, error) {
 	for id, d := range f.rows {
-		if f.years[id] == yearID && d.Hash() == hash && d.DeletedAt() == nil {
+		if f.years[id] == yearID && d.Hash() == hash {
 			return models.NewFileImport(id, yearID, d), nil
 		}
 	}

@@ -17,7 +17,7 @@ import (
 )
 
 // FileImportService загрузка РНК, удаление и восстановление файлов.
-// Импорт, удаление и восстановление в одном году идут под мьютексом года (LogSetService.lockYear) и в одной транзакции
+// Проверка дубля и импорт идут в одной транзакции; пишущие транзакции сериализует Transactor
 type FileImportService struct {
 	transactor          Transactor
 	yearRepo            YearRepository
@@ -76,16 +76,14 @@ func (f *FileImportService) ImportFile(ctx context.Context,
 		}
 	}
 
-	defer f.logSets.lockYear(yearID)()
-
 	fileImport := models.NewFileImport(uuid.NewV7(), yearID, models.NewFileImportData(fileName, file.Hash, opts, nil))
 	fileStored := false
 	var logSet *models.LogSet
 	err = f.transactor.WithTx(ctx, func(ctx context.Context) error {
-		_, errFind := f.fileRepo.GetFileImportByHash(ctx, yearID, file.Hash)
+		existing, errFind := f.fileRepo.GetFileImportByHash(ctx, yearID, file.Hash)
 		switch {
-		case errFind == nil:
-			return models.ErrDuplicateFileData
+		case errFind == nil: // в том числе удалённый: его нужно восстановить
+			return fmt.Errorf("%w: file %v", models.ErrDuplicateFileData, existing.ID())
 		case !errors.Is(errFind, models.ErrFileNotFound):
 			return fmt.Errorf("failed to find file import by hash: %w", errFind)
 		}

@@ -52,8 +52,8 @@ func (s *UserService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.Lo
 // CreateUser создаёт пользователя. Пустой login генерируется из имени (models.LoginBase, первый свободный);
 // пустой password - пользователь без пароля. deletedAt данных игнорируется
 func (s *UserService) CreateUser(ctx context.Context, data models.UserData, password string) (*models.User, error) {
-	if data.Role() == models.UserRoleAdmin {
-		return nil, fmt.Errorf("%w: admin role is not assignable", models.ErrBadRequest)
+	if data.Role() == models.UserRoleAdmin || data.Role() == models.UserRoleSystem {
+		return nil, fmt.Errorf("%w: admin and system roles are not assignable", models.ErrBadRequest)
 	}
 	data.SetDeletedAt(nil)
 	generate := data.Login() == ""
@@ -94,8 +94,8 @@ func (s *UserService) UpdateUser(ctx context.Context, id uuid.UUID, data models.
 	}
 	next, err := changeState(ctx, s.transactor, s.repo, models.LogSetKindUpdate, nil, id, models.ErrUnknownUser,
 		func(cur models.UserData) (models.UserData, error) {
-			if data.Role() == models.UserRoleAdmin && cur.Role() != models.UserRoleAdmin {
-				return cur, fmt.Errorf("%w: admin role is not assignable", models.ErrBadRequest)
+			if (data.Role() == models.UserRoleAdmin || data.Role() == models.UserRoleSystem) && cur.Role() != data.Role() {
+				return cur, fmt.Errorf("%w: admin and system roles are not assignable", models.ErrBadRequest)
 			}
 			if cur.IsTeacher() && !data.IsTeacher() {
 				withHours, err := s.recordsRepo.GetUsersWithHours(ctx, []uuid.UUID{id})
@@ -182,8 +182,8 @@ func (s *UserService) ResetPasswords(ctx context.Context, ids []uuid.UUID) ([]Is
 			return nil, fmt.Errorf("%w: %v", models.ErrUnknownUser, id)
 		case user.DeletedAt() != nil:
 			return nil, fmt.Errorf("%w: user %v is deleted", models.ErrBadRequest, id)
-		case user.Role() == models.UserRoleAdmin:
-			return nil, fmt.Errorf("%w: admin password is not reset here", models.ErrBadRequest)
+		case user.Role() == models.UserRoleAdmin || user.Role() == models.UserRoleSystem:
+			return nil, fmt.Errorf("%w: admin and system passwords are not reset here", models.ErrBadRequest)
 		}
 		password := temporaryPassword()
 		hash, err := s.hash(password)

@@ -22,3 +22,4 @@ enum:
   - revert
   - autofill
   - autoremove
+  - passwordChange
