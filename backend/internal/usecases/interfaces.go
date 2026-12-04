@@ -49,6 +49,7 @@ type CalculationRepository interface {
 	GetCalculationsOverall(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
 	GetCalculationsIncomplete(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
 
+	// GetCalculationsTeacher калькуляция преподавателя (пользователя с ролью-должностью)
 	GetCalculationsTeacher(ctx context.Context, yearID uuid.UUID, id uuid.UUID) (models.Calculation, error)
 }
 
@@ -189,22 +190,9 @@ type RecordsRepository interface {
 	GetRecord(ctx context.Context, id uuid.UUID) (*models.Record, error)
 	// InsertRecords вставляет новые записи
 	InsertRecords(ctx context.Context, records []*models.Record) error
-}
-
-// TeacherRepository интерфейс для работы с преподавателями
-type TeacherRepository interface {
-	LogStore[models.TeacherData]
-	InsertTeacher(ctx context.Context, teacher *models.Teacher) error
-	// UpsertTeachers ищет преподавателей по ключу (кафедра, имя), отсутствующих создаёт. Результаты в порядке входных
-	// данных. Варианты одного ключа в пачке дают одну сущность. Найденные живые не меняются (должность из файла
-	// не перезаписывает должность в БД), найденные удалённые восстанавливаются (только deletedAt), лог пишется
-	// для созданных и восстановленных (ADR 0002)
-	UpsertTeachers(ctx context.Context, teachers []*models.Teacher) ([]models.Teacher, error)
-	// GetTeacher возвращает models.ErrTeacherNotFound, если преподавателя нет
-	GetTeacher(ctx context.Context, id uuid.UUID) (*models.Teacher, error)
-	GetTeachers(ctx context.Context, showDeleted bool) ([]models.Teacher, error)
-	GetTeachersByIDs(ctx context.Context, ids []uuid.UUID, showDeleted bool) ([]models.Teacher, error)
-	GetTeachersByYear(ctx context.Context, yearID uuid.UUID) ([]models.Teacher, error)
+	// GetUsersWithHours те из userIDs, у кого есть часы хотя бы в одной записи любого года, включая
+	// удалённые записи и записи удалённых годов
+	GetUsersWithHours(ctx context.Context, userIDs []uuid.UUID) ([]uuid.UUID, error)
 }
 
 // YearRepository интерфейс для работы с учебными годами
@@ -216,16 +204,40 @@ type YearRepository interface {
 	GetYears(ctx context.Context, showDeleted bool) ([]models.Year, error)
 }
 
-// UserRepository интерфейс для работы с пользователями. Хеш пароля в лог не попадает
+// UserFilter отбор пользователей для списка
+type UserFilter struct {
+	ShowDeleted  bool
+	TeachersOnly bool  // только роли-должности
+	HasPassword  *bool // nil - все; иначе только с паролем или только без него
+}
+
+// UserRepository интерфейс для работы с пользователями, в том числе преподавателями (docs/adr/0003).
+// Хеш пароля в лог не попадает. Уникальны login (без учёта регистра) и пара (кафедра, имя) у пользователей
+// с кафедрой, среди всех строк, включая удалённые
 type UserRepository interface {
 	LogStore[models.UserData]
+	// InsertUser возвращает models.ErrDuplicateLogin, если login занят
 	InsertUser(ctx context.Context, user *models.User) error
-	// GetUser возвращает models.ErrUnknownUser, если пользователя нет
+	// UpsertTeachers ищет пользователей по ключу (кафедра, имя), отсутствующих создаёт с login, который выбрал
+	// вызывающий, и без пароля. Результаты в порядке входных данных. Варианты одного ключа в пачке дают одну
+	// сущность. Найденные живые не меняются (должность из файла не перезаписывает роль в БД), найденные удалённые
+	// восстанавливаются (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002). Найденный
+	// пользователь может оказаться не преподавателем: это проверяет импорт
+	UpsertTeachers(ctx context.Context, teachers []*models.User) ([]models.User, error)
+	// GetUser возвращает models.ErrUnknownUser, если пользователя нет; удалённые возвращаются
 	GetUser(ctx context.Context, id uuid.UUID) (*models.User, error)
-	GetUserByName(ctx context.Context, name string) (*models.User, error)
-	GetUsers(ctx context.Context, showDeleted bool) ([]models.User, error)
-	// ChangePassword меняет только хеш пароля: триггер не срабатывает, LogSet не нужен
-	ChangePassword(ctx context.Context, id uuid.UUID, passwordHash string) error
+	// GetUserByLogin ищет без учёта регистра; models.ErrUnknownUser, если пользователя нет
+	GetUserByLogin(ctx context.Context, login string) (*models.User, error)
+	GetUsers(ctx context.Context, filter UserFilter) ([]models.User, error)
+	// GetUsersByIDs пользователи с этими id, удалённые тоже; несуществующих в результате нет
+	GetUsersByIDs(ctx context.Context, ids []uuid.UUID) ([]models.User, error)
+	// GetTeachersByYear живые преподаватели и удалённые, у которых есть часы в живых записях года
+	GetTeachersByYear(ctx context.Context, yearID uuid.UUID) ([]models.User, error)
+	// GetTakenLogins занятые login из семейства base: сам base и base с числом на конце (base2, base3, ...),
+	// без учёта регистра, удалённые пользователи тоже
+	GetTakenLogins(ctx context.Context, base string) ([]string, error)
+	// SetPasswordHashes меняет только хеши паролей: триггер не срабатывает, LogSet не нужен
+	SetPasswordHashes(ctx context.Context, hashes map[uuid.UUID]string) error
 }
 
 type FileStorage interface {

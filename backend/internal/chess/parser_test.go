@@ -161,11 +161,11 @@ func TestParse_Catalogs(t *testing.T) {
 	}
 	// все кафедры, декан тоже, без вакансий
 	teachers := []Teacher{
-		{"АТ", "Иванов И. И.", models.TeacherJobAssistant},
-		{"АТ", "Петров П. П.", models.TeacherJobDean},
-		{"ТЕСТ", "Сидоров С. С.", models.TeacherJobAssociateProfessor},
-		{"ТЕСТ", "Кузнецов К. К.", models.TeacherJobDepartmentHead},
-		{"ТЕСТ", "Смирнов А. Б.", models.TeacherJobSeniorLecturer},
+		{"АТ", "Иванов И. И.", models.UserRoleAssistant},
+		{"АТ", "Петров П. П.", models.UserRoleDean},
+		{"ТЕСТ", "Сидоров С. С.", models.UserRoleAssociateProfessor},
+		{"ТЕСТ", "Кузнецов К. К.", models.UserRoleDepartmentHead},
+		{"ТЕСТ", "Смирнов А. Б.", models.UserRoleSeniorLecturer},
 	}
 	if !reflect.DeepEqual(file.Teachers, teachers) {
 		t.Fatalf("teachers: %+v", file.Teachers)

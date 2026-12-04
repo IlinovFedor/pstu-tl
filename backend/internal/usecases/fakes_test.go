@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -252,40 +253,121 @@ func (f *fakeYearRepo) seed(name int) uuid.UUID {
 
 // --- Справочники ---
 
-type teacherRepoStub struct{ TeacherRepository }
+type userRepoStub struct{ UserRepository }
 
-type fakeTeacherRepo struct {
-	teacherRepoStub
-	*fakeTable[models.TeacherData]
+// fakeUserRepo пользователи: login уникален среди всех, как уникальный индекс
+type fakeUserRepo struct {
+	userRepoStub
+	*fakeTable[models.UserData]
+	hashes map[uuid.UUID]string
 }
 
-func (f *fakeTeacherRepo) InsertTeacher(ctx context.Context, t *models.Teacher) error {
-	return f.insert(ctx, t.ID(), t.Data())
+func (f *fakeUserRepo) snapshot() func() {
+	restore, hashes := f.fakeTable.snapshot(), maps.Clone(f.hashes)
+	return func() { restore(); f.hashes = hashes }
 }
 
-func (f *fakeTeacherRepo) GetTeachersByIDs(_ context.Context, ids []uuid.UUID, _ bool) ([]models.Teacher, error) {
-	var res []models.Teacher
+func (f *fakeUserRepo) loginTaken(id uuid.UUID, login string) bool {
+	for other, d := range f.rows {
+		if other != id && d.Login() == login {
+			return true
+		}
+	}
+	return false
+}
+
+func (f *fakeUserRepo) InsertUser(ctx context.Context, u *models.User) error {
+	if f.loginTaken(u.ID(), u.Login()) {
+		return models.ErrDuplicateLogin
+	}
+	if err := f.insert(ctx, u.ID(), u.Data()); err != nil {
+		return err
+	}
+	f.hashes[u.ID()] = u.PasswordHash()
+	return nil
+}
+
+func (f *fakeUserRepo) SetStates(ctx context.Context, states map[uuid.UUID]models.UserData) error {
+	for id, d := range states {
+		if f.loginTaken(id, d.Login()) {
+			return models.ErrDuplicateLogin
+		}
+	}
+	return f.fakeTable.SetStates(ctx, states)
+}
+
+func (f *fakeUserRepo) GetUser(_ context.Context, id uuid.UUID) (*models.User, error) {
+	d, err := f.get(id)
+	if err != nil {
+		return nil, err
+	}
+	return models.NewUser(id, d, f.hashes[id]), nil
+}
+
+func (f *fakeUserRepo) GetUsersByIDs(_ context.Context, ids []uuid.UUID) ([]models.User, error) {
+	var res []models.User
 	for _, id := range ids {
 		if d, ok := f.rows[id]; ok {
-			res = append(res, *models.NewTeacher(id, d))
+			res = append(res, *models.NewUser(id, d, f.hashes[id]))
 		}
 	}
 	return res, nil
 }
 
-// seed преподаватель без LogSet, как будто он уже был
-func (f *fakeTeacherRepo) seed() uuid.UUID {
+func (f *fakeUserRepo) GetUsers(_ context.Context, filter UserFilter) ([]models.User, error) {
+	var res []models.User
+	for id, d := range f.rows {
+		u := models.NewUser(id, d, f.hashes[id])
+		if (!filter.ShowDeleted && d.DeletedAt() != nil) || (filter.TeachersOnly && !d.IsTeacher()) ||
+			(filter.HasPassword != nil && u.HasPassword() != *filter.HasPassword) {
+			continue
+		}
+		res = append(res, *u)
+	}
+	return sortByID(res), nil
+}
+
+func (f *fakeUserRepo) GetTakenLogins(_ context.Context, base string) ([]string, error) {
+	var res []string
+	for _, d := range f.rows {
+		if rest, ok := strings.CutPrefix(d.Login(), base); ok && strings.Trim(rest, "0123456789") == "" {
+			res = append(res, d.Login())
+		}
+	}
+	return res, nil
+}
+
+func (f *fakeUserRepo) SetPasswordHashes(_ context.Context, hashes map[uuid.UUID]string) error {
+	for id := range hashes {
+		if _, ok := f.rows[id]; !ok {
+			return models.ErrUnknownUser
+		}
+	}
+	maps.Copy(f.hashes, hashes)
+	return nil
+}
+
+// seed пользователь без LogSet, как будто он уже был; login по id, чтобы не совпадали
+func (f *fakeUserRepo) seed(role models.UserRole) uuid.UUID {
 	id := uuid.NewV7()
-	f.rows[id] = models.NewTeacherData("преподаватель", uuid.NewV7(), models.TeacherJobAssistant, models.WageFull, nil)
+	var wage *models.TeacherWage
+	if role.IsTeacher() {
+		wage = ptrTo(models.WageFull)
+	}
+	f.rows[id] = models.NewUserData("u"+strings.ReplaceAll(id.String(), "-", ""), "пользователь", role, ptrTo(uuid.NewV7()), wage, nil)
 	return id
 }
 
-func (f *fakeTeacherRepo) GetTeacher(_ context.Context, id uuid.UUID) (*models.Teacher, error) {
-	d, err := f.get(id)
-	if err != nil {
-		return nil, err
-	}
-	return models.NewTeacher(id, d), nil
+// seedTeacher ассистент без LogSet
+func (f *fakeUserRepo) seedTeacher() uuid.UUID {
+	return f.seed(models.UserRoleAssistant)
+}
+
+// fakeHasher «хеш» - пароль с префиксом
+type fakeHasher struct{}
+
+func (fakeHasher) Hash(password string) (string, error) {
+	return "hash:" + password, nil
 }
 
 type departmentRepoStub struct{ DepartmentRepository }
@@ -476,6 +558,18 @@ func (f *fakeRecordsRepo) InsertRecords(ctx context.Context, records []*models.R
 	return nil
 }
 
+func (f *fakeRecordsRepo) GetUsersWithHours(_ context.Context, userIDs []uuid.UUID) ([]uuid.UUID, error) {
+	var res []uuid.UUID
+	for _, d := range f.rows {
+		for _, t := range d.Teachers() {
+			if slices.Contains(userIDs, t.TeacherID()) && !slices.Contains(res, t.TeacherID()) {
+				res = append(res, t.TeacherID())
+			}
+		}
+	}
+	return res, nil
+}
+
 // --- Набор фейков ---
 
 // fakes все фейки, связанные одной транзакцией
@@ -490,8 +584,7 @@ type fakes struct {
 	disciplines     *fakeTable[models.DisciplineData]
 	specializations *fakeTable[models.SpecializationData]
 	groups          *fakeGroupRepo
-	teachers        *fakeTeacherRepo
-	users           *fakeTable[models.UserData]
+	users           *fakeUserRepo
 	records         *fakeRecordsRepo
 	fileImports     *fakeFileImportRepo
 	fileExports     *fakeTable[models.FileExportData]
@@ -511,8 +604,7 @@ func newFakes() *fakes {
 		disciplines:     newFakeTable[models.DisciplineData](sets, models.ErrUnknownDiscipline),
 		specializations: newFakeTable[models.SpecializationData](sets, models.ErrUnknownSpecialization),
 		groups:          &fakeGroupRepo{fakeTable: newFakeTable[models.GroupData](sets, models.ErrUnknownGroup)},
-		teachers:        &fakeTeacherRepo{fakeTable: newFakeTable[models.TeacherData](sets, models.ErrTeacherNotFound)},
-		users:           newFakeTable[models.UserData](sets, models.ErrUnknownUser),
+		users:           &fakeUserRepo{fakeTable: newFakeTable[models.UserData](sets, models.ErrUnknownUser), hashes: map[uuid.UUID]string{}},
 		records:         records,
 		fileImports:     &fakeFileImportRepo{fakeTable: newFakeTable[models.FileImportData](sets, models.ErrFileNotFound), years: map[uuid.UUID]uuid.UUID{}},
 		fileExports:     newFakeTable[models.FileExportData](sets, models.ErrFileNotFound),
@@ -522,14 +614,14 @@ func newFakes() *fakes {
 		return logCountIn(f.years.fakeTable, id) + logCountIn(f.faculties.fakeTable, id) +
 			logCountIn(f.departments.fakeTable, id) + logCountIn(f.disciplines, id) +
 			logCountIn(f.specializations, id) + logCountIn(f.groups.fakeTable, id) +
-			logCountIn(f.teachers.fakeTable, id) + logCountIn(f.users, id) +
+			logCountIn(f.users.fakeTable, id) +
 			logCountIn(f.records.fakeTable, id) +
 			logCountIn(f.fileImports.fakeTable, id) + logCountIn(f.fileExports, id) +
 			logCountIn(f.fileReports, id) + logCountIn(f.buildings.fakeTable, id) +
 			logCountIn(f.classrooms.fakeTable, id)
 	}
 	f.tx = &fakeTransactor{logSets: sets, repos: []txRepo{
-		sets, f.years, f.faculties, f.departments, f.disciplines, f.specializations, f.groups, f.teachers,
+		sets, f.years, f.faculties, f.departments, f.disciplines, f.specializations, f.groups,
 		f.users, f.records, f.fileImports, f.fileExports, f.fileReports, f.buildings, f.classrooms,
 	}}
 	return f
@@ -544,7 +636,6 @@ func (f *fakes) logSetService() *LogSetService {
 		Disciplines:     f.disciplines,
 		Specializations: f.specializations,
 		Groups:          f.groups,
-		Teachers:        f.teachers,
 		Years:           f.years,
 		Users:           f.users,
 		Records:         f.records,

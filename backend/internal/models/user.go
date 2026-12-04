@@ -1,37 +1,117 @@
 package models
 
 import (
+	"fmt"
 	"time"
 	"uuid"
 )
 
+// UserRole роль пользователя: служебная (admin), диспетчер расписания или должность преподавателя.
+// Преподаватель - пользователь с ролью-должностью (IsTeacher), см. docs/adr/0003
 type UserRole int
 
+// Нулевое значение - не роль: незаполненная роль не проходит Validate
 const (
-	UserRoleTeacher UserRole = iota
-	UserRoleEditor
-	UserRoleAdmin
+	UserRoleAdmin      UserRole = iota + 1 // служебная, только seed; без кафедры и ставки
+	UserRoleDispatcher                     // диспетчер расписания; кафедра есть, ставки нет
+	UserRoleAssistant
+	UserRoleAssociateProfessor
+	UserRoleDepartmentHead
+	UserRoleProfessor
+	UserRoleSeniorLecturer
+	UserRoleDean
 )
 
-func (u UserRole) IsAdminOrEditor() bool {
-	return u == UserRoleAdmin || u == UserRoleEditor
+func (r UserRole) IsValid() bool {
+	return r >= UserRoleAdmin && r <= UserRoleDean
+}
+
+// IsTeacher роль - должность преподавателя: только у таких пользователей бывают часы в записях
+func (r UserRole) IsTeacher() bool {
+	switch r {
+	case UserRoleAssistant, UserRoleAssociateProfessor, UserRoleDepartmentHead,
+		UserRoleProfessor, UserRoleSeniorLecturer, UserRoleDean:
+		return true
+	}
+	return false
+}
+
+func (r UserRole) IsAdminOrDispatcher() bool {
+	return r == UserRoleAdmin || r == UserRoleDispatcher
+}
+
+type TeacherWage float32
+
+const (
+	WageQuarter TeacherWage = 0.25
+	WageHalf    TeacherWage = 0.5
+	WageFull    TeacherWage = 1.0
+)
+
+func (w TeacherWage) IsValid() bool {
+	return w == WageQuarter || w == WageHalf || w == WageFull
 }
 
 // UserData состояние пользователя, которое попадает в лог. Хеша пароля здесь нет:
 // его смена лог не пишет, а откат не возвращает старый пароль
 type UserData struct {
-	name                string
-	role                UserRole
-	associatedTeacherID *uuid.UUID
-	deletedAt           *time.Time // удалённый пользователь не может войти
+	login        string       // уникален без учёта регистра среди всех пользователей, включая удалённых
+	name         string       // ФИО; у пользователей с кафедрой уникально в паре (кафедра, имя)
+	role         UserRole     //
+	departmentID *uuid.UUID   // nil только у admin
+	wage         *TeacherWage // только у преподавателей
+	deletedAt    *time.Time   // удалённый пользователь не может войти и не считается живым преподавателем
 }
 
-func NewUserData(name string, role UserRole, associatedTeacherID *uuid.UUID, deletedAt *time.Time) UserData {
-	return UserData{name: normalizeName(name), role: role, associatedTeacherID: copyPtr(associatedTeacherID), deletedAt: copyPtr(deletedAt)}
+func NewUserData(login, name string, role UserRole, departmentID *uuid.UUID, wage *TeacherWage, deletedAt *time.Time) UserData {
+	return UserData{
+		login:        normalizeLogin(login),
+		name:         normalizeName(name),
+		role:         role,
+		departmentID: copyPtr(departmentID),
+		wage:         copyPtr(wage),
+		deletedAt:    copyPtr(deletedAt),
+	}
+}
+
+// Validate проверяет сочетание полей: роль, login, непустое имя; кафедра есть у всех, кроме admin;
+// ставка есть только у преподавателей. Ошибка - ErrBadRequest
+func (u UserData) Validate() error {
+	switch {
+	case !u.role.IsValid():
+		return fmt.Errorf("%w: unknown role %d", ErrBadRequest, u.role)
+	case !ValidLogin(u.login):
+		return fmt.Errorf("%w: login %q must match [a-z0-9._-]+", ErrBadRequest, u.login)
+	case u.name == "":
+		return fmt.Errorf("%w: empty name", ErrBadRequest)
+	case u.role == UserRoleAdmin && u.departmentID != nil:
+		return fmt.Errorf("%w: admin has no department", ErrBadRequest)
+	case u.role != UserRoleAdmin && u.departmentID == nil:
+		return fmt.Errorf("%w: department is required", ErrBadRequest)
+	case u.role.IsTeacher() && u.wage == nil:
+		return fmt.Errorf("%w: wage is required for a teacher", ErrBadRequest)
+	case !u.role.IsTeacher() && u.wage != nil:
+		return fmt.Errorf("%w: only a teacher has a wage", ErrBadRequest)
+	case u.wage != nil && !u.wage.IsValid():
+		return fmt.Errorf("%w: unknown wage %v", ErrBadRequest, *u.wage)
+	}
+	return nil
+}
+
+func (u UserData) Login() string {
+	return u.login
+}
+
+func (u *UserData) SetLogin(login string) {
+	u.login = normalizeLogin(login)
 }
 
 func (u UserData) Name() string {
 	return u.name
+}
+
+func (u *UserData) SetName(name string) {
+	u.name = normalizeName(name)
 }
 
 func (u UserData) Role() UserRole {
@@ -42,12 +122,25 @@ func (u *UserData) SetRole(role UserRole) {
 	u.role = role
 }
 
-func (u UserData) AssociatedTeacherID() *uuid.UUID {
-	return copyPtr(u.associatedTeacherID)
+// IsTeacher пользователь - преподаватель (роль-должность), удалённый тоже
+func (u UserData) IsTeacher() bool {
+	return u.role.IsTeacher()
 }
 
-func (u *UserData) SetAssociatedTeacherID(associatedTeacherID *uuid.UUID) {
-	u.associatedTeacherID = copyPtr(associatedTeacherID)
+func (u UserData) DepartmentID() *uuid.UUID {
+	return copyPtr(u.departmentID)
+}
+
+func (u *UserData) SetDepartmentID(departmentID *uuid.UUID) {
+	u.departmentID = copyPtr(departmentID)
+}
+
+func (u UserData) Wage() *TeacherWage {
+	return copyPtr(u.wage)
+}
+
+func (u *UserData) SetWage(wage *TeacherWage) {
+	u.wage = copyPtr(wage)
 }
 
 func (u UserData) DeletedAt() *time.Time {
@@ -61,7 +154,7 @@ func (u *UserData) SetDeletedAt(deletedAt *time.Time) {
 type User struct {
 	id uuid.UUID
 	UserData
-	passwordHash string
+	passwordHash string // пусто - пароля нет, войти нельзя
 }
 
 func NewUser(id uuid.UUID, data UserData, passwordHash string) *User {
@@ -82,6 +175,10 @@ func (u *User) SetData(data UserData) {
 
 func (u User) PasswordHash() string {
 	return u.passwordHash
+}
+
+func (u User) HasPassword() bool {
+	return u.passwordHash != ""
 }
 
 func (u *User) SetPasswordHash(passwordHash string) {
