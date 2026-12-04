@@ -1,0 +1,170 @@
+// Package repository реализация репозиториев usecases на PostgreSQL (pgx + sqlc).
+//
+// Запросы лежат в queries/<домен>.sql, код по ним генерирует sqlc в sqlcgen (`sqlc generate` из backend).
+// Пачки передаются одним statement'ом: массивы-параметры через unnest, если все колонки NOT NULL, иначе
+// jsonb-массив строк через jsonb_populate_recordset. Новые записи вставляются COPY. ON CONFLICT на таблицах
+// с логом запрещён: BEFORE INSERT триггер лога срабатывает до проверки конфликта и оставляет лог несуществующей
+// сущности; вместо него WHERE NOT EXISTS, гонок нет под мьютексом записи (см. DB.WithTx). Запросы, которые
+// sqlc не разбирает (MERGE), написаны в Go константами
+package repository
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/IlinovFedor/pstu-tl/internal/models"
+	"github.com/IlinovFedor/pstu-tl/internal/repository/sqlcgen"
+)
+
+// conn соединение или транзакция: всё, что нужно sqlc и пачкам pgx
+type conn interface {
+	sqlcgen.DBTX
+	SendBatch(ctx context.Context, b *pgx.Batch) pgx.BatchResults
+	CopyFrom(ctx context.Context, table pgx.Identifier, columns []string, src pgx.CopyFromSource) (int64, error)
+}
+
+// DB пул соединений и Transactor. Пишущие транзакции идут по одной: внешний WithTx/WithLogSet держит
+// mu от BEGIN до COMMIT/ROLLBACK (ADR 0004). Чтение вне транзакции идёт в пул без мьютекса
+type DB struct {
+	pool *pgxpool.Pool
+	mu   sync.Mutex
+}
+
+func NewDB(pool *pgxpool.Pool) *DB {
+	return &DB{pool: pool}
+}
+
+type txKey struct{}
+
+// txState транзакция в ctx и текущий LogSet в ней
+type txState struct {
+	tx       pgx.Tx
+	logSetID string // текущее app.log_set_id; пусто - вне LogSet
+}
+
+func txFrom(ctx context.Context) *txState {
+	st, _ := ctx.Value(txKey{}).(*txState)
+	return st
+}
+
+// conn транзакция из ctx, иначе пул
+func (d *DB) conn(ctx context.Context) conn {
+	if st := txFrom(ctx); st != nil {
+		return st.tx
+	}
+	return d.pool
+}
+
+// q запросы sqlc в транзакции из ctx или в пуле
+func (d *DB) q(ctx context.Context) *sqlcgen.Queries {
+	return sqlcgen.New(d.conn(ctx))
+}
+
+// WithTx выполняет fn в транзакции. Внутри другой транзакции работает через savepoint и мьютекс не берёт
+func (d *DB) WithTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	return d.inTx(ctx, func(ctx context.Context, _ *txState) error { return fn(ctx) })
+}
+
+// WithLogSet см. usecases.Transactor. actorID берётся из ctx (models.ActorFrom)
+func (d *DB) WithLogSet(ctx context.Context, logSet *models.LogSet, fn func(ctx context.Context) error) (*models.LogSet, error) {
+	stored := models.NewLogSet(logSet.ID(), models.ActorFrom(ctx), logSet.Kind(), logSet.YearID(), logSet.RevertsLogSetID())
+	kind, err := logSetKinds.pg(stored.Kind())
+	if err != nil {
+		return nil, err
+	}
+	err = d.inTx(ctx, func(ctx context.Context, st *txState) error {
+		if err := sqlcgen.New(st.tx).InsertLogSet(ctx, sqlcgen.InsertLogSetParams{
+			ID:              stored.ID(),
+			ActorID:         stored.ActorID(),
+			Kind:            kind,
+			YearID:          stored.YearID(),
+			RevertsLogSetID: stored.RevertsLogSetID(),
+		}); err != nil {
+			return fmt.Errorf("insert log set: %w", err)
+		}
+		prev := st.logSetID
+		if err := setLogSetID(ctx, st, stored.ID().String()); err != nil {
+			return err
+		}
+		if err := fn(ctx); err != nil {
+			return err
+		}
+		// внешний LogSet снова текущий; при ошибке это сделает откат savepoint'а
+		return setLogSetID(ctx, st, prev)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return stored, nil
+}
+
+func setLogSetID(ctx context.Context, st *txState, id string) error {
+	if _, err := st.tx.Exec(ctx, "SELECT set_config('app.log_set_id', $1, true)", id); err != nil {
+		return fmt.Errorf("set app.log_set_id: %w", err)
+	}
+	st.logSetID = id
+	return nil
+}
+
+// inTx внешняя транзакция под мьютексом или savepoint во вложенной. fn получает ctx с новым txState
+func (d *DB) inTx(ctx context.Context, fn func(ctx context.Context, st *txState) error) (err error) {
+	parent := txFrom(ctx)
+	var tx pgx.Tx
+	if parent != nil {
+		tx, err = parent.tx.Begin(ctx)
+	} else {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		tx, err = d.pool.Begin(ctx)
+	}
+	if err != nil {
+		return fmt.Errorf("begin: %w", err)
+	}
+	st := &txState{tx: tx}
+	if parent != nil {
+		st.logSetID = parent.logSetID
+	}
+	defer func() {
+		if p := recover(); p != nil {
+			_ = tx.Rollback(context.WithoutCancel(ctx))
+			panic(p)
+		}
+		if err != nil {
+			_ = tx.Rollback(context.WithoutCancel(ctx))
+		}
+	}()
+	if err = fn(context.WithValue(ctx, txKey{}, st), st); err != nil {
+		return err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+	return nil
+}
+
+// mapErr переводит нарушение уникальности в ошибку домена: login пользователя - ErrDuplicateLogin,
+// остальные уникальные ключи - ErrDuplicateName. Прочие ошибки возвращаются как есть
+func mapErr(err error) error {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
+		return err
+	}
+	if pgErr.ConstraintName == "users_login_key" {
+		return fmt.Errorf("%w: %s", models.ErrDuplicateLogin, pgErr.Detail)
+	}
+	return fmt.Errorf("%w: %s: %s", models.ErrDuplicateName, pgErr.TableName, pgErr.Detail)
+}
+
+// notFound переводит pgx.ErrNoRows в ошибку домена
+func notFound(err error, domainErr error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domainErr
+	}
+	return err
+}

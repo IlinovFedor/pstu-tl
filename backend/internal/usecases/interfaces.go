@@ -30,7 +30,8 @@ type LogStore[D any] interface {
 	GetEntityLogs(ctx context.Context, entityID uuid.UUID) ([]models.LogEntry[D], error)
 	// GetStates текущее состояние сущностей, удалённых тоже. Несуществующих в результате нет
 	GetStates(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]D, error)
-	// SetStates заменяет состояние существующих сущностей
+	// SetStates заменяет состояние существующих сущностей. Занятое имя или ключ - models.ErrDuplicateName
+	// (login пользователя - models.ErrDuplicateLogin)
 	SetStates(ctx context.Context, states map[uuid.UUID]D) error
 }
 
@@ -38,8 +39,8 @@ type LogStore[D any] interface {
 type LogSetRepository interface {
 	// GetLogSet возвращает models.ErrUnknownLogSet, если операции нет
 	GetLogSet(ctx context.Context, id uuid.UUID) (*models.LogSet, error)
-	// GetLogSetsByYear лента операций от новых к старым (по убыванию id) с числом логов каждой во всех
-	// доменах; yearID nil - правки справочников
+	// GetLogSetsByYear лента операций от новых к старым (по убыванию id) с числом изменённых сущностей
+	// каждой во всех доменах (несколько логов одной сущности считаются за одну); yearID nil - правки справочников
 	GetLogSetsByYear(ctx context.Context, yearID *uuid.UUID) ([]models.LogSetFeedItem, error)
 }
 
@@ -59,6 +60,7 @@ type CalculationRepository interface {
 // DisciplineRepository интерфейс для работы с дисциплинами
 type DisciplineRepository interface {
 	LogStore[models.DisciplineData]
+	// InsertDiscipline возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
 	InsertDiscipline(ctx context.Context, discipline *models.Discipline) error
 	// UpsertDisciplines ищет дисциплины по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
@@ -74,6 +76,7 @@ type DisciplineRepository interface {
 // SpecializationRepository интерфейс для работы со специальностями
 type SpecializationRepository interface {
 	LogStore[models.SpecializationData]
+	// InsertSpecialization возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
 	InsertSpecialization(ctx context.Context, specialization *models.Specialization) error
 	// UpsertSpecializations ищет специальности по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
@@ -89,6 +92,7 @@ type SpecializationRepository interface {
 // FacultyRepository интерфейс для работы с факультетами
 type FacultyRepository interface {
 	LogStore[models.FacultyData]
+	// InsertFaculty возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
 	InsertFaculty(ctx context.Context, faculty *models.Faculty) error
 	// UpsertFaculties ищет факультеты по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
@@ -102,6 +106,7 @@ type FacultyRepository interface {
 // DepartmentRepository интерфейс для работы с кафедрами (аспирантура)
 type DepartmentRepository interface {
 	LogStore[models.DepartmentData]
+	// InsertDepartment возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
 	InsertDepartment(ctx context.Context, department *models.Department) error
 	// UpsertDepartments ищет кафедры по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
@@ -115,6 +120,7 @@ type DepartmentRepository interface {
 // BuildingRepository интерфейс для работы с корпусами
 type BuildingRepository interface {
 	LogStore[models.BuildingData]
+	// InsertBuilding возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
 	InsertBuilding(ctx context.Context, building *models.Building) error
 	// UpsertBuildings ищет корпуса по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
@@ -128,6 +134,7 @@ type BuildingRepository interface {
 // ClassroomRepository интерфейс для работы с аудиториями
 type ClassroomRepository interface {
 	LogStore[models.ClassroomData]
+	// InsertClassroom возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
 	InsertClassroom(ctx context.Context, classroom *models.Classroom) error
 	// UpsertClassrooms ищет аудитории по ключу (корпус, имя), отсутствующие создаёт. Результаты в порядке входных данных.
 	// Варианты одного ключа в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые
@@ -141,6 +148,7 @@ type ClassroomRepository interface {
 // GroupRepository интерфейс работы с группами студентов и аспирантов
 type GroupRepository interface {
 	LogStore[models.GroupData]
+	// InsertGroup возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
 	InsertGroup(ctx context.Context, group *models.Group) error
 	// UpsertGroups ищет группы по ключу, отсутствующие создаёт. Ключ студентов: (факультет, специальность,
 	// год, номер, тип), аспирантов: (программа, кафедра, СНР, год набора). Результаты в порядке входных данных. Варианты
@@ -220,7 +228,8 @@ type UserFilter struct {
 // с кафедрой, среди всех строк, включая удалённые
 type UserRepository interface {
 	LogStore[models.UserData]
-	// InsertUser возвращает models.ErrDuplicateLogin, если login занят
+	// InsertUser возвращает models.ErrDuplicateLogin, если login занят, и models.ErrDuplicateName, если занята
+	// пара (кафедра, имя)
 	InsertUser(ctx context.Context, user *models.User) error
 	// UpsertTeachers ищет пользователей по ключу (кафедра, имя), отсутствующих создаёт с login, который выбрал
 	// вызывающий, и без пароля. Результаты в порядке входных данных. Варианты одного ключа в пачке дают одну
