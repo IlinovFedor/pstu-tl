@@ -152,64 +152,6 @@ func AllGroupTypeValues() []GroupType {
 	}
 }
 
-type ImportMode string
-
-const (
-	ImportModeReplace   ImportMode = "replace"
-	ImportModeIncrement ImportMode = "increment"
-)
-
-func (e *ImportMode) Scan(src interface{}) error {
-	switch s := src.(type) {
-	case []byte:
-		*e = ImportMode(s)
-	case string:
-		*e = ImportMode(s)
-	default:
-		return fmt.Errorf("unsupported scan type for ImportMode: %T", src)
-	}
-	return nil
-}
-
-type NullImportMode struct {
-	ImportMode ImportMode `json:"import_mode"`
-	Valid      bool       `json:"valid"` // Valid is true if ImportMode is not NULL
-}
-
-// Scan implements the Scanner interface.
-func (ns *NullImportMode) Scan(value interface{}) error {
-	if value == nil {
-		ns.ImportMode, ns.Valid = "", false
-		return nil
-	}
-	ns.Valid = true
-	return ns.ImportMode.Scan(value)
-}
-
-// Value implements the driver Valuer interface.
-func (ns NullImportMode) Value() (driver.Value, error) {
-	if !ns.Valid {
-		return nil, nil
-	}
-	return string(ns.ImportMode), nil
-}
-
-func (e ImportMode) Valid() bool {
-	switch e {
-	case ImportModeReplace,
-		ImportModeIncrement:
-		return true
-	}
-	return false
-}
-
-func AllImportModeValues() []ImportMode {
-	return []ImportMode{
-		ImportModeReplace,
-		ImportModeIncrement,
-	}
-}
-
 type LogDomain string
 
 const (
@@ -483,67 +425,6 @@ func AllRecordTypeValues() []RecordType {
 		RecordTypeGek,
 		RecordTypeStateExam,
 		RecordTypeThesisReview,
-	}
-}
-
-type StudyForm string
-
-const (
-	StudyFormFullTime     StudyForm = "full_time"
-	StudyFormPartTime     StudyForm = "part_time"
-	StudyFormPostgraduate StudyForm = "postgraduate"
-)
-
-func (e *StudyForm) Scan(src interface{}) error {
-	switch s := src.(type) {
-	case []byte:
-		*e = StudyForm(s)
-	case string:
-		*e = StudyForm(s)
-	default:
-		return fmt.Errorf("unsupported scan type for StudyForm: %T", src)
-	}
-	return nil
-}
-
-type NullStudyForm struct {
-	StudyForm StudyForm `json:"study_form"`
-	Valid     bool      `json:"valid"` // Valid is true if StudyForm is not NULL
-}
-
-// Scan implements the Scanner interface.
-func (ns *NullStudyForm) Scan(value interface{}) error {
-	if value == nil {
-		ns.StudyForm, ns.Valid = "", false
-		return nil
-	}
-	ns.Valid = true
-	return ns.StudyForm.Scan(value)
-}
-
-// Value implements the driver Valuer interface.
-func (ns NullStudyForm) Value() (driver.Value, error) {
-	if !ns.Valid {
-		return nil, nil
-	}
-	return string(ns.StudyForm), nil
-}
-
-func (e StudyForm) Valid() bool {
-	switch e {
-	case StudyFormFullTime,
-		StudyFormPartTime,
-		StudyFormPostgraduate:
-		return true
-	}
-	return false
-}
-
-func AllStudyFormValues() []StudyForm {
-	return []StudyForm{
-		StudyFormFullTime,
-		StudyFormPartTime,
-		StudyFormPostgraduate,
 	}
 }
 
@@ -838,13 +719,12 @@ type Faculty struct {
 }
 
 type FileImport struct {
-	ID        uuid.UUID   `json:"id"`
-	YearID    uuid.UUID   `json:"year_id"`
-	Name      string      `json:"name"`
-	Hash      string      `json:"hash"`
-	Mode      ImportMode  `json:"mode"`
-	ZeroForms []StudyForm `json:"zero_forms"`
-	DeletedAt *time.Time  `json:"deleted_at"`
+	ID           uuid.UUID  `json:"id"`
+	YearID       uuid.UUID  `json:"year_id"`
+	Name         string     `json:"name"`
+	Hash         string     `json:"hash"`
+	TeacherHours bool       `json:"teacher_hours"`
+	DeletedAt    *time.Time `json:"deleted_at"`
 }
 
 type Group struct {

@@ -13,7 +13,7 @@ import (
 )
 
 const getFileImport = `-- name: GetFileImport :one
-SELECT id, year_id, name, hash, mode, zero_forms, deleted_at FROM file_import WHERE id = $1
+SELECT id, year_id, name, hash, teacher_hours, deleted_at FROM file_import WHERE id = $1
 `
 
 func (q *Queries) GetFileImport(ctx context.Context, id uuid.UUID) (FileImport, error) {
@@ -24,32 +24,7 @@ func (q *Queries) GetFileImport(ctx context.Context, id uuid.UUID) (FileImport, 
 		&i.YearID,
 		&i.Name,
 		&i.Hash,
-		&i.Mode,
-		&i.ZeroForms,
-		&i.DeletedAt,
-	)
-	return i, err
-}
-
-const getFileImportByHash = `-- name: GetFileImportByHash :one
-SELECT id, year_id, name, hash, mode, zero_forms, deleted_at FROM file_import WHERE year_id = $1 AND hash = $2
-`
-
-type GetFileImportByHashParams struct {
-	YearID uuid.UUID `json:"year_id"`
-	Hash   string    `json:"hash"`
-}
-
-func (q *Queries) GetFileImportByHash(ctx context.Context, arg GetFileImportByHashParams) (FileImport, error) {
-	row := q.db.QueryRow(ctx, getFileImportByHash, arg.YearID, arg.Hash)
-	var i FileImport
-	err := row.Scan(
-		&i.ID,
-		&i.YearID,
-		&i.Name,
-		&i.Hash,
-		&i.Mode,
-		&i.ZeroForms,
+		&i.TeacherHours,
 		&i.DeletedAt,
 	)
 	return i, err
@@ -80,7 +55,7 @@ func (q *Queries) GetFileImportIDs(ctx context.Context) ([]uuid.UUID, error) {
 }
 
 const getFileImportStates = `-- name: GetFileImportStates :many
-SELECT id, year_id, name, hash, mode, zero_forms, deleted_at FROM file_import WHERE id = ANY($1::uuid[])
+SELECT id, year_id, name, hash, teacher_hours, deleted_at FROM file_import WHERE id = ANY($1::uuid[])
 `
 
 func (q *Queries) GetFileImportStates(ctx context.Context, ids []uuid.UUID) ([]FileImport, error) {
@@ -97,8 +72,7 @@ func (q *Queries) GetFileImportStates(ctx context.Context, ids []uuid.UUID) ([]F
 			&i.YearID,
 			&i.Name,
 			&i.Hash,
-			&i.Mode,
-			&i.ZeroForms,
+			&i.TeacherHours,
 			&i.DeletedAt,
 		); err != nil {
 			return nil, err
@@ -112,7 +86,7 @@ func (q *Queries) GetFileImportStates(ctx context.Context, ids []uuid.UUID) ([]F
 }
 
 const getFileImportsByYear = `-- name: GetFileImportsByYear :many
-SELECT id, year_id, name, hash, mode, zero_forms, deleted_at FROM file_import WHERE year_id = $1 AND ($2::bool OR deleted_at IS NULL) ORDER BY id
+SELECT id, year_id, name, hash, teacher_hours, deleted_at FROM file_import WHERE year_id = $1 AND ($2::bool OR deleted_at IS NULL) ORDER BY id
 `
 
 type GetFileImportsByYearParams struct {
@@ -134,8 +108,7 @@ func (q *Queries) GetFileImportsByYear(ctx context.Context, arg GetFileImportsBy
 			&i.YearID,
 			&i.Name,
 			&i.Hash,
-			&i.Mode,
-			&i.ZeroForms,
+			&i.TeacherHours,
 			&i.DeletedAt,
 		); err != nil {
 			return nil, err
@@ -148,19 +121,36 @@ func (q *Queries) GetFileImportsByYear(ctx context.Context, arg GetFileImportsBy
 	return items, nil
 }
 
+const getLiveFileImport = `-- name: GetLiveFileImport :one
+SELECT id, year_id, name, hash, teacher_hours, deleted_at FROM file_import WHERE year_id = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) GetLiveFileImport(ctx context.Context, yearID uuid.UUID) (FileImport, error) {
+	row := q.db.QueryRow(ctx, getLiveFileImport, yearID)
+	var i FileImport
+	err := row.Scan(
+		&i.ID,
+		&i.YearID,
+		&i.Name,
+		&i.Hash,
+		&i.TeacherHours,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const insertFileImport = `-- name: InsertFileImport :exec
-INSERT INTO file_import (id, year_id, name, hash, mode, zero_forms, deleted_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO file_import (id, year_id, name, hash, teacher_hours, deleted_at)
+VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type InsertFileImportParams struct {
-	ID        uuid.UUID   `json:"id"`
-	YearID    uuid.UUID   `json:"year_id"`
-	Name      string      `json:"name"`
-	Hash      string      `json:"hash"`
-	Mode      ImportMode  `json:"mode"`
-	ZeroForms []StudyForm `json:"zero_forms"`
-	DeletedAt *time.Time  `json:"deleted_at"`
+	ID           uuid.UUID  `json:"id"`
+	YearID       uuid.UUID  `json:"year_id"`
+	Name         string     `json:"name"`
+	Hash         string     `json:"hash"`
+	TeacherHours bool       `json:"teacher_hours"`
+	DeletedAt    *time.Time `json:"deleted_at"`
 }
 
 func (q *Queries) InsertFileImport(ctx context.Context, arg InsertFileImportParams) error {
@@ -169,8 +159,7 @@ func (q *Queries) InsertFileImport(ctx context.Context, arg InsertFileImportPara
 		arg.YearID,
 		arg.Name,
 		arg.Hash,
-		arg.Mode,
-		arg.ZeroForms,
+		arg.TeacherHours,
 		arg.DeletedAt,
 	)
 	return err

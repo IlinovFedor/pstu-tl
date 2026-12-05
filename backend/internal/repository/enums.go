@@ -83,17 +83,6 @@ var teacherWages = newEnumMap(map[models.TeacherWage]sqlcgen.TeacherWage{
 	models.WageFull:    sqlcgen.TeacherWageFull,
 })
 
-var importModes = newEnumMap(map[models.ImportMode]sqlcgen.ImportMode{
-	models.ImportModeReplace:   sqlcgen.ImportModeReplace,
-	models.ImportModeIncrement: sqlcgen.ImportModeIncrement,
-})
-
-var studyForms = newEnumMap(map[models.StudyForm]sqlcgen.StudyForm{
-	models.StudyFormFullTime:     sqlcgen.StudyFormFullTime,
-	models.StudyFormPartTime:     sqlcgen.StudyFormPartTime,
-	models.StudyFormPostgraduate: sqlcgen.StudyFormPostgraduate,
-})
-
 var terms = newEnumMap(map[models.Term]sqlcgen.Term{
 	models.TermFirst:  sqlcgen.TermFirst,
 	models.TermSecond: sqlcgen.TermSecond,

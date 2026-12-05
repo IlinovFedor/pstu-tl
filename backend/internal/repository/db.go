@@ -157,8 +157,11 @@ func mapErr(err error) error {
 	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
 		return err
 	}
-	if pgErr.ConstraintName == "users_login_key" {
+	switch pgErr.ConstraintName {
+	case "users_login_key":
 		return fmt.Errorf("%w: %s", models.ErrDuplicateLogin, pgErr.Detail)
+	case "file_import_live_year":
+		return fmt.Errorf("%w: %s", models.ErrLiveFileExists, pgErr.Detail)
 	}
 	return fmt.Errorf("%w: %s: %s", models.ErrDuplicateName, pgErr.TableName, pgErr.Detail)
 }

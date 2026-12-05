@@ -28,13 +28,9 @@ var (
 	ErrUnknownBuilding   = errors.New("building not found")
 	ErrUnknownClassroom  = errors.New("classroom not found")
 
-	// ErrDuplicateRecordKey ключ записи (семестр, дисциплина, группы, тип, труд) уже занят:
-	// повтор строк в файле РНК или запись года с тем же ключом
-	ErrDuplicateRecordKey = errors.New("duplicate record key")
-
-	// ErrInvalidImportOptions неверный выбор при загрузке: неизвестный режим, галочка при доп. нагрузке
-	// или на форму обучения, которой нет в файле
-	ErrInvalidImportOptions = errors.New("invalid import options")
+	// ErrLiveFileExists в году уже есть живая шахматка: новую загружают или старую восстанавливают только
+	// после её удаления
+	ErrLiveFileExists = errors.New("year already has a live file")
 
 	// ErrTeacherHasHours у пользователя есть часы в записях (в том числе удалённых), а операция сделала бы
 	// его не преподавателем: смена роли на admin или dispatcher, откат LogSet (docs/adr/0003)

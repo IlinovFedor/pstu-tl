@@ -37,11 +37,13 @@ type Group struct {
 type TeacherHours struct {
 	Teacher string // Teacher.Name
 	Hours   int
+	Cell    string `json:"-"` // ячейка часов (`R14`), для ошибок импорта
 }
 
 // Row строка листа семестра, поля models.RecordData
 type Row struct {
-	RowNum       int `json:"-"` // номер строки листа с 1, для ошибок; в хеш не входит
+	RowNum       int    `json:"-"` // номер строки листа с 1, для ошибок; в хеш не входит
+	Sheet        string `json:"-"` // лист семестра, для ошибок; в хеш не входит
 	Term         models.Term
 	Discipline   string
 	Groups       []Group
@@ -58,7 +60,7 @@ type Row struct {
 	BeforeWeek2  int
 	AfterWeek1   int
 	AfterWeek2   int
-	// Teachers ненулевые часы преподавателей в порядке колонок; только с Options.TeacherHours
+	// Teachers ненулевые часы преподавателей в порядке колонок; только с Options.TeacherHours. В хеш не входят
 	Teachers []TeacherHours
 }
 
@@ -79,7 +81,7 @@ type File struct {
 	Specializations []string
 	Groups          []Group
 	Rows            []Row
-	// Hash SHA-256 (hex) строк: по нему не загружают одни записи дважды. Справочники и кафедра файла не входят,
-	// порядок строк не важен; часы преподавателей входят, только если разбирались
+	// Hash SHA-256 (hex) плана строк: по нему не загружают один план дважды. Справочники, кафедра файла и часы
+	// преподавателей не входят, порядок строк не важен: план с распределением и без него - один хеш
 	Hash string
 }

@@ -1,23 +1,20 @@
--- Импортированный файл. Байты хранит storage на диске под именем id. Один файл в году загружается
--- один раз: хеш уникален и среди удалённых, удалённый дубль восстанавливают, а не импортируют заново
+-- Импортированная шахматка. Байты хранит storage на диске под именем id. Живая шахматка в году одна:
+-- новую загружают после удаления старой. hash - хеш плана строк без часов преподавателей
 
 -- +goose Up
 ALTER TYPE log_domain ADD VALUE 'file_import';
 
-CREATE TYPE import_mode AS ENUM ('replace', 'increment');
-
-CREATE TYPE study_form AS ENUM ('full_time', 'part_time', 'postgraduate');
-
 CREATE TABLE file_import (
-    id         uuid PRIMARY KEY,
-    year_id    uuid         NOT NULL REFERENCES year (id),
-    name       text         NOT NULL,
-    hash       text         NOT NULL,
-    mode       import_mode  NOT NULL,
-    zero_forms study_form[] NOT NULL DEFAULT '{}',
-    deleted_at timestamptz,
-    UNIQUE (year_id, hash)
+    id            uuid PRIMARY KEY,
+    year_id       uuid NOT NULL REFERENCES year (id),
+    name          text NOT NULL,
+    hash          text NOT NULL,
+    teacher_hours bool NOT NULL,
+    deleted_at    timestamptz
 );
+CREATE INDEX ON file_import (year_id);
+-- имя индекса ловит репозиторий: models.ErrLiveFileExists
+CREATE UNIQUE INDEX file_import_live_year ON file_import (year_id) WHERE deleted_at IS NULL;
 
 GRANT SELECT, INSERT ON file_import TO service;
 GRANT UPDATE (deleted_at) ON file_import TO service;
@@ -37,5 +34,3 @@ CREATE TRIGGER log_touch_delete AFTER DELETE ON file_import REFERENCING OLD TABL
 DELETE FROM log WHERE domain = 'file_import';
 DROP TABLE file_import;
 DROP FUNCTION snapshot_file_import(uuid);
-DROP TYPE study_form;
-DROP TYPE import_mode;

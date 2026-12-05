@@ -22,3 +22,7 @@ FROM log l
 JOIN log_set s ON s.id = l.log_set_id
 WHERE l.entity_id = @entity_id AND l.domain = @domain
 ORDER BY l.log_set_id, l.id;
+
+-- name: LogSetHasLogs :one
+-- логи LogSet пишут триггеры сразу, снимки - при его закрытии: строки видны и внутри операции
+SELECT EXISTS (SELECT FROM log WHERE log_set_id = @log_set_id);

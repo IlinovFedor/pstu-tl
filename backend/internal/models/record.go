@@ -302,3 +302,25 @@ func (r Record) Data() RecordData {
 func (r *Record) SetData(data RecordData) {
 	r.RecordData = data
 }
+
+// SamePlan равны ли поля плана - всё, что приходит из шахматки: семестр, дисциплина, группы, подгруппа,
+// студенты, вид, часы, поток, аудитория, требования, комментарий, часы по неделям. Назначения, пометка
+// и удаление не сравниваются
+func (r RecordData) SamePlan(o RecordData) bool {
+	return r.term == o.term && r.disciplineID == o.disciplineID && slices.Equal(r.groups, o.groups) &&
+		r.subgroup == o.subgroup && r.students == o.students && r.recordType == o.recordType &&
+		r.hours == o.hours && equalPtr(r.stream, o.stream) && equalPtr(r.classroomID, o.classroomID) &&
+		r.requirements == o.requirements && r.comment == o.comment &&
+		r.beforeWeek1 == o.beforeWeek1 && r.beforeWeek2 == o.beforeWeek2 &&
+		r.afterWeek1 == o.afterWeek1 && r.afterWeek2 == o.afterWeek2
+}
+
+// Equal равны ли состояния целиком
+func (r RecordData) Equal(o RecordData) bool {
+	sameDeleted := (r.deletedAt == nil) == (o.deletedAt == nil) && (r.deletedAt == nil || r.deletedAt.Equal(*o.deletedAt))
+	return r.SamePlan(o) && slices.Equal(r.teachers, o.teachers) && r.flagged == o.flagged && sameDeleted
+}
+
+func equalPtr[T comparable](a, b *T) bool {
+	return (a == nil) == (b == nil) && (a == nil || *a == *b)
+}

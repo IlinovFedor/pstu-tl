@@ -75,6 +75,10 @@ func (f *fakeLogSetRepo) GetLogSetsByYear(_ context.Context, yearID *uuid.UUID) 
 	return res, nil
 }
 
+func (f *fakeLogSetRepo) HasLogs(_ context.Context, id uuid.UUID) (bool, error) {
+	return f.changes(id) > 0, nil
+}
+
 // logCountIn число логов операции logSetID в таблице
 func logCountIn[D any](t *fakeTable[D], logSetID uuid.UUID) int {
 	var n int

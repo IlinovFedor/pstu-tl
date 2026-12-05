@@ -38,3 +38,7 @@ func (r *LogSetRepository) GetLogSetsByYear(ctx context.Context, yearID *uuid.UU
 		return models.NewLogSetFeedItem(*ls, int(row.ChangesCount)), nil
 	})
 }
+
+func (r *LogSetRepository) HasLogs(ctx context.Context, id uuid.UUID) (bool, error) {
+	return r.db.q(ctx).LogSetHasLogs(ctx, id)
+}

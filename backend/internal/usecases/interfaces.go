@@ -43,6 +43,8 @@ type LogSetRepository interface {
 	// GetLogSetsByYear лента операций от новых к старым (по убыванию id) с числом изменённых сущностей
 	// каждой во всех доменах; yearID nil - правки справочников
 	GetLogSetsByYear(ctx context.Context, yearID *uuid.UUID) ([]models.LogSetFeedItem, error)
+	// HasLogs изменил ли LogSet хоть одну сущность. Работает и внутри WithLogSet, до закрытия его логов
+	HasLogs(ctx context.Context, id uuid.UUID) (bool, error)
 }
 
 // CalculationRepository интерфейс для работы с калькуляциями по преподавателям
@@ -173,13 +175,12 @@ type FileExportRepository interface {
 // FileImportRepository интерфейс для работы с файлами импорта. Байты файла отдаёт FileStorage по id
 type FileImportRepository interface {
 	LogStore[models.FileImportData]
+	// InsertFileImport и SetStates возвращают models.ErrLiveFileExists, если в году стало бы две живые шахматки
 	InsertFileImport(ctx context.Context, fileImport *models.FileImport) error
 	// GetFileImport возвращает models.ErrFileNotFound, если файла нет
 	GetFileImport(ctx context.Context, id uuid.UUID) (*models.FileImport, error)
-	// GetFileImportByHash ищет файл импорта в учебном году по хешу разобранных строк, в том числе удалённый
-	// (UNIQUE(year_id, hash) учитывает удалённые: дубликат надо восстановить, а не импортировать заново).
-	// Возвращает models.ErrFileNotFound, если файл не найден
-	GetFileImportByHash(ctx context.Context, yearID uuid.UUID, hash string) (*models.FileImport, error)
+	// GetLiveFileImport живая шахматка года; models.ErrFileNotFound, если её нет
+	GetLiveFileImport(ctx context.Context, yearID uuid.UUID) (*models.FileImport, error)
 	GetFileImportsByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileImport, error)
 	// GetFileImportIDs id всех файлов импорта всех лет, удалённых тоже: их байты есть в FileStorage
 	GetFileImportIDs(ctx context.Context) ([]uuid.UUID, error)

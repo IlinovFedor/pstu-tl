@@ -267,7 +267,7 @@ func TestRecord_TeachersBatchRevert(t *testing.T) {
 // importFile имитирует импорт: факультет в LogSet справочников без года, файл и запись в LogSet импорта
 func (e *testEnv) importFile(t *testing.T) (file *models.FileImport, faculty *models.Faculty, record *models.Record) {
 	t.Helper()
-	file = models.NewFileImport(uuid.NewV7(), e.yearID, models.NewFileImportData("rnk.xlsx", "hash", models.NewImportOptions(models.ImportModeReplace, nil), nil))
+	file = models.NewFileImport(uuid.NewV7(), e.yearID, models.NewFileImportData("chess.xlsm", "hash", false, nil))
 	faculty = models.NewFaculty(uuid.NewV7(), models.NewFacultyData("этф", nil))
 	record = models.NewRecord(uuid.NewV7(), e.yearID, testRecordData(10))
 	_, err := inLogSet(context.Background(), e.f.tx, models.LogSetKindCreate, nil, func(ctx context.Context) error {

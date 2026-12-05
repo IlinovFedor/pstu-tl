@@ -178,3 +178,15 @@ func (q *Queries) InsertLogSet(ctx context.Context, arg InsertLogSetParams) erro
 	)
 	return err
 }
+
+const logSetHasLogs = `-- name: LogSetHasLogs :one
+SELECT EXISTS (SELECT FROM log WHERE log_set_id = $1)
+`
+
+// логи LogSet пишут триггеры сразу, снимки - при его закрытии: строки видны и внутри операции
+func (q *Queries) LogSetHasLogs(ctx context.Context, logSetID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, logSetHasLogs, logSetID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
