@@ -89,7 +89,7 @@ export function recordData(r: DbRecord): S<'RecordData'> {
 }
 
 export function recordName(r: DbRecord): string {
-  const groups = r.groups.map((g) => (find(db.groups, g.groupId) ? groupDisplayName(find(db.groups, g.groupId)!) : '?'));
+  const groups = r.groups.map((id) => (find(db.groups, id) ? groupDisplayName(find(db.groups, id)!) : '?'));
   return `${nameOf(db.disciplines, r.disciplineId)}, ${groups.join(', ')}`;
 }
 
@@ -106,14 +106,11 @@ export function recordResponse(r: DbRecord): RecordResponse {
     yearId: r.yearId,
     term: r.term,
     discipline: ref(db.disciplines, r.disciplineId),
-    groups: r.groups.map((g) => {
-      const grp = find(db.groups, g.groupId)!;
-      return {
-        group: { id: g.groupId, name: groupDisplayName(grp) },
-        subgroup: g.subgroup,
-        course: year.name - grp.yearOfEnrollment + 1,
-      };
+    groups: r.groups.map((id) => {
+      const grp = find(db.groups, id)!;
+      return { group: { id, name: groupDisplayName(grp) }, course: year.name - grp.yearOfEnrollment + 1 };
     }),
+    subgroup: r.subgroup,
     students: r.students,
     recordType: r.recordType,
     hours: r.hours,
@@ -173,7 +170,7 @@ export function calculations(yearId: string, teacherId: string): S<'Calculations
   const c = emptyCalc();
   for (const r of db.records) {
     if (r.yearId !== yearId || r.deletedAt) continue;
-    const form = r.groups[0] ? studyFormOfGroup(r.groups[0].groupId) : 'fullTime';
+    const form = r.groups[0] ? studyFormOfGroup(r.groups[0]) : 'fullTime';
     for (const t of r.teachers) {
       if (t.teacherId !== teacherId) continue;
       const term = r.term;

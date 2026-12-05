@@ -861,22 +861,19 @@ export interface paths {
         get: operations["GetImportedFiles"];
         put?: never;
         /**
-         * Импорт РНК из XLS.
-         * @description Одна транзакция, две операции (LogSet). Справочники и группы, которых ещё нет, создаются операцией `create` без года (лента справочников); если ничего нового не создано, этой операции нет. Файл и записи идут в операцию `import` года, поэтому удаление файла откатывает только записи, а справочники остаются. Распределение преподавателей (`Distribution`) импорт не читает и не меняет.
+         * Импорт шахматки УМУ (.xlsm)
+         * @description Загружает шахматку кафедры («Кафедра_*_Шахматка.xlsm») в год. В году живая шахматка одна: если план УМУ поменялся, текущую удаляют (`DELETE .../import/{fileId}`) и загружают новую. Её строки сводятся с записями года, и распределение переезжает на новый план.
          *
-         *     Запись ищется в году по ключу: семестр + дисциплина + набор групп + тип + труд. Студенты в ключ не входят. Живые и удалённые записи равны, найденная удалённая запись восстанавливается с тем же id. Ключ уникален: две строки файла с одним ключом это ошибка строки `ErrDuplicateRecordKey` на каждой из них.
+         *     Одна транзакция, две операции (LogSet). Справочники, которых ещё нет или которые удалены (факультеты, специальности, кафедры, дисциплины, корпуса, аудитории, группы, преподаватели листа КафедраMap всех кафедр), создаются или восстанавливаются операцией `create` без года (лента справочников); если ничего не изменилось, этой операции нет. Найденные справочники не меняются: должность преподавателя из файла не перезаписывает роль, новый преподаватель получает полную ставку, сгенерированный логин и не имеет пароля. Файл и записи идут в операцию `import` года, поэтому удаление файла откатывает только записи, а справочники остаются.
          *
-         *     | `mode` | Запись есть | Нет записи |
-         *     |---|---|---|
-         *     | `replace` | заменить | создать |
-         *     | `increment`, значение со знаком плюс | прибавить | создать |
-         *     | `increment`, значение со знаком минус | вычесть (часы ниже нуля это ошибка ячейки) | ошибка ячейки |
+         *     Строка ищет запись года по ключу: семестр + дисциплина + группы + подгруппа + вид занятий. Поток в ключ не входит. Живые и удалённые записи равны. Ключ не уникален: в шахматке бывают одинаковые строки. Внутри одного ключа:
+         *     1. строка сводится с записью с тем же планом (все поля плана, без назначений);
+         *     2. оставшиеся строки по порядку файла сводятся с оставшимися записями по порядку создания;
+         *     3. лишние строки создают записи, лишние записи не трогаются.
          *
-         *     Если в году несколько записей с ключом строки (возможно после отката), это ошибка строки `ErrDuplicateRecordKey`. Для `increment` план найденной удалённой записи считается нулевым.
+         *     Сведённая запись восстанавливается и получает план строки: студенты, часы, поток, аудитория, требования, комментарий, часы по неделям. Пометка `flagged` и доп. нагрузка (`isExtra`) остаются. Остальные назначения преподавателей остаются, а при `teacherHours` заменяются часами из колонок преподавателей файла.
          *
-         *     `zeroForms` (галочки «обнулить строки, которых нет в файле») допустимы только при `replace`; записи выбранной формы обучения, которых нет в файле, получают `deletedAt`. Галочка при `increment` или на форму, которой нет в файле, это 400 `codeInvalidImportOptions`.
-         *
-         *     Отсутствующие сущности в каталогах системы (факультеты, специальности, группы, кафедры, дисциплины) добавляются; найденные по имени (группы - по ключу) не меняются.
+         *     Байты файла хранятся на диске под id файла, исходное имя - в `name`.
          */
         post: operations["ImportFile"];
         delete?: never;
@@ -901,11 +898,11 @@ export interface paths {
         post?: never;
         /**
          * Удалить файл импорта
-         * @description Откат операции импорта файла новой операцией `fileDelete`: файл получает `deletedAt`, записи файла возвращаются к состоянию до импорта (созданные импортом записи получают `deletedAt`). Справочники (операция без года) и распределение не трогаются. Удалить можно любой файл, а не только последний.
+         * @description Откат операции импорта файла новой операцией `fileDelete`: файл получает `deletedAt`. Созданные импортом записи получают `deletedAt` и сохраняют распределение, чтобы следующая шахматка свела их с новым планом. Записи, которые импорт нашёл и восстановил, возвращаются к состоянию до импорта, и распределение, сделанное после него, перезаписывается (в истории остаётся). Справочники (операция без года) не трогаются.
          *
          *     Более поздние правки тех же записей (людьми или другим файлом) перезаписываются без предупреждения, но остаются в истории, и удаление можно откатить (`POST .../restore`).
          *
-         *     Файл уже удалён - 400. Откат вернул бы записи ключ, который занят другой записью года, - 409 `codeDuplicateRecordKey`; назначения пользователя, который с тех пор не преподаватель, - 409 `codeTeacherHasHours`; ничего не меняется.
+         *     Файл уже удалён - 400. Откат вернул бы назначения пользователя, который с тех пор не преподаватель, - 409 `codeTeacherHasHours`; ничего не меняется.
          */
         delete: operations["DeleteImportedFile"];
         options?: never;
@@ -949,7 +946,7 @@ export interface paths {
          * Восстановить файл импорта
          * @description Откат последнего удаления файла новой операцией `fileRestore`: снимает `deletedAt` у файла и возвращает его записи к состоянию после импорта. Более поздние правки тех же записей перезаписываются, но остаются в истории.
          *
-         *     Файл не удалён - 400. Откат вернул бы записи ключ, который занят другой записью года, - 409 `codeDuplicateRecordKey`; назначения пользователя, который с тех пор не преподаватель, - 409 `codeTeacherHasHours`; ничего не меняется.
+         *     Файл не удалён - 400. В году уже есть другая живая шахматка - 409 `codeLiveFileExists`; откат вернул бы назначения пользователя, который с тех пор не преподаватель, - 409 `codeTeacherHasHours`; ничего не меняется.
          */
         post: operations["RestoreImportedFile"];
         delete?: never;
@@ -1526,6 +1523,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description Форма обучения. Выводится из типа группы: б, с, м - `fullTime`; бз, бзу, сз, сзу, мз - `partTime`; асп - `postgraduate`
+         * @enum {string}
+         */
+        StudyForm: "fullTime" | "partTime" | "postgraduate";
         /** @description Идентификатор сущности (UUID v7) */
         EntityId: {
             /** Format: uuid */
@@ -1588,15 +1590,14 @@ export interface components {
          *     - `codeUnknownYear`, `codeTeacherNotFound`, `codeUnknownGroup`, `codeUnknownDiscipline`, `codeUnknownFaculty`, `codeUnknownSpecialization`, `codeUnknownDepartment`, `codeUnknownBuilding`, `codeUnknownClassroom`, `codeUnknownUser`, `codeFileNotFound`, `codeUnknownRecord`, `codeUnknownLogSet` - сущность не найдена (ErrUnknown*, ErrTeacherNotFound, ErrFileNotFound). `codeTeacherNotFound` - пользователя нет или он не преподаватель (роль не должность);
          *     - `codeCannotRevert` - ErrCannotRevert;
          *     - `codeDuplicateFileName`, `codeDuplicateFileData` - ErrDuplicateFileName, ErrDuplicateFileData;
-         *     - `codeInvalidFileData` - ErrInvalidFileData (файл не читается как РНК или в нём нет строк);
-         *     - `codeInvalidImportOptions` - ErrInvalidImportOptions;
-         *     - `codeDuplicateRecordKey` - ErrDuplicateRecordKey;
+         *     - `codeInvalidFileData` - ErrInvalidFileData (файл не читается как шахматка, в нём нет строк или есть ошибки ячеек);
+         *     - `codeLiveFileExists` - ErrLiveFileExists: в году уже есть живая шахматка, новую загружают или старую восстанавливают после её удаления;
          *     - `codeDuplicateLogin` - ErrDuplicateLogin (логин занят, в том числе удалённым пользователем);
          *     - `codeTeacherHasHours` - ErrTeacherHasHours: у пользователя есть часы в записях (в том числе удалённых), а операция сделала бы его не преподавателем (смена роли, откат);
          *     - `codeInternal` - внутренняя ошибка сервера (500), подробности только в логах сервера
          * @enum {string}
          */
-        ErrorCode: "codeBadRequest" | "codeUnauthorized" | "codeForbidden" | "codeUnknownYear" | "codeTeacherNotFound" | "codeUnknownGroup" | "codeUnknownDiscipline" | "codeUnknownFaculty" | "codeUnknownSpecialization" | "codeUnknownDepartment" | "codeUnknownBuilding" | "codeUnknownClassroom" | "codeUnknownUser" | "codeFileNotFound" | "codeUnknownRecord" | "codeUnknownLogSet" | "codeCannotRevert" | "codeDuplicateFileName" | "codeDuplicateFileData" | "codeInvalidFileData" | "codeInvalidImportOptions" | "codeDuplicateRecordKey" | "codeDuplicateLogin" | "codeTeacherHasHours" | "codeInternal";
+        ErrorCode: "codeBadRequest" | "codeUnauthorized" | "codeForbidden" | "codeUnknownYear" | "codeTeacherNotFound" | "codeUnknownGroup" | "codeUnknownDiscipline" | "codeUnknownFaculty" | "codeUnknownSpecialization" | "codeUnknownDepartment" | "codeUnknownBuilding" | "codeUnknownClassroom" | "codeUnknownUser" | "codeFileNotFound" | "codeUnknownRecord" | "codeUnknownLogSet" | "codeCannotRevert" | "codeDuplicateFileName" | "codeDuplicateFileData" | "codeInvalidFileData" | "codeLiveFileExists" | "codeDuplicateLogin" | "codeTeacherHasHours" | "codeInternal";
         /** @description Модель ошибки */
         Error: {
             code: components["schemas"]["ErrorCode"];
@@ -1622,7 +1623,7 @@ export interface components {
          * @description Вид операции:
          *     - `create`, `update`, `delete`, `restore` - создание, правка, мягкое удаление и восстановление сущности человеком;
          *     - `batchEdit` - массовая правка преподавателей и пометок записей;
-         *     - `import` - импорт файла РНК (файл и записи года);
+         *     - `import` - импорт шахматки (файл и записи года);
          *     - `fileDelete`, `fileRestore` - удаление и восстановление файла импорта (откат LogSet импорта или удаления);
          *     - `revert` - откат другой операции;
          *     - `autofill` - автозаполнение распределения с другого года (`POST /years/{yearId}/autofill`);
@@ -1947,32 +1948,21 @@ export interface components {
         };
         /** @description Изменение учебного года в одной операции, для истории сущности */
         YearLogEntry: components["schemas"]["LogEntryBase"] & components["schemas"]["YearLogChange"];
-        /**
-         * @description Режим загрузки РНК. `replace` («Перезаписать»): файл содержит полное состояние. `increment` («Доп. нагрузка»): файл содержит дельты со знаком (`-4+0` студентов, `-18` часов)
-         * @enum {string}
-         */
-        ImportMode: "replace" | "increment";
-        /**
-         * @description Форма обучения. Выводится из типа группы: б, с, м - `fullTime`; бз, бзу, сз, сзу, мз - `partTime`; асп - `postgraduate`
-         * @enum {string}
-         */
-        StudyForm: "fullTime" | "partTime" | "postgraduate";
-        /** @description Состояние файла РНК (FileImportData) */
+        /** @description Состояние загруженной шахматки (FileImportData) */
         FileImportData: {
             /** @description Имя загруженного файла */
             name: string;
-            /** @description SHA-256 (hex) разобранных строк файла, а не его байтов. В хеш входят данные строк (семестр, дисциплина, группы, тип, труд, студенты, часы, ставки, почасовые часы, стоимость); строки сортируются, поэтому порядок строк, разбивка на страницы и штамп даты на хеш не влияют. Режим и `zeroForms` в хеш не входят. По нему импорт отклоняет дубль среди неудалённых файлов года (409 `codeDuplicateFileData`) */
+            /** @description SHA-256 (hex) плана строк шахматки, а не байтов файла. Входят поля записей из файла (семестр, дисциплина, группы, подгруппа, студенты, вид, часы, поток, аудитория, требования, комментарий, часы по неделям); строки сортируются, поэтому их порядок на хеш не влияет. Справочники и часы преподавателей не входят: план с распределением и без него - один хеш */
             hash: string;
-            mode: components["schemas"]["ImportMode"];
-            /** @description Формы, для которых при загрузке отмечено «обнулить строки, которых нет в файле». Пусто при `increment` */
-            zeroForms: components["schemas"]["StudyForm"][];
+            /** @description При загрузке выбрано «загрузить распределение» - часы преподавателей из колонок шахматки */
+            teacherHours: boolean;
         } & components["schemas"]["SoftDeleted"];
-        /** @description Файл РНК в учебном году */
+        /** @description Шахматка в учебном году; живая в году одна */
         FileImportResponse: components["schemas"]["EntityId"] & {
             /** Format: uuid */
             yearId: string;
         } & components["schemas"]["FileImportData"];
-        /** @description Результат импорта РНК. Что изменилось - в операции `logSetId` (`GET /log-sets/{logSetId}`) */
+        /** @description Результат импорта шахматки. Что изменилось - в операции `logSetId` (`GET /log-sets/{logSetId}`) */
         FileImportResult: {
             file: components["schemas"]["FileImportResponse"];
             /**
@@ -1981,35 +1971,26 @@ export interface components {
              */
             logSetId: string;
         };
-        /**
-         * @description Семестр (1й семестр, 2й семестр)
-         * @enum {integer}
-         */
-        Term: 1 | 2;
-        /** @description Ошибка разбора одной ячейки или строки РНК */
+        /** @description Ошибка одной ячейки шахматки */
         ImportCellError: {
-            term: components["schemas"]["Term"];
-            /** @description Адрес ячейки; у ошибок сопоставления строк (`ErrDuplicateRecordKey`, `ErrDecrementWithoutBase`, `ErrPlanBelowZero`) номер строки */
+            /** @description Лист (`Осенний семестр`, `КафедраMap`, ...) */
+            sheet: string;
+            /** @description Адрес ячейки (`R14`) */
             cell: string;
             /** @description Значение ячейки */
             value: string;
-            /** @description Что не так. Ошибки разбора (`rnk`): ErrHeaderNotFound, ErrUnexpectedColumn, ErrUnexpectedTerm, ErrUnexpectedRecordType, ErrUnexpectedWorkType, ErrUnparsableGroupCell, ErrUnparsableStudentsAmount, ErrUnparsableYearOfEnrollment, ErrUnparsableGroupSequenceNumber, ErrUnparsableHours, ErrUnparsableRates, ErrUnparsableCost, ErrUnparsableRow, ErrEmptyDisciplineCol. Ошибки сопоставления с записями года: ErrDuplicateRecordKey, ErrDecrementWithoutBase, ErrPlanBelowZero */
+            /** @description Что не так. Ошибки разбора (`chess`): ErrMissingColumn, ErrUnknownDepartment, ErrUnexpectedJob, ErrUnknownTeacher, ErrEmptyDiscipline, ErrUnparsableGroupCell, ErrUnexpectedGroupType, ErrUnexpectedSubgroup, ErrUnexpectedRecordType, ErrUnparsableNumber, ErrUnexpectedRequirement, ErrUnknownBuilding, ErrUnknownClassroom, ErrIncompleteClassroom, ErrDuplicateTeacherColumn. Ошибка импорта: ErrTeacherNotFound - часы в колонке пользователя, который в системе не преподаватель (только при `teacherHours`) */
             code: string;
         };
         /** @description Ошибка импорта. Ошибки разбора перечислены в `cells` */
         ImportError: components["schemas"]["Error"] & {
             cells?: components["schemas"]["ImportCellError"][];
         };
-        /** @description Группа записи и подгруппа */
-        RecordGroup: {
-            /** Format: uuid */
-            groupId: string;
-            /**
-             * @description 0 - обе подгруппы, 1 - первая, 2 - вторая
-             * @enum {integer}
-             */
-            subgroup: 0 | 1 | 2;
-        };
+        /**
+         * @description Семестр (1й семестр, 2й семестр)
+         * @enum {integer}
+         */
+        Term: 1 | 2;
         /**
          * @description Вид занятий, колонка «Виды занятий» шахматки (в комментарии значение как в файле)
          * @enum {string}
@@ -2041,7 +2022,13 @@ export interface components {
             term: components["schemas"]["Term"];
             /** Format: uuid */
             disciplineId: string;
-            groups: components["schemas"]["RecordGroup"][];
+            /** @description Группы записи (колонка «Факультет, группа»), порядок не значим */
+            groups: string[];
+            /**
+             * @description Колонка «Подгруппа», одна на все группы записи - 0 обе подгруппы, 1 первая, 2 вторая
+             * @enum {integer}
+             */
+            subgroup: 0 | 1 | 2;
             /** @description Колонка «Кол. студ.» */
             students: number;
             /** @description Колонка «Виды занятий» */
@@ -2121,11 +2108,6 @@ export interface components {
         RecordGroupResponse: {
             /** @description Группа; `name` - `displayName` группы */
             group: components["schemas"]["EntityRef"];
-            /**
-             * @description 0 - обе подгруппы, 1 - первая, 2 - вторая
-             * @enum {integer}
-             */
-            subgroup: 0 | 1 | 2;
             /** @description Курс группы в учебном году записи - номер года (`YearResponse.name`) минус год набора плюс 1 */
             course: number;
         };
@@ -2146,6 +2128,11 @@ export interface components {
             term: components["schemas"]["Term"];
             discipline: components["schemas"]["EntityRef"];
             groups: components["schemas"]["RecordGroupResponse"][];
+            /**
+             * @description Колонка «Подгруппа», одна на все группы записи - 0 обе подгруппы, 1 первая, 2 вторая
+             * @enum {integer}
+             */
+            subgroup: 0 | 1 | 2;
             /** @description Колонка «Кол. студ.» */
             students: number;
             /** @description Колонка «Виды занятий» */
@@ -4242,40 +4229,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        /**
-         * @description Файл РНК и выбор пользователя.
-         *
-         *     Файл `.xls` (РНК, «Расчёт нагрузок кафедры»): лист `Page 1`, таблица разбита на страницы, шапка повторяется на каждой странице. Внутри файла нет признака «текущий» или «прирост», его задаёт параметр `mode`. Допустимы три вида шапки.
-         *
-         *     ### 1. Студенты, ставки
-         *
-         *     | Наименование дисциплины | Тип | Труд. | Группа | Курс | Студентов | лекций | практик | КСР | лаборат. | экзамены | зачеты | КР и КП | контр. раб. | уч. прак. | ВКР | ГЭК | рец. ВКР | Итого | Ставок: бюджет | Ставок: контракт |
-         *     |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-         *
-         *     ### 2. Студенты, рубли (прирост заочников)
-         *
-         *     Те же колонки, что в виде 1, но после «Итого» одна колонка «Объем стоимости курса на год, руб» вместо двух колонок ставок.
-         *
-         *     ### 3. Аспиранты
-         *
-         *     | Наименование дисциплины | Тип | Труд. | Программа | Кафедра | СНР | Курс | Аспирантов | лекций | практик | КСР | лаборат. | экзамены | зачеты | НКР | ГЭК | рец. НКР | Итого | Ставок: бюджет | Ставок: контракт |
-         *     |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-         *
-         *     Студенты записаны как `бюджет+контракт` (`21+1`, `-4+0`, `0+-5`). Группа: `ЭТФ АСУ -21-1,2б` (факультет, специальность, год, номера, тип). Строка-заголовок вроде «Дисциплины МИР» задаёт подраздел для строк под ней; подраздел нужен только разбору (в «ИГА (почасовой фонд)» вместо ставок почасовые часы) и в запись не сохраняется.
-         */
+        /** @description Шахматка и выбор пользователя. Разбираются листы «Осенний семестр» и «Весенний семестр» (колонки по заголовкам шапки), КорпусMap (корпуса и аудитории) и КафедраMap (преподаватели с должностями). Ячейка «Факультет, группа» вида `ЭТФ РИС -21-1,2б` даёт группы 1 и 2. */
         requestBody: {
             content: {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
-                    mode: components["schemas"]["ImportMode"];
-                    /** @description Формы обучения, для которых обнуляются строки, отсутствующие в файле. Только при `mode=replace`. По умолчанию пусто. */
-                    zeroForms?: components["schemas"]["StudyForm"][];
+                    /** @description Загрузить и распределение - часы из колонок преподавателей кафедры. По умолчанию `false` */
+                    teacherHours?: boolean;
                 };
             };
         };
         responses: {
-            /** @description Файл загружен. Возвращены файл, операция `import` и счётчики изменённых записей */
+            /** @description Файл загружен. Возвращены файл и операция `import` */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -4284,7 +4250,7 @@ export interface operations {
                     "application/json": components["schemas"]["FileImportResult"];
                 };
             };
-            /** @description Некорректные параметры (`mode`, `zeroForms`) - `codeInvalidImportOptions`; файл не читается как РНК, в нём нет строк или есть ошибки разбора и сопоставления - `codeInvalidFileData`, ошибки ячеек и строк перечислены в `cells`. */
+            /** @description Файл не читается как шахматка, в нём нет строк или есть ошибки ячеек - `codeInvalidFileData`, ошибки ячеек перечислены в `cells`. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4304,7 +4270,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Среди неудалённых файлов года уже есть файл с тем же `hash` (хеш разобранных строк, см. `FileImportData.hash`), `code = codeDuplicateFileData` (`ErrDuplicateFileData`). Файлы, которые отличаются только порядком строк, разбивкой на страницы или штампом даты, считаются дублями. Режим и `zeroForms` в хеш не входят. */
+            /** @description В году уже есть живая шахматка. С тем же планом (`hash`, без часов преподавателей) - `codeDuplicateFileData`, с другим - `codeLiveFileExists`. Удалённые файлы не мешают, в том числе с тем же планом. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4385,13 +4351,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Исходный XLS файл РНК под именем, с которым его загрузили */
+            /** @description Исходный файл шахматки под именем, с которым его загрузили */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/vnd.ms-excel": string;
+                    "application/vnd.ms-excel.sheet.macroEnabled.12": string;
                 };
             };
             400: components["responses"]["BadRequest"];

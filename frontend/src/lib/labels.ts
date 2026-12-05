@@ -146,11 +146,6 @@ export const recordIssueText: Record<RecordIssue, string> = {
     'Запись удалена, а назначения преподавателей у неё есть. Эти часы не считаются в нагрузке, пока запись не восстановят или назначения не снимут.',
 };
 
-export const importModeLabel: Record<S<'ImportMode'>, string> = {
-  replace: 'Перезаписать',
-  increment: 'Доп. нагрузка',
-};
-
 export const subgroupLabel: Record<0 | 1 | 2, string> = {
   0: 'обе подгруппы',
   1: 'подгр. 1',

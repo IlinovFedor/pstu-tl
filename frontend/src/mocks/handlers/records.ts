@@ -15,7 +15,7 @@ type BatchBody = {
 /** Проверка тела записи — только то, что в описаниях схемы ведёт к 404 */
 function checkRecord(body: RecordRequest) {
   if (!find(db.disciplines, body.disciplineId)) return notFound('codeUnknownDiscipline');
-  for (const g of body.groups) if (!find(db.groups, g.groupId)) return notFound('codeUnknownGroup');
+  for (const g of body.groups) if (!find(db.groups, g)) return notFound('codeUnknownGroup');
   for (const t of body.teachers) {
     const u = find(db.users, t.teacherId);
     if (!u || !isTeacher(u)) return notFound('codeTeacherNotFound');

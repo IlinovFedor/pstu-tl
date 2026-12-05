@@ -9,7 +9,8 @@ export function toRecordRequest(r: RecordResponse): RecordRequest {
   return {
     term: r.term,
     disciplineId: r.discipline.id,
-    groups: r.groups.map((g) => ({ groupId: g.group.id, subgroup: g.subgroup })),
+    groups: r.groups.map((g) => g.group.id),
+    subgroup: r.subgroup,
     students: r.students,
     recordType: r.recordType,
     hours: r.hours,
@@ -32,6 +33,7 @@ export function emptyRecordRequest(disciplineId: string): RecordRequest {
     term: 1,
     disciplineId,
     groups: [],
+    subgroup: 0,
     students: 0,
     recordType: 'lecture',
     hours: 0,

@@ -1,4 +1,4 @@
-// «Править план» и «+ Запись»: диалог с полями плана записи — дисциплина, группы с подгруппами, семестр, вид,
+// «Править план» и «+ Запись»: диалог с полями плана записи — дисциплина, группы, подгруппа, семестр, вид,
 // часы, студенты. Правка сохраняется кнопкой «Сохранить», создание — «Создать».
 import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
@@ -107,16 +107,9 @@ function PlanForm({
                 label={`Группа ${i + 1}`}
                 className="flex-1"
                 items={groupItems}
-                exclude={form.groups.map((x) => x.groupId)}
-                value={g.groupId || null}
-                onChange={(id) => id && set({ groups: form.groups.map((x, j) => (j === i ? { ...x, groupId: id } : x)) })}
-              />
-              <Select
-                label="Подгруппа"
-                className="w-40"
-                value={g.subgroup}
-                onChange={(v) => set({ groups: form.groups.map((x, j) => (j === i ? { ...x, subgroup: v } : x)) })}
-                options={([0, 1, 2] as const).map((s) => ({ id: s, label: subgroupLabel[s] }))}
+                exclude={form.groups}
+                value={g || null}
+                onChange={(id) => id && set({ groups: form.groups.map((x, j) => (j === i ? id : x)) })}
               />
               <IconButton label="Убрать группу" onPress={() => set({ groups: form.groups.filter((_, j) => j !== i) })}>
                 <Icon as={X} />
@@ -125,10 +118,19 @@ function PlanForm({
           ))}
           <AddGroup
             items={groupItems}
-            exclude={form.groups.map((x) => x.groupId)}
-            onAdd={(id) => set({ groups: [...form.groups, { groupId: id, subgroup: 0 }] })}
+            exclude={form.groups}
+            onAdd={(id) => set({ groups: [...form.groups, id] })}
           />
         </div>
+        <Field label="Подгруппа">
+          <Select
+            label="Подгруппа"
+            className="w-40"
+            value={form.subgroup}
+            onChange={(v) => set({ subgroup: v })}
+            options={([0, 1, 2] as const).map((s) => ({ id: s, label: subgroupLabel[s] }))}
+          />
+        </Field>
         <div className="grid grid-cols-4 gap-3">
           <Field label="Семестр">
             <Select

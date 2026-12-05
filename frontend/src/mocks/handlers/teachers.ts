@@ -22,7 +22,7 @@ function incomplete(yearId: string): S<'Calculations'> {
     if (r.yearId !== yearId || r.deletedAt) continue;
     const rest = r.hours - r.teachers.reduce((s, t) => s + t.hours, 0);
     if (rest <= 0) continue;
-    const form = r.groups[0] ? studyFormOfGroup(r.groups[0].groupId) : 'fullTime';
+    const form = r.groups[0] ? studyFormOfGroup(r.groups[0]) : 'fullTime';
     c[`${form}HoursTerm${r.term === 1 ? 1 : 2}`] += rest;
   }
   const main = c.fullTimeHoursTerm1 + c.fullTimeHoursTerm2 + c.postgraduateHoursTerm1 + c.postgraduateHoursTerm2;

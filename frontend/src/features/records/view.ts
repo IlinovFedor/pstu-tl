@@ -27,7 +27,7 @@ export const subgroupShort = (s: 0 | 1 | 2) => (s === 0 ? '' : `п${s}`);
 /** «АСУ-23-1б · подгр. 1 · Лаб · 32 ч» — заголовок панели записи */
 export function recordTitle(r: RecordResponse): string {
   const groups = r.groups.map((g) => g.group.name).join(', ');
-  const sub = r.groups.length === 1 && r.groups[0].subgroup ? ` · ${subgroupLabel[r.groups[0].subgroup]}` : '';
+  const sub = r.subgroup ? ` · ${subgroupLabel[r.subgroup]}` : '';
   return `${groups || 'без групп'}${sub} · ${recordTypeShort[r.recordType]} · ${formatHours(r.hours)}`;
 }
 
@@ -63,7 +63,7 @@ export function compareRecords(a: RecordResponse, b: RecordResponse): number {
     a.term - b.term ||
     (typeOrder.get(a.recordType) ?? 0) - (typeOrder.get(b.recordType) ?? 0) ||
     (a.groups[0]?.group.name ?? '').localeCompare(b.groups[0]?.group.name ?? '', 'ru') ||
-    (a.groups[0]?.subgroup ?? 0) - (b.groups[0]?.subgroup ?? 0)
+    a.subgroup - b.subgroup
   );
 }
 

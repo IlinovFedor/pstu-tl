@@ -6,11 +6,9 @@ import { useQuery } from '@tanstack/react-query';
 import { formatDateTime, formatHours, formatYearName } from '@/lib/format';
 import {
   entityTypeLabel,
-  importModeLabel,
   recordTypeShort,
   requirementShort,
   roleLabel,
-  studyFormLabel,
   subgroupLabel,
   termLabel,
 } from '@/lib/labels';
@@ -53,8 +51,8 @@ const fieldLabel: Record<string, string> = {
   teachers: 'Назначения',
   flagged: 'Пометка',
   hash: 'Хеш данных',
-  mode: 'Режим',
-  zeroForms: 'Обнулить формы',
+  subgroup: 'Подгруппа',
+  teacherHours: 'С распределением',
 };
 
 type Names = (kind: 'user' | 'faculty' | 'department' | 'building' | 'classroom' | 'specialization' | 'group' | 'discipline', id: string) => string;
@@ -120,17 +118,13 @@ function formatValue(field: string, v: unknown, names: Names, yearName: (id: str
       return termLabel[v as 1 | 2] ?? String(v);
     case 'recordType':
       return recordTypeShort[v as S<'RecordType'>] ?? String(v);
-    case 'mode':
-      return importModeLabel[v as S<'ImportMode'>] ?? String(v);
-    case 'zeroForms':
-      return (v as S<'StudyForm'>[]).map((f) => studyFormLabel[f]).join(', ') || '—';
+    case 'subgroup':
+      return subgroupLabel[v as 0 | 1 | 2] ?? String(v);
     case 'requirements':
       return (v as S<'ClassroomRequirement'>[]).map((r) => requirementShort[r]).join(', ') || '—';
     case 'groups':
       return (
-        (v as S<'RecordGroup'>[])
-          .map((g) => `${names('group', g.groupId)}${g.subgroup ? `, ${subgroupLabel[g.subgroup]}` : ''}`)
-          .join('; ') || '—'
+        (v as string[]).map((id) => names('group', id)).join(', ') || '—'
       );
     case 'teachers':
       return (

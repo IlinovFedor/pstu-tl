@@ -53,7 +53,7 @@ export const handlers = [
     if (ls.kind === 'import' || ls.kind === 'fileDelete' || ls.kind === 'fileRestore') return revertFile(ls);
     // чтобы был виден отказ: нельзя удалить созданную операцией группу, по которой есть записи
     const busy = ls.changes.some(
-      (c) => c.entityType === 'group' && !c.prev && db.records.some((r) => !r.deletedAt && r.groups.some((g) => g.groupId === c.entity.id)),
+      (c) => c.entityType === 'group' && !c.prev && db.records.some((r) => !r.deletedAt && r.groups.includes(c.entity.id)),
     );
     if (busy) return apiError(409, 'codeCannotRevert', 'group is used by records');
     return json(addLogSet('revert', ls.yearId, ls.changes.map(reverted), ls.id));

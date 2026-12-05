@@ -62,7 +62,7 @@ export function RecordsTable({
         cell: (c) => {
           const r = c.row.original;
           if (!r.groups.length) return <span className="text-muted">без групп</span>;
-          const text = r.groups.map((g) => `${g.group.name}${g.subgroup ? ` ${subgroupShort(g.subgroup)}` : ''}`).join(', ');
+          const text = [r.groups.map((g) => g.group.name).join(', '), subgroupShort(r.subgroup)].filter(Boolean).join(' ');
           const forms = [...new Set(r.groups.map((g) => formOf(g.group.id)))];
           return (
             <span className="flex min-w-0 items-center gap-1" title={text}>

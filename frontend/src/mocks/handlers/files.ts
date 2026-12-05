@@ -62,6 +62,8 @@ async function toggleImport(id: string, deleted: boolean) {
   const f = find(db.imports, id);
   if (!f) return fileNotFound();
   if (!!f.deletedAt === deleted) return apiError(400, 'codeBadRequest');
+  if (!deleted && db.imports.some((x) => x.yearId === f.yearId && !x.deletedAt))
+    return apiError(409, 'codeLiveFileExists', 'year already has a live file');
   const prev = importData(f);
   f.deletedAt = deleted ? nowIso() : null;
   return json(logFile(deleted ? 'fileDelete' : 'fileRestore', f, prev));
@@ -81,23 +83,23 @@ export const handlers = [
     const file = form.get('file') as File;
     if (file.name.includes('error')) {
       const cells: S<'ImportCellError'>[] = [
-        { term: 1, cell: 'F12', value: '18,5,0', code: 'ErrUnparsableHours' },
-        { term: 1, cell: 'D27', value: 'ЭТФ АСУ -2x-1б', code: 'ErrUnparsableYearOfEnrollment' },
-        { term: 1, cell: 'E31', value: '21++1', code: 'ErrUnparsableStudentsAmount' },
-        { term: 2, cell: 'B8', value: 'Семинар', code: 'ErrUnexpectedRecordType' },
-        { term: 2, cell: '44', value: '', code: 'ErrDuplicateRecordKey' },
+        { sheet: 'Осенний семестр', cell: 'M12', value: '18,5,0', code: 'ErrUnparsableNumber' },
+        { sheet: 'Осенний семестр', cell: 'F27', value: 'ЭТФ АСУ -2x-1б', code: 'ErrUnparsableGroupCell' },
+        { sheet: 'Весенний семестр', cell: 'H8', value: 'Семинар', code: 'ErrUnexpectedRecordType' },
+        { sheet: 'Весенний семестр', cell: 'AB44', value: '12', code: 'ErrTeacherNotFound' },
       ];
       return apiError(400, 'codeInvalidFileData', 'invalid file data', { cells });
     }
-    if (db.imports.some((f) => f.yearId === yearId && !f.deletedAt && f.name === file.name))
-      return apiError(409, 'codeDuplicateFileData', 'duplicate file data');
+    // мок: «тот же план» = то же имя файла
+    const live = db.imports.find((f) => f.yearId === yearId && !f.deletedAt);
+    if (live && live.name === file.name) return apiError(409, 'codeDuplicateFileData', 'duplicate file data');
+    if (live) return apiError(409, 'codeLiveFileExists', 'year already has a live file');
     const created: ImportFile = {
       id: newId(),
       yearId,
       name: file.name,
       hash: newId().slice(-12),
-      mode: form.get('mode') as S<'ImportMode'>,
-      zeroForms: form.getAll('zeroForms') as S<'StudyForm'>[],
+      teacherHours: form.get('teacherHours') === 'true',
       deletedAt: null,
     };
     db.imports.push(created);

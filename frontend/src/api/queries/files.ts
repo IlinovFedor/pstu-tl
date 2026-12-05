@@ -1,4 +1,4 @@
-// Экран «Файлы»: импорт РНК, экспорт, отчёты.
+// Экран «Файлы»: импорт шахматки, экспорт, отчёты.
 // Ключи начинаются с ['years', yearId], поэтому их обновляет invalidateYear.
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap } from '../client';
@@ -8,7 +8,6 @@ import { invalidateYear } from './keys';
 export type ImportFileResponse = S<'FileImportResponse'>;
 export type ExportFileResponse = S<'FileExportResponse'>;
 export type ReportFileResponse = S<'FileReportResponse'>;
-export type ImportMode = S<'ImportMode'>;
 export type ImportCellError = S<'ImportCellError'>;
 
 const filesKey = (yearId: string) => ['years', yearId, 'files'] as const;
@@ -48,26 +47,26 @@ export function useImportAuthors(yearId: string, fileIds: string[]): Map<string,
 export function useImportFile(yearId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, mode, zeroForms }: { file: File; mode: ImportMode; zeroForms: S<'StudyForm'>[] }) =>
+    mutationFn: ({ file, teacherHours }: { file: File; teacherHours: boolean }) =>
       unwrap(
         api.POST('/years/{yearId}/import', {
           params: { path: { yearId } },
           // в схеме двоичное поле описано как string
-          body: { file: file as unknown as string, mode, zeroForms },
+          body: { file: file as unknown as string, teacherHours },
           bodySerializer: () => {
             const form = new FormData();
             form.append('file', file, file.name);
-            form.append('mode', mode);
-            for (const f of zeroForms) form.append('zeroForms', f);
+            form.append('teacherHours', String(teacherHours));
             return form;
           },
         }),
       ),
-    // импорт создаёт и справочники с группами (отдельная операция без года)
+    // импорт создаёт и справочники: группы, корпуса, аудитории, преподавателей (отдельная операция без года)
     onSuccess: () =>
       Promise.all([
         invalidateYear(qc, yearId),
         qc.invalidateQueries({ queryKey: ['catalog'] }),
+        qc.invalidateQueries({ queryKey: ['users'] }),
         qc.invalidateQueries({ queryKey: ['log-sets', 'catalog'] }),
       ]),
   });

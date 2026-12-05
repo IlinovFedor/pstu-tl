@@ -1,4 +1,4 @@
-// Ошибки ячеек и строк из ответа 400 ImportError. Коды показываются как в схеме: русских подписей в общем слое нет.
+// Ошибки ячеек шахматки из ответа 400 ImportError. Коды показываются как в схеме: русских подписей в общем слое нет.
 import type { ImportCellError } from '@/api/queries/files';
 import { formatNumber } from '@/lib/format';
 
@@ -13,7 +13,7 @@ export function CellErrors({ cells }: { cells: ImportCellError[] }) {
         <table className="w-full table-fixed text-base">
           <thead>
             <tr>
-              <th className={`${th} w-20`}>Семестр</th>
+              <th className={`${th} w-36`}>Лист</th>
               <th className={`${th} w-16`}>Ячейка</th>
               <th className={th}>Значение</th>
               <th className={`${th} w-60`}>Что не так</th>
@@ -22,7 +22,9 @@ export function CellErrors({ cells }: { cells: ImportCellError[] }) {
           <tbody>
             {cells.map((c, i) => (
               <tr key={i}>
-                <td className={`${td} tnum`}>{c.term}</td>
+                <td className={`${td} truncate`} title={c.sheet}>
+                  {c.sheet}
+                </td>
                 <td className={`${td} tnum`}>{c.cell}</td>
                 <td className={`${td} truncate`} title={c.value}>
                   {c.value || '—'}

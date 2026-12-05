@@ -86,7 +86,8 @@ const DISCIPLINES = [
 
 type RecTpl = {
   type: S<'RecordType'>;
-  groups: S<'RecordGroup'>[];
+  groups: string[];
+  subgroup?: S<'RecordData'>['subgroup'];
   students: number;
   hours: number;
   term: S<'Term'>;
@@ -103,21 +104,21 @@ const students: Record<string, number> = {
 /** Записи одной дисциплины по типовому плану: лекция на поток, практика, лабораторные по подгруппам, контроль */
 function plan(groups: string[], term: S<'Term'>, opts: { ksr?: boolean; cw?: boolean; exam?: boolean; lab?: number }) {
   const out: RecTpl[] = [];
-  const all = groups.map((g) => ({ groupId: g, subgroup: 0 as const }));
+  const all = groups;
   const total = groups.reduce((s, g) => s + students[g], 0);
   out.push({ type: 'lecture', groups: all, students: total, hours: 36, term });
   for (const g of groups) {
-    out.push({ type: 'practice', groups: [{ groupId: g, subgroup: 0 }], students: students[g], hours: 18, term });
+    out.push({ type: 'practice', groups: [g], students: students[g], hours: 18, term });
     if (opts.lab) {
       const half = Math.ceil(students[g] / 2);
-      out.push({ type: 'lab', groups: [{ groupId: g, subgroup: 1 }], students: half, hours: opts.lab, term });
-      out.push({ type: 'lab', groups: [{ groupId: g, subgroup: 2 }], students: students[g] - half, hours: opts.lab, term });
+      out.push({ type: 'lab', groups: [g], subgroup: 1, students: half, hours: opts.lab, term });
+      out.push({ type: 'lab', groups: [g], subgroup: 2, students: students[g] - half, hours: opts.lab, term });
     }
-    if (opts.ksr) out.push({ type: 'ksr', groups: [{ groupId: g, subgroup: 0 }], students: students[g], hours: 4, term });
-    if (opts.cw) out.push({ type: 'courseWork', groups: [{ groupId: g, subgroup: 0 }], students: students[g], hours: 3 * students[g], term });
+    if (opts.ksr) out.push({ type: 'ksr', groups: [g], students: students[g], hours: 4, term });
+    if (opts.cw) out.push({ type: 'courseWork', groups: [g], students: students[g], hours: 3 * students[g], term });
     out.push({
       type: opts.exam ? 'exam' : 'pass',
-      groups: [{ groupId: g, subgroup: 0 }],
+      groups: [g],
       students: students[g],
       hours: opts.exam ? Math.round(students[g] * 0.35) : Math.round(students[g] * 0.25),
       term,
@@ -194,6 +195,7 @@ export function seed(): Db {
       term: tpl.term,
       disciplineId: seedId(KIND.discipline, d),
       groups: tpl.groups,
+      subgroup: tpl.subgroup ?? 0,
       students: tpl.students,
       recordType: tpl.type,
       hours: tpl.hours,
@@ -280,14 +282,14 @@ export function seed(): Db {
     [3, 4],
     [9, 12],
   ] as const) {
-    add(SEED.year, d, { type: 'lecture', groups: [{ groupId: G.asu221z, subgroup: 0 }], students: 13, hours: 8, term: 2 }, full(who, 8));
-    add(SEED.year, d, { type: 'lab', groups: [{ groupId: G.asu221z, subgroup: 0 }], students: 13, hours: 8, term: 2 }, d === 9 ? [] : full(who, 8));
-    add(SEED.year, d, { type: 'exam', groups: [{ groupId: G.asu221z, subgroup: 0 }], students: 13, hours: 5, term: 2 }, full(who, 5));
+    add(SEED.year, d, { type: 'lecture', groups: [G.asu221z], students: 13, hours: 8, term: 2 }, full(who, 8));
+    add(SEED.year, d, { type: 'lab', groups: [G.asu221z], students: 13, hours: 8, term: 2 }, d === 9 ? [] : full(who, 8));
+    add(SEED.year, d, { type: 'exam', groups: [G.asu221z], students: 13, hours: 5, term: 2 }, full(who, 5));
   }
-  add(SEED.year, 19, { type: 'practice', groups: [{ groupId: G.pg24, subgroup: 0 }], students: 3, hours: 36, term: 1 }, full(4, 36));
-  add(SEED.year, 19, { type: 'pass', groups: [{ groupId: G.pg24, subgroup: 0 }], students: 3, hours: 2, term: 1 }, full(4, 2));
-  add(SEED.year, 16, { type: 'lecture', groups: [{ groupId: G.pg24, subgroup: 0 }], students: 3, hours: 18, term: 2 }, full(14, 18, true));
-  add(SEED.year, 16, { type: 'thesis', groups: [{ groupId: G.pg24, subgroup: 0 }], students: 3, hours: 75, term: 2 }, [
+  add(SEED.year, 19, { type: 'practice', groups: [G.pg24], students: 3, hours: 36, term: 1 }, full(4, 36));
+  add(SEED.year, 19, { type: 'pass', groups: [G.pg24], students: 3, hours: 2, term: 1 }, full(4, 2));
+  add(SEED.year, 16, { type: 'lecture', groups: [G.pg24], students: 3, hours: 18, term: 2 }, full(14, 18, true));
+  add(SEED.year, 16, { type: 'thesis', groups: [G.pg24], students: 3, hours: 75, term: 2 }, [
     { teacherId: T(14), hours: 50, isExtra: false },
   ]);
 
@@ -300,13 +302,13 @@ export function seed(): Db {
     });
   }
   // запись прошлого года по дисциплине, которой нет в текущем
-  add(SEED.yearPrev, 19, { type: 'lecture', groups: [{ groupId: G.asu231, subgroup: 0 }], students: 25, hours: 18, term: 1 }, full(5, 18));
+  add(SEED.yearPrev, 19, { type: 'lecture', groups: [G.asu231], students: 25, hours: 18, term: 1 }, full(5, 18));
 
   // ---------- файлы ----------
   const imports: S<'FileImportResponse'>[] = [
-    { id: seedId(KIND.fileImport, 1), yearId: SEED.year, name: 'РНК_ИТАС_2026_осень.xlsx', hash: 'a3f1c9', mode: 'replace', zeroForms: ['fullTime'], deletedAt: null },
-    { id: seedId(KIND.fileImport, 2), yearId: SEED.year, name: 'РНК_ИТАС_2026_доп.xlsx', hash: '7be210', mode: 'increment', zeroForms: [], deletedAt: null },
-    { id: seedId(KIND.fileImport, 3), yearId: SEED.year, name: 'РНК_ИТАС_2026_черновик.xlsx', hash: '19c0de', mode: 'replace', zeroForms: [], deletedAt: '2026-11-03T12:00:00Z' },
+    { id: seedId(KIND.fileImport, 1), yearId: SEED.year, name: 'Кафедра_ИТАС_Шахматка_v1.xlsm', hash: 'a3f1c9', teacherHours: true, deletedAt: '2026-11-20T09:00:00Z' },
+    { id: seedId(KIND.fileImport, 2), yearId: SEED.year, name: 'Кафедра_ИТАС_Шахматка_v2.xlsm', hash: '7be210', teacherHours: false, deletedAt: null },
+    { id: seedId(KIND.fileImport, 3), yearId: SEED.year, name: 'Кафедра_ИТАС_Шахматка_черновик.xlsm', hash: '19c0de', teacherHours: false, deletedAt: '2026-11-03T12:00:00Z' },
   ];
   const exports: S<'FileExportResponse'>[] = [{ id: seedId(KIND.fileExport, 1), yearId: SEED.year, deletedAt: null }];
   const reports: S<'FileReportResponse'>[] = [
@@ -353,7 +355,7 @@ function seedLogSets(db: Db, pick: <X>(xs: X[]) => X): LogSet[] {
       ? `${nm(db.specializations, g.specializationId)} ${nm(db.departments, g.departmentId)} ${g.snr} -${yy}`
       : `${nm(db.faculties, g.facultyId)} ${nm(db.specializations, g.specializationId)} -${yy}-${g.sequenceNumber}${g.groupType}`;
   };
-  const recName = (r: DbRecord) => [nm(db.disciplines, r.disciplineId), ...r.groups.map((g) => groupName(g.groupId))].join(', ');
+  const recName = (r: DbRecord) => [nm(db.disciplines, r.disciplineId), ...r.groups.map(groupName)].join(', ');
   const recChange = (r: DbRecord, prev: S<'RecordData'> | null, next = data(r)): LogChange => ({
     entityType: 'record',
     entity: { id: r.id, name: recName(r) },
@@ -374,7 +376,7 @@ function seedLogSets(db: Db, pick: <X>(xs: X[]) => X): LogSet[] {
   // импорт
   const imp = db.imports[0];
   push('import', SEED.year, [
-    { entityType: 'fileImport', entity: { id: imp.id, name: imp.name }, prev: null, new: { name: imp.name, hash: imp.hash, mode: imp.mode, zeroForms: imp.zeroForms, deletedAt: null } },
+    { entityType: 'fileImport', entity: { id: imp.id, name: imp.name }, prev: null, new: { name: imp.name, hash: imp.hash, teacherHours: imp.teacherHours, deletedAt: null } },
     ...cur.slice(0, 12).map((r) => recChange(r, null, { ...data(r), teachers: [], flagged: false })),
   ], seedId(KIND.user, 101));
   // массовое назначение

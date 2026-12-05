@@ -28,7 +28,7 @@ function toggle(id: string, deleted: boolean) {
 
 /** По чему мок сопоставляет записи двух лет */
 const matchKey = (r: DbRecord) =>
-  [r.disciplineId, r.term, r.recordType, ...r.groups.map((g) => `${g.groupId}/${g.subgroup}`)].join('|');
+  [r.disciplineId, r.term, r.recordType, r.subgroup, ...[...r.groups].sort()].join('|');
 
 const alive = (yearId: string) => db.records.filter((r) => r.yearId === yearId && !r.deletedAt);
 

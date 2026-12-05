@@ -1,7 +1,7 @@
-// Импорт РНК: форма (файл, режим, обнуление форм), ошибки ячеек и список загруженных файлов.
+// Импорт шахматки: форма (файл, загрузка распределения), ошибки ячеек и список загруженных файлов.
 import { useState } from 'react';
-import { DropZone, FileTrigger, Radio, RadioGroup } from 'react-aria-components';
-import { Circle, CircleDot, FileUp } from 'lucide-react';
+import { DropZone, FileTrigger } from 'react-aria-components';
+import { FileUp } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { isApiError } from '@/api/errors';
 import {
@@ -13,12 +13,10 @@ import {
   useToggleImportedFile,
   type ImportCellError,
   type ImportFileResponse,
-  type ImportMode,
 } from '@/api/queries/files';
-import type { S, StudyForm } from '@/api/types';
+import type { S } from '@/api/types';
 import { cx } from '@/lib/cx';
 import { formatDateTime, timeFromUuidV7 } from '@/lib/format';
-import { importModeLabel, studyFormLabel } from '@/lib/labels';
 import { Button } from '@/ui/Button';
 import { useConfirm } from '@/ui/ConfirmDialog';
 import { FormError } from '@/ui/DataState';
@@ -30,20 +28,12 @@ import { useToast } from '@/ui/Toast';
 import { CellErrors } from './CellErrors';
 import { FileTable } from './FileTable';
 
-const modes: { id: ImportMode; hint: string }[] = [
-  { id: 'replace', hint: 'файл содержит полное состояние' },
-  { id: 'increment', hint: 'файл содержит дельты со знаком' },
-];
-const studyForms = Object.keys(studyFormLabel) as StudyForm[];
-
 function cellsOf(error: unknown): ImportCellError[] {
   if (!isApiError(error) || error.status !== 400) return [];
   return (error.body as S<'ImportError'> | undefined)?.cells ?? [];
 }
 
-const modeText = (f: ImportFileResponse) =>
-  importModeLabel[f.mode] +
-  (f.zeroForms.length ? `, обнулены: ${f.zeroForms.map((z) => studyFormLabel[z].toLowerCase()).join(', ')}` : '');
+const contentText = (f: ImportFileResponse) => (f.teacherHours ? 'план и распределение' : 'только план');
 
 export function ImportSection({
   yearId,
@@ -70,8 +60,9 @@ export function ImportSection({
   const toast = useToast();
 
   const [file, setFile] = useState<File | null>(null);
-  const [mode, setMode] = useState<ImportMode | null>(null);
-  const [zero, setZero] = useState<StudyForm[]>([]);
+  const [teacherHours, setTeacherHours] = useState(false);
+  // в году одна живая шахматка: новую грузят после удаления текущей
+  const live = files.data?.find((f) => !f.deletedAt);
 
   const pick = (f: File | null) => {
     setFile(f);
@@ -79,31 +70,28 @@ export function ImportSection({
   };
 
   const submit = async () => {
-    if (!file || !mode) return;
-    const zeroForms = mode === 'replace' ? zero : [];
+    if (!file) return;
     const ok = await confirm({
-      title: 'Загрузить файл РНК',
+      title: 'Загрузить шахматку',
       text: (
         <>
-          Загрузить «{file.name}» в {yearLabel} в режиме «{importModeLabel[mode]}».{' '}
-          {mode === 'replace'
-            ? 'Записи года, которые есть в файле, будут заменены, остальные из файла — созданы.'
-            : 'Значения файла будут прибавлены к записям года или вычтены из них.'}
-          {zeroForms.length > 0 &&
-            ` Записи форм «${zeroForms.map((z) => studyFormLabel[z]).join('», «')}», которых нет в файле, будут удалены.`}{' '}
-          Назначения преподавателей не меняются.
+          Загрузить «{file.name}» в {yearLabel}. Строки сведутся с записями года по семестру, дисциплине, группам,
+          подгруппе и виду занятий: найденные записи, в том числе удалённые вместе с прошлой шахматкой, восстановятся
+          с планом из файла, остальные строки создадут записи.{' '}
+          {teacherHours
+            ? 'Основные назначения преподавателей в найденных записях заменятся часами из файла, доп. нагрузка останется.'
+            : 'Назначения преподавателей не меняются.'}
         </>
       ),
       action: 'Загрузить',
     });
     if (!ok) return;
     upload.mutate(
-      { file, mode, zeroForms },
+      { file, teacherHours },
       {
         onSuccess: () => {
           setFile(null);
-          setMode(null);
-          setZero([]);
+          setTeacherHours(false);
         },
       },
     );
@@ -114,8 +102,8 @@ export function ImportSection({
     const ok = await confirm({
       title: restore ? 'Восстановить файл импорта' : 'Удалить файл импорта',
       text: restore
-        ? `Восстановить «${f.name}». Записи файла вернутся к состоянию после импорта, более поздние правки этих записей будут перезаписаны (они останутся в истории).`
-        : `Удалить «${f.name}». Записи файла вернутся к состоянию до импорта, созданные им записи будут удалены, более поздние правки этих записей перезаписаны (они останутся в истории). Справочники и назначения не меняются.`,
+        ? `Восстановить «${f.name}». Записи файла вернутся к состоянию после импорта, более поздние правки этих записей будут перезаписаны (они останутся в истории). Если в году есть другая шахматка, сначала удалите её.`
+        : `Удалить «${f.name}». Созданные ею записи будут помечены удалёнными вместе с распределением: следующая шахматка сведёт их с новым планом. Записи, которые она нашла и восстановила, вернутся к состоянию до её загрузки, распределение после неё перезапишется (останется в истории). Справочники не меняются.`,
       action: restore ? 'Восстановить' : 'Удалить',
     });
     if (!ok) return;
@@ -126,7 +114,7 @@ export function ImportSection({
   const historyName = files.data?.find((f) => f.id === historyId)?.name;
 
   return (
-    <Panel aria-label="Импорт" title="Импорт РНК" className="flex-1" bodyClassName="flex min-h-0 flex-1 flex-col">
+    <Panel aria-label="Импорт" title="Импорт шахматки" className="flex-1" bodyClassName="flex min-h-0 flex-1 flex-col">
       <form
         className="flex shrink-0 flex-col gap-2 px-3 pb-3"
         onSubmit={(e) => {
@@ -135,7 +123,7 @@ export function ImportSection({
         }}
       >
         <DropZone
-          aria-label="Файл РНК"
+          aria-label="Файл шахматки"
           getDropOperation={() => 'copy'}
           onDrop={(e) => {
             const item = e.items.find((i) => i.kind === 'file');
@@ -143,52 +131,20 @@ export function ImportSection({
           }}
           className="flex h-12 items-center gap-3 rounded-sm border border-dashed border-border px-2 outline-none data-[drop-target]:border-accent data-[drop-target]:bg-selected data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus"
         >
-          <FileTrigger acceptedFileTypes={['.xls']} onSelect={(l) => l?.[0] && pick(l[0])}>
+          <FileTrigger acceptedFileTypes={['.xlsm', '.xlsx']} onSelect={(l) => l?.[0] && pick(l[0])}>
             <Button icon={<Icon as={FileUp} />}>Выбрать файл</Button>
           </FileTrigger>
           <span className={cx('min-w-0 truncate', !file && 'text-muted')} title={file?.name}>
-            {file ? file.name : 'или перетащите .xls сюда'}
+            {file ? file.name : 'или перетащите .xlsm сюда'}
           </span>
         </DropZone>
 
-        <RadioGroup
-          aria-label="Режим загрузки"
-          value={mode}
-          onChange={(v) => {
-            setMode(v as ImportMode);
-            upload.reset();
-          }}
-          className="flex flex-col"
-        >
-          {modes.map((m) => (
-            <Radio key={m.id} value={m.id} className="group flex h-7 cursor-default items-center gap-2 outline-none">
-              <span className="flex shrink-0 rounded-xs text-muted group-data-[focus-visible]:outline-2 group-data-[focus-visible]:outline-focus group-data-[selected]:text-accent">
-                <Icon as={mode === m.id ? CircleDot : Circle} />
-              </span>
-              <span>{importModeLabel[m.id]}</span>
-              <span className="truncate text-sm text-muted">{m.hint}</span>
-            </Radio>
-          ))}
-        </RadioGroup>
-
-        <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <legend className="mb-1 text-sm font-medium text-muted">
-            Обнулить строки, которых нет в файле (только «{importModeLabel.replace}»)
-          </legend>
-          {studyForms.map((f) => (
-            <Checkbox
-              key={f}
-              isDisabled={mode !== 'replace'}
-              isSelected={mode === 'replace' && zero.includes(f)}
-              onChange={(v) => setZero((z) => (v ? [...z, f] : z.filter((x) => x !== f)))}
-            >
-              {studyFormLabel[f]}
-            </Checkbox>
-          ))}
-        </fieldset>
+        <Checkbox isSelected={teacherHours} onChange={setTeacherHours}>
+          Загрузить распределение — часы из колонок преподавателей
+        </Checkbox>
 
         <div className="flex items-center gap-3">
-          <Button type="submit" variant="primary" isDisabled={!file || !mode || upload.isPending}>
+          <Button type="submit" variant="primary" isDisabled={!file || !!live || upload.isPending}>
             Загрузить
           </Button>
           {upload.isPending && <span className="text-muted">Загрузка…</span>}
@@ -200,7 +156,13 @@ export function ImportSection({
               </Link>
             </span>
           )}
-          {!file && !upload.isSuccess && <span className="text-sm text-muted">Выберите файл и режим</span>}
+          {live && !upload.isPending ? (
+            <span className="min-w-0 truncate text-sm text-muted" title={live.name}>
+              Сначала удалите шахматку «{live.name}»
+            </span>
+          ) : (
+            !file && !upload.isSuccess && <span className="text-sm text-muted">Выберите файл шахматки</span>
+          )}
         </div>
         <FormError error={upload.error} />
       </form>
@@ -218,7 +180,7 @@ export function ImportSection({
           rows={list?.map((f) => ({
             id: f.id,
             title: f.name,
-            subtitle: `${formatDateTime(timeFromUuidV7(f.id))} · ${authors.get(f.id) ?? '—'} · ${modeText(f)}`,
+            subtitle: `${formatDateTime(timeFromUuidV7(f.id))} · ${authors.get(f.id) ?? '—'} · ${contentText(f)}`,
             deleted: !!f.deletedAt,
             onDownload: () =>
               download.mutate(

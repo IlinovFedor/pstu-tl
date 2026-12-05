@@ -103,7 +103,7 @@ function YearRecords({
         </thead>
         <tbody>
           {sorted.map((r) => {
-            const groups = r.groups.map((g) => [g.group.name, subgroupShort(g.subgroup)].filter(Boolean).join(' ')).join(', ');
+            const groups = [r.groups.map((g) => g.group.name).join(', '), subgroupShort(r.subgroup)].filter(Boolean).join(' ');
             const forms = [...new Set(r.groups.map((g) => formOf(g.group.id)))];
             const teachers = r.teachers.map(assignmentLabel).join(', ');
             return (
