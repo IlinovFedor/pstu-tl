@@ -11,12 +11,14 @@
 | Каталог | Что внутри |
 |---|---|
 | `openapi/` | Контракт HTTP API (OpenAPI 3). Единственный источник API для фронтенда, описания полей задают бизнес-правила. |
-| `backend/` | Go: модели и их валидация (`internal/models`), сервисы (`internal/usecases`), доступ к PostgreSQL на sqlc (`internal/repository`), разбор шахматки (`internal/chess`), хранение байтов файлов (`internal/storage`). |
+| `backend/` | Go: модели и их валидация (`internal/models`), сервисы (`internal/usecases`), доступ к PostgreSQL на sqlc (`internal/repository`), HTTP API на ogen (`internal/transport/http`), разбор шахматки (`internal/chess`), хранение байтов файлов (`internal/storage`), запуск сервера (`cmd/server`). |
 | `backend/migrations/` | Схема БД: SQL-миграции goose, встраиваются в бинарник. |
 | `frontend/` | React + TypeScript: TanStack Router/Query/Table, react-aria-components, Tailwind. Типы API генерируются из `openapi/`. Режим моков (MSW) работает без бэкенда. |
 
-HTTP-слой бэкенда ещё не написан: `cmd/server` — заглушка, фронтенд работает на моках. Разбор РНК
-(`internal/rnk`, читает `.xls` через `internal/xls`) выключен build-тегом и к сервисам не подключён.
+Ручки без сервисов (вход, экспорт, отчёты, автоматизации, сравнение годов, нагрузка года по дисциплинам
+и преподавателям) отвечают 501 `codeNotImplemented`. Вход не сделан: сервер требует куку `session`,
+но не проверяет её, операции пишутся на системного пользователя. Разбор РНК (`internal/rnk`, читает
+`.xls` через `internal/xls`) выключен build-тегом и к сервисам не подключён.
 
 ## Глоссарий
 
@@ -146,8 +148,8 @@ COMMIT; файлы без строки в БД удаляются при зап�
 Нужны Go (версия из `backend/go.mod`), Node.js с pnpm, [go-task](https://taskfile.dev) и Docker
 (интеграционные тесты поднимают `postgres:19` через testcontainers).
 
-Сгенерированный код в git не хранится: запросы sqlc, типы API фронтенда, дерево маршрутов и service
-worker моков создаёт `task gen`. Задачи сборки, тестов и линтеров запускают генерацию сами.
+Сгенерированный код в git не хранится: запросы sqlc, HTTP-сервер ogen, типы API фронтенда, дерево
+маршрутов и service worker моков создаёт `task gen`. Задачи сборки, тестов и линтеров запускают генерацию сами.
 
 ```sh
 task gen                  # весь кодген
@@ -159,7 +161,16 @@ task frontend:dev         # фронтенд с прокси /api/v1 на localh
 task --list               # все задачи
 ```
 
-sqlc закреплён в `backend/tools.mod` и запускается как `go tool -modfile=tools.mod sqlc`.
+sqlc и ogen закреплены в `backend/tools.mod` и запускаются как `go tool -modfile=tools.mod <tool>`.
+
+Сервер (`go run ./cmd/server` в `backend/`) настраивается переменными окружения:
+
+| Переменная | Что задаёт |
+|---|---|
+| `DATABASE_DSN` | Подключение к PostgreSQL ролью `service`, обязательно. |
+| `MIGRATOR_DSN` | Подключение ролью `migrator`; если задано, при запуске катятся миграции. Роли `migrator` и `service` создаются заранее. |
+| `STORAGE_DIR` | Каталог байтов загруженных файлов, обязательно. |
+| `HTTP_ADDR` | Адрес сервера, по умолчанию `:9774`. API отвечает под `/api/v1`. |
 
 В git из корня попадают только `backend/`, `frontend/`, `openapi/`, `README.md` и `Taskfile.yml`
 (см. `.gitignore`). Документы заказчика, выгрузки и заметки можно держать в корне — они останутся

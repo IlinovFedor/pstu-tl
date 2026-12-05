@@ -2,6 +2,10 @@ version: '3'
 
 tasks:
   gen:
+    desc: Весь кодген бэкенда
+    deps: [gen:sqlc, gen:api]
+
+  gen:sqlc:
     desc: Сгенерировать доступ к БД (sqlc)
     sources:
       - sqlc.yaml
@@ -12,6 +16,17 @@ tasks:
       - internal/repository/sqlcgen/*.go
     cmds:
       - go tool -modfile=tools.mod sqlc generate
+
+  gen:api:
+    desc: Сгенерировать HTTP-сервер по openapi (ogen)
+    sources:
+      - ogen.yml
+      - ../openapi/**/*.yaml
+      - tools.mod
+    generates:
+      - internal/transport/http/api/*.go
+    cmds:
+      - go tool -modfile=tools.mod ogen --config ogen.yml --target internal/transport/http/api --package api --clean ../openapi/openapi.yaml
 
   build:
     desc: Собрать бэкенд
@@ -29,5 +44,5 @@ tasks:
     desc: gofmt и go vet
     deps: [gen]
     cmds:
-      - test -z "$(gofmt -l cmd internal migrations)" || (gofmt -l cmd internal migrations; exit 1)
+      - test -z "$(gofmt -l cmd internal migrations | grep -v /api/)" || (gofmt -l cmd internal migrations | grep -v /api/; exit 1)
       - go vet ./...

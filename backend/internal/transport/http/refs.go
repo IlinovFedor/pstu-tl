@@ -1,0 +1,175 @@
+package httptransport
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"uuid"
+
+	"github.com/IlinovFedor/pstu-tl/internal/models"
+	"github.com/IlinovFedor/pstu-tl/internal/transport/http/api"
+	"github.com/IlinovFedor/pstu-tl/internal/usecases"
+)
+
+// lazyIndex справочник по id, загружается при первом обращении, удалённые тоже
+type lazyIndex[M interface{ ID() uuid.UUID }] struct {
+	load func(ctx context.Context) ([]M, error)
+	byID map[uuid.UUID]M
+}
+
+func newLazyIndex[M interface{ ID() uuid.UUID }](load func(ctx context.Context) ([]M, error)) *lazyIndex[M] {
+	return &lazyIndex[M]{load: load}
+}
+
+// get сущность id; нет её - ошибка (ссылки держат FK, так что это сбой, а не ошибка запроса)
+func (l *lazyIndex[M]) get(ctx context.Context, id uuid.UUID) (M, error) {
+	if l.byID == nil {
+		items, err := l.load(ctx)
+		if err != nil {
+			var zero M
+			return zero, err
+		}
+		l.byID = make(map[uuid.UUID]M, len(items))
+		for _, item := range items {
+			l.byID[item.ID()] = item
+		}
+	}
+	item, ok := l.byID[id]
+	if !ok {
+		var zero M
+		return zero, fmt.Errorf("referenced %T %v not found", zero, id)
+	}
+	return item, nil
+}
+
+// refs имена связанных сущностей для EntityRef. Один на запрос: каждый справочник грузится целиком
+// один раз и только если нужен; справочники маленькие, это дешевле запросов по id
+type refs struct {
+	faculties       *lazyIndex[models.Faculty]
+	departments     *lazyIndex[models.Department]
+	buildings       *lazyIndex[models.Building]
+	classrooms      *lazyIndex[models.Classroom]
+	specializations *lazyIndex[models.Specialization]
+	disciplines     *lazyIndex[models.Discipline]
+	groups          *lazyIndex[models.Group]
+	users           *lazyIndex[models.User]
+	years           *lazyIndex[models.Year]
+}
+
+func (h *Handler) refs() *refs {
+	s := h.s
+	return &refs{
+		faculties: newLazyIndex(func(ctx context.Context) ([]models.Faculty, error) {
+			return s.Faculties.GetFaculties(ctx, true)
+		}),
+		departments: newLazyIndex(func(ctx context.Context) ([]models.Department, error) {
+			return s.Departments.GetDepartments(ctx, true)
+		}),
+		buildings: newLazyIndex(func(ctx context.Context) ([]models.Building, error) {
+			return s.Buildings.GetBuildings(ctx, true)
+		}),
+		classrooms: newLazyIndex(func(ctx context.Context) ([]models.Classroom, error) {
+			return s.Classrooms.GetClassrooms(ctx, true)
+		}),
+		specializations: newLazyIndex(func(ctx context.Context) ([]models.Specialization, error) {
+			return s.Specializations.GetSpecializations(ctx, true)
+		}),
+		disciplines: newLazyIndex(func(ctx context.Context) ([]models.Discipline, error) {
+			return s.Disciplines.GetDisciplines(ctx, true)
+		}),
+		groups: newLazyIndex(func(ctx context.Context) ([]models.Group, error) {
+			return s.Groups.GetGroups(ctx, true)
+		}),
+		users: newLazyIndex(func(ctx context.Context) ([]models.User, error) {
+			return s.Users.GetUsers(ctx, usecases.UserFilter{ShowDeleted: true})
+		}),
+		years: newLazyIndex(func(ctx context.Context) ([]models.Year, error) {
+			return s.Years.GetYears(ctx, true)
+		}),
+	}
+}
+
+func (r *refs) faculty(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
+	item, err := r.faculties.get(ctx, id)
+	return api.EntityRef{ID: id, Name: item.Name()}, err
+}
+
+func (r *refs) department(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
+	item, err := r.departments.get(ctx, id)
+	return api.EntityRef{ID: id, Name: item.Name()}, err
+}
+
+func (r *refs) building(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
+	item, err := r.buildings.get(ctx, id)
+	return api.EntityRef{ID: id, Name: item.Name()}, err
+}
+
+func (r *refs) classroom(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
+	item, err := r.classrooms.get(ctx, id)
+	return api.EntityRef{ID: id, Name: item.Name()}, err
+}
+
+func (r *refs) specialization(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
+	item, err := r.specializations.get(ctx, id)
+	return api.EntityRef{ID: id, Name: item.Name()}, err
+}
+
+func (r *refs) discipline(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
+	item, err := r.disciplines.get(ctx, id)
+	return api.EntityRef{ID: id, Name: item.Name()}, err
+}
+
+func (r *refs) user(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
+	item, err := r.users.get(ctx, id)
+	return api.EntityRef{ID: id, Name: item.Name()}, err
+}
+
+// userDeleted удалён ли пользователь; для мягких ошибок записи (models.RecordData.Issues)
+func (r *refs) userDeleted(ctx context.Context, id uuid.UUID) (bool, error) {
+	item, err := r.users.get(ctx, id)
+	return item.DeletedAt() != nil, err
+}
+
+// year номер года; name в EntityRef года - номер строкой
+func (r *refs) year(ctx context.Context, id uuid.UUID) (models.Year, error) {
+	return r.years.get(ctx, id)
+}
+
+func (r *refs) yearRef(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
+	item, err := r.years.get(ctx, id)
+	return api.EntityRef{ID: id, Name: strconv.Itoa(item.Name())}, err
+}
+
+// groupDisplayName имя группы для показа по состоянию data (models.GroupData.DisplayName)
+func (r *refs) groupDisplayName(ctx context.Context, data models.GroupData) (string, error) {
+	spec, err := r.specializations.get(ctx, data.SpecializationID())
+	if err != nil {
+		return "", err
+	}
+	var owner string
+	if pg, ok := data.Postgraduate(); ok {
+		dep, err := r.departments.get(ctx, pg.DepartmentID())
+		if err != nil {
+			return "", err
+		}
+		owner = dep.Name()
+	} else {
+		st, _ := data.Student()
+		fac, err := r.faculties.get(ctx, st.FacultyID())
+		if err != nil {
+			return "", err
+		}
+		owner = fac.Name()
+	}
+	return data.DisplayName(owner, spec.Name()), nil
+}
+
+// group EntityRef группы: name - displayName
+func (r *refs) group(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
+	item, err := r.groups.get(ctx, id)
+	if err != nil {
+		return api.EntityRef{}, err
+	}
+	name, err := r.groupDisplayName(ctx, item.Data())
+	return api.EntityRef{ID: id, Name: name}, err
+}

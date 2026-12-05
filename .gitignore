@@ -17,6 +17,7 @@ CLAUDE.md
 
 # Кодген: task gen
 /backend/internal/repository/sqlcgen/
+/backend/internal/transport/http/api/
 /frontend/src/api/schema.d.ts
 /frontend/src/routeTree.gen.ts
 /frontend/public/mockServiceWorker.js
