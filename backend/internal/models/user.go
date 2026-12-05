@@ -12,7 +12,7 @@ type UserRole int
 
 // Нулевое значение - не роль: незаполненная роль не проходит Validate
 const (
-	UserRoleAdmin      UserRole = iota + 1 // служебная, только seed; без кафедры и ставки
+	UserRoleAdmin      UserRole = iota + 1 // служебная, через API не назначается; без кафедры и ставки
 	UserRoleDispatcher                     // диспетчер расписания; кафедра есть, ставки нет
 	UserRoleAssistant
 	UserRoleAssociateProfessor
@@ -20,7 +20,7 @@ const (
 	UserRoleProfessor
 	UserRoleSeniorLecturer
 	UserRoleDean
-	// служебный пользователь для операций без человека (seed, data-миграции); без кафедры, ставки
+	// служебный пользователь для операций без человека (data-миграции); без кафедры, ставки
 	// и пароля, через API не назначается
 	UserRoleSystem
 )

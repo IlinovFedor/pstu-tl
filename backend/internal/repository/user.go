@@ -27,8 +27,7 @@ func NewUserRepository(db *DB) *UserRepository {
 	}
 }
 
-// teacherRoles роли-должности в PG (models.UserRole.IsTeacher). Массивы enum в запросы идут как text[]:
-// pgx не знает OID user_role[]
+// teacherRoles роли-должности в PG (models.UserRole.IsTeacher). Передаются в запросы как text[]
 var teacherRoles = func() []string {
 	var res []string
 	for g, p := range userRoles.toPG {

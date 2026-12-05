@@ -10,8 +10,8 @@ SELECT * FROM users WHERE id = @id;
 SELECT * FROM users WHERE login = @login;
 
 -- name: GetUsers :many
--- teacher_roles - роли-должности (models.UserRole.IsTeacher); has_password NULL - все. Массивы enum идут
--- как text[]: pgx не знает OID user_role[]
+-- teacher_roles - роли-должности (models.UserRole.IsTeacher); has_password NULL - все. Роли
+-- передаются как text[] и сравниваются с role::text
 SELECT * FROM users
 WHERE (@show_deleted::bool OR deleted_at IS NULL)
   AND (NOT @teachers_only::bool OR role::text = ANY(@teacher_roles::text[]))
@@ -64,7 +64,7 @@ WHERE t.id = s.id;
 -- name: UpsertTeachers :many
 -- Ключ (кафедра, имя), варианты ключа склеиваются (первое написание), живые не меняются,
 -- удалённые восстанавливаются.
--- roles и wages - text[]: pgx не знает OID массивов enum
+-- roles и wages передаются как text[] и приводятся к enum в SQL
 WITH input AS (
     SELECT unnest(@ids::uuid[]) AS id, unnest(@logins::text[]) AS login, unnest(@names::text[]) COLLATE ci AS name,
            unnest(@roles::text[])::user_role AS role, unnest(@department_ids::uuid[]) AS department_id,

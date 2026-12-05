@@ -162,8 +162,9 @@ func (d *DB) inTx(ctx context.Context, fn func(ctx context.Context, st *txState)
 	return nil
 }
 
-// mapErr переводит нарушение уникальности в ошибку домена: login пользователя - ErrDuplicateLogin,
-// остальные уникальные ключи - ErrDuplicateName. Прочие ошибки возвращаются как есть
+// mapErr переводит нарушение уникальности в ошибку домена: login пользователя - ErrDuplicateLogin, вторая
+// живая шахматка года - ErrLiveFileExists, остальные уникальные ключи - ErrDuplicateName.
+// Прочие ошибки возвращаются как есть
 func mapErr(err error) error {
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
