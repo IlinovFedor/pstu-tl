@@ -17,12 +17,18 @@ type testEnv struct {
 	logSets *LogSetService
 }
 
+// testDisciplineID дисциплина записей testRecordData, есть в каждом testEnv
+var testDisciplineID = uuid.NewV7()
+
 func newTestEnv() *testEnv {
 	f := newFakes()
+	f.disciplines.rows[testDisciplineID] = models.NewDisciplineData("Математика", nil)
 	return &testEnv{
-		f:       f,
-		yearID:  f.years.seed(2023),
-		records: NewRecordService(f.tx, f.years, f.records, f.users),
+		f:      f,
+		yearID: f.years.seed(2023),
+		records: NewRecordService(f.tx, f.years, f.records, f.users, RecordRefs{
+			Disciplines: f.disciplines, Groups: f.groups, Classrooms: f.classrooms,
+		}),
 		logSets: f.logSetService(),
 	}
 }
@@ -36,7 +42,7 @@ func must(t *testing.T, err error) {
 
 // testRecordData лекционная запись для тестов; hours задаёт её часы, по ним тесты различают состояния
 func testRecordData(hours int) models.RecordData {
-	return models.NewRecordData(models.TermFirst, uuid.NewV7(), nil, models.SubgroupTypeBoth, 10, models.RecordTypeLecture, hours, nil)
+	return models.NewRecordData(models.TermFirst, testDisciplineID, nil, models.SubgroupTypeBoth, 10, models.RecordTypeLecture, hours, nil)
 }
 
 // lectureHours часы записи: метка состояния в тестах
@@ -65,6 +71,39 @@ func (e *testEnv) hours(t *testing.T, id uuid.UUID) int {
 	r, err := e.records.GetRecord(context.Background(), id)
 	must(t, err)
 	return lectureHours(r.Data())
+}
+
+func TestRecord_CheckRefs(t *testing.T) {
+	ctx := context.Background()
+	e := newTestEnv()
+	teacher := e.f.users.seedTeacher()
+	withDiscipline := models.NewRecordData(models.TermFirst, uuid.NewV7(), nil, models.SubgroupTypeBoth, 10, models.RecordTypeLecture, 10, nil)
+	withGroup := models.NewRecordData(models.TermFirst, testDisciplineID, []uuid.UUID{uuid.NewV7()}, models.SubgroupTypeBoth, 10, models.RecordTypeLecture, 10, nil)
+	withClassroom := testRecordData(10)
+	classroom := uuid.NewV7()
+	withClassroom.SetClassroomID(&classroom)
+	twice := testRecordData(10)
+	twice.SetTeachers([]models.TeacherHours{models.NewTeacherHours(teacher, 5, false), models.NewTeacherHours(teacher, 5, false)})
+	extra := testRecordData(10)
+	extra.SetTeachers([]models.TeacherHours{models.NewTeacherHours(teacher, 5, false), models.NewTeacherHours(teacher, 5, true)})
+	for name, tt := range map[string]struct {
+		data models.RecordData
+		want error
+	}{
+		"discipline":         {withDiscipline, models.ErrUnknownDiscipline},
+		"group":              {withGroup, models.ErrUnknownGroup},
+		"classroom":          {withClassroom, models.ErrUnknownClassroom},
+		"teacher twice":      {twice, models.ErrBadRequest},
+		"teacher with extra": {extra, nil},
+	} {
+		if _, err := e.records.CreateRecord(ctx, e.yearID, tt.data); !errors.Is(err, tt.want) {
+			t.Errorf("%s: %v, want %v", name, err, tt.want)
+		}
+	}
+	r := e.create(t, 10)
+	if _, err := e.records.UpdateRecord(ctx, r.ID(), withGroup); !errors.Is(err, models.ErrUnknownGroup) {
+		t.Errorf("update: %v", err)
+	}
 }
 
 func TestRecord_OneLogSetPerCall(t *testing.T) {

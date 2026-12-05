@@ -33,6 +33,23 @@ func ensureExists[D any](ctx context.Context, store LogStore[D], id uuid.UUID, n
 	return nil
 }
 
+// ensureAllExist notFound с первым id, которого нет в store; удалённые сущности есть
+func ensureAllExist[D any](ctx context.Context, store LogStore[D], ids []uuid.UUID, notFound error) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	states, err := store.GetStates(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if _, ok := states[id]; !ok {
+			return fmt.Errorf("%w: %v", notFound, id)
+		}
+	}
+	return nil
+}
+
 // changeState меняет одну сущность в отдельном LogSet и возвращает её новое состояние.
 // notFound возвращается, если сущности нет
 func changeState[D any](ctx context.Context, tx Transactor, store LogStore[D],

@@ -118,24 +118,6 @@ func indexOfRequirement(v api.ClassroomRequirement) int {
 	return -1
 }
 
-// ensureRecordRefs проверяет дисциплину, группы и аудиторию записи (удалённые допустимы): без проверки
-// неизвестный id дошёл бы до внешнего ключа БД. Преподавателей проверяет usecase
-// TODO: проверка ссылок записи место в usecases.RecordService
-func ensureRecordRefs(ctx context.Context, r *refs, d models.RecordData) error {
-	if err := r.disciplines.ensure(ctx, d.DisciplineID(), models.ErrUnknownDiscipline); err != nil {
-		return err
-	}
-	for _, id := range d.Groups() {
-		if err := r.groups.ensure(ctx, id, models.ErrUnknownGroup); err != nil {
-			return err
-		}
-	}
-	if id := d.ClassroomID(); id != nil {
-		return r.classrooms.ensure(ctx, *id, models.ErrUnknownClassroom)
-	}
-	return nil
-}
-
 // recordFields поля записи в API, общие для RecordData и RecordResponse
 type recordFields struct {
 	term         api.Term
@@ -338,9 +320,6 @@ func (h *Handler) CreateRecord(ctx context.Context, req *api.RecordRequest, para
 	if err != nil {
 		return nil, err
 	}
-	if err := ensureRecordRefs(ctx, h.refs(), data); err != nil {
-		return nil, err
-	}
 	item, err := h.s.Records.CreateRecord(ctx, params.YearId, data)
 	if err != nil {
 		return nil, err
@@ -351,9 +330,6 @@ func (h *Handler) CreateRecord(ctx context.Context, req *api.RecordRequest, para
 func (h *Handler) UpdateRecord(ctx context.Context, req *api.RecordRequest, params api.UpdateRecordParams) (api.UpdateRecordRes, error) {
 	data, err := newRecordData(req)
 	if err != nil {
-		return nil, err
-	}
-	if err := ensureRecordRefs(ctx, h.refs(), data); err != nil {
 		return nil, err
 	}
 	item, err := h.s.Records.UpdateRecord(ctx, params.RecordId, data)
