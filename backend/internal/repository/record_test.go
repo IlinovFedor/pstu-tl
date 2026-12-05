@@ -157,10 +157,11 @@ func fullRecord(w recordWorld) *models.Record {
 	return r
 }
 
-func logsByEntity[D any](logs []models.Log[D]) map[uuid.UUID][]models.Log[D] {
-	res := map[uuid.UUID][]models.Log[D]{}
+// logByEntity логи LogSet по сущности: у сущности один лог на LogSet
+func logByEntity[D any](logs []models.Log[D]) map[uuid.UUID]models.Log[D] {
+	res := make(map[uuid.UUID]models.Log[D], len(logs))
 	for _, l := range logs {
-		res[l.EntityID()] = append(res[l.EntityID()], l)
+		res[l.EntityID()] = l
 	}
 	return res
 }
@@ -191,22 +192,22 @@ func TestRecordInsertGet(t *testing.T) {
 	_, err := repo.GetRecord(t.Context(), uuid.NewV7())
 	wantErr(t, err, models.ErrUnknownRecord)
 
-	// запись со связками вставляется одним statement'ом: один лог на запись
+	// лог на запись: создание без prev, new - запись со связками
 	logs, err := repo.GetLogsByLogSet(t.Context(), lsID)
 	mustNoErr(t, err)
-	byEntity := logsByEntity(logs)
-	for rec, n := range map[*models.Record]int{full: 1, bare: 1, gone: 1} {
-		ls := byEntity[rec.ID()]
-		if len(ls) != n {
-			t.Fatalf("record %v: %d logs, want %d", rec.ID(), len(ls), n)
+	byEntity := logByEntity(logs)
+	if len(logs) != 3 || len(byEntity) != 3 {
+		t.Fatalf("%d logs of %d records", len(logs), len(byEntity))
+	}
+	for _, rec := range []*models.Record{full, bare, gone} {
+		l, ok := byEntity[rec.ID()]
+		if !ok {
+			t.Fatalf("record %v: no log", rec.ID())
 		}
-		if _, ok := ls[0].Prev(); ok {
+		if _, ok := l.Prev(); ok {
 			t.Errorf("record %v: create log has prev", rec.ID())
 		}
-		sameRecord(t, "last log", ls[len(ls)-1].New(), rec.Data())
-	}
-	if len(logs) != 3 {
-		t.Fatalf("%d logs", len(logs))
+		sameRecord(t, "new", l.New(), rec.Data())
 	}
 
 	mustNoErr(t, repo.InsertRecords(t.Context(), nil))
@@ -263,31 +264,24 @@ func TestRecordSetStates(t *testing.T) {
 		sameRecord(t, "after SetStates", got.Data(), want)
 	}
 
-	// SetStates - один statement: по логу на каждую переданную запись, untouched без лога
+	// лог на каждую переданную запись, в том числе без изменений; untouched без лога
 	logs, err := repo.GetLogsByLogSet(t.Context(), lsID)
 	mustNoErr(t, err)
-	byEntity := logsByEntity(logs)
-	for rec, c := range map[*models.Record]struct {
-		n    int
-		want models.RecordData
-	}{changed: {1, next}, cleared: {1, clearedNext}, same: {1, same.Data()}} {
-		ls := byEntity[rec.ID()]
-		if len(ls) != c.n {
-			t.Fatalf("record %v: %d logs, want %d", rec.ID(), len(ls), c.n)
+	byEntity := logByEntity(logs)
+	if len(logs) != 3 || len(byEntity) != 3 {
+		t.Fatalf("%d logs of %d records", len(logs), len(byEntity))
+	}
+	for rec, want := range map[*models.Record]models.RecordData{changed: next, cleared: clearedNext, same: same.Data()} {
+		l, ok := byEntity[rec.ID()]
+		if !ok {
+			t.Fatalf("record %v: no log", rec.ID())
 		}
-		prev, ok := ls[0].Prev()
+		prev, ok := l.Prev()
 		if !ok {
 			t.Fatalf("record %v: no prev", rec.ID())
 		}
-		sameRecord(t, "earliest prev", prev, rec.Data())
-		sameRecord(t, "last new", ls[len(ls)-1].New(), c.want)
-		for i := 1; i < len(ls); i++ {
-			p, _ := ls[i].Prev()
-			sameRecord(t, "chain", p, ls[i-1].New())
-		}
-	}
-	if len(byEntity) != 3 {
-		t.Fatalf("logs of %d records", len(byEntity))
+		sameRecord(t, "prev", prev, rec.Data())
+		sameRecord(t, "new", l.New(), want)
 	}
 
 	history, err := repo.GetEntityLogs(t.Context(), changed.ID())
