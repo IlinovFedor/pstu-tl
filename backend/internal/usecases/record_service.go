@@ -2,7 +2,6 @@ package usecases
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"uuid"
@@ -221,13 +220,10 @@ func (s *RecordService) BatchEdit(ctx context.Context, batch RecordBatch) (*mode
 			}
 		}
 		if len(changed) == 0 {
-			return errNothingChanged
+			return nil
 		}
 		return s.recordsRepo.SetStates(ctx, changed)
 	})
-	if errors.Is(err, errNothingChanged) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}

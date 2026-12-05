@@ -127,8 +127,9 @@ func (f *FileImportService) ensureNoLiveFile(ctx context.Context, yearID uuid.UU
 	}
 }
 
-// resolveCatalogs upsert справочников файла в своём LogSet без года и данные записей строк. LogSet, в котором
-// ничего не создано и не восстановлено, откатывается: найденные сущности логов не пишут, и id остаются верными
+// resolveCatalogs upsert справочников файла в своём LogSet без года и данные записей строк. Найденные сущности
+// логов не пишут, поэтому LogSet, в котором ничего не создано и не восстановлено, WithLogSet откатывает,
+// а id остаются верными
 func (f *FileImportService) resolveCatalogs(ctx context.Context, file *chess.File, teacherHours bool) ([]models.RecordData, error) {
 	var rows []models.RecordData
 	logSet := models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindCreate, nil, nil)
@@ -146,16 +147,9 @@ func (f *FileImportService) resolveCatalogs(ctx context.Context, file *chess.Fil
 		for _, row := range file.Rows {
 			rows = append(rows, ids.recordData(row, file.Department))
 		}
-		changed, err := f.repos.LogSets.HasLogs(ctx, logSet.ID())
-		if err != nil {
-			return err
-		}
-		if !changed {
-			return errNothingChanged
-		}
 		return nil
 	})
-	if err != nil && !errors.Is(err, errNothingChanged) {
+	if err != nil {
 		return nil, err
 	}
 	return rows, nil

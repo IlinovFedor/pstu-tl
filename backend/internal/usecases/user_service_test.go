@@ -3,6 +3,7 @@ package usecases
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"uuid"
 
@@ -214,8 +215,11 @@ func TestUser_Passwords(t *testing.T) {
 	if changed.PasswordHash() != "hash:new" {
 		t.Fatal("change password")
 	}
-	if h, _ := us.GetHistory(ctx, b.ID()); len(h) != 1 {
-		t.Fatalf("passwords must not be logged: %d", len(h))
+	// смена пароля видна в истории операцией password_change, данные пользователя в ней не меняются
+	h, _ := us.GetHistory(ctx, b.ID())
+	last := h[len(h)-1]
+	if prev, ok := last.Prev(); last.LogSet.Kind() != models.LogSetKindPasswordChange || !ok || !reflect.DeepEqual(prev, last.New()) {
+		t.Fatalf("password change log: %+v", last)
 	}
 }
 

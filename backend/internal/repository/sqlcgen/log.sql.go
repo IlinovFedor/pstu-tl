@@ -183,7 +183,8 @@ const logSetHasLogs = `-- name: LogSetHasLogs :one
 SELECT EXISTS (SELECT FROM log WHERE log_set_id = $1)
 `
 
-// логи LogSet пишут триггеры сразу, снимки - при его закрытии: строки видны и внутри операции
+// WithLogSet в конце операции: логи LogSet пишут триггеры сразу, снимки - при закрытии, поэтому до закрытия
+// уже видно, изменил ли он что-нибудь
 func (q *Queries) LogSetHasLogs(ctx context.Context, logSetID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, logSetHasLogs, logSetID)
 	var exists bool

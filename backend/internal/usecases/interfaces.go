@@ -19,7 +19,8 @@ type Transactor interface {
 	// у сущности один Log на LogSet со снимками до и после него, сколько бы записей её ни меняли; снимки
 	// снимаются в конце fn, внутри fn логи этого LogSet не закрыты. Возвращает сохранённый LogSet.
 	// Внутри WithTx работает в его транзакции через savepoint: ошибка fn откатывает только этот LogSet
-	// и его записи, а следующий WithLogSet в той же транзакции делает текущим свой LogSet
+	// и его записи, а следующий WithLogSet в той же транзакции делает текущим свой LogSet. LogSet, который
+	// ничего не изменил, откатывается, чтобы в ленте не было пустых операций: результат nil без ошибки
 	WithLogSet(ctx context.Context, logSet *models.LogSet, fn func(ctx context.Context) error) (*models.LogSet, error)
 }
 
@@ -43,8 +44,6 @@ type LogSetRepository interface {
 	// GetLogSetsByYear лента операций от новых к старым (по убыванию id) с числом изменённых сущностей
 	// каждой во всех доменах; yearID nil - правки справочников
 	GetLogSetsByYear(ctx context.Context, yearID *uuid.UUID) ([]models.LogSetFeedItem, error)
-	// HasLogs изменил ли LogSet хоть одну сущность. Работает и внутри WithLogSet, до закрытия его логов
-	HasLogs(ctx context.Context, id uuid.UUID) (bool, error)
 }
 
 // CalculationRepository интерфейс для работы с калькуляциями по преподавателям

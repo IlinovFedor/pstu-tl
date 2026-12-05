@@ -117,7 +117,15 @@ func TestLogSetFeed(t *testing.T) {
 		return execInTx(ctx, db, `INSERT INTO year (id, name, wage_normal_hours, ext_hourly_wage_tier1,
 			ext_hourly_wage_tier2, ext_hourly_wage_tier3, wage_tolerance) VALUES ($1, 2026, 1, 1, 1, 1, 1)`, yearID)
 	})
-	inYear := inLogSet(t, db, models.LogSetKindBatchEdit, &yearID, func(context.Context) error { return nil })
+	inYear := inLogSet(t, db, models.LogSetKindUpdate, &yearID, func(ctx context.Context) error {
+		return execInTx(ctx, db, `UPDATE year SET wage_tolerance = 2 WHERE id = $1`, yearID)
+	})
+	// LogSet без изменений откатывается и в ленту не попадает
+	empty, err := db.WithLogSet(t.Context(), models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindBatchEdit, &yearID, nil),
+		func(context.Context) error { return nil })
+	if err != nil || empty != nil {
+		t.Fatalf("empty log set = %+v, %v", empty, err)
+	}
 
 	feed, err := logSets.GetLogSetsByYear(t.Context(), nil)
 	mustNoErr(t, err)
@@ -130,7 +138,7 @@ func TestLogSetFeed(t *testing.T) {
 	}
 	feed, err = logSets.GetLogSetsByYear(t.Context(), &yearID)
 	mustNoErr(t, err)
-	if len(feed) != 1 || feed[0].ID() != inYear || feed[0].ChangesCount() != 0 || *feed[0].YearID() != yearID {
+	if len(feed) != 1 || feed[0].ID() != inYear || feed[0].ChangesCount() != 1 || *feed[0].YearID() != yearID {
 		t.Fatalf("year feed = %+v", feed)
 	}
 }

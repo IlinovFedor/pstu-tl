@@ -24,5 +24,6 @@ WHERE l.entity_id = @entity_id AND l.domain = @domain
 ORDER BY l.log_set_id, l.id;
 
 -- name: LogSetHasLogs :one
--- логи LogSet пишут триггеры сразу, снимки - при его закрытии: строки видны и внутри операции
+-- WithLogSet в конце операции: логи LogSet пишут триггеры сразу, снимки - при закрытии, поэтому до закрытия
+-- уже видно, изменил ли он что-нибудь
 SELECT EXISTS (SELECT FROM log WHERE log_set_id = @log_set_id);

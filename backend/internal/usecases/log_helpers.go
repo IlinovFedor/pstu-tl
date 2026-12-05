@@ -2,16 +2,12 @@ package usecases
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
-
-// errNothingChanged внутренний сигнал откатить LogSet, в котором нечего записать
-var errNothingChanged = errors.New("nothing changed")
 
 // deletable указатель на Data с мягким удалением
 type deletable[D any] interface {
@@ -20,7 +16,7 @@ type deletable[D any] interface {
 	SetDeletedAt(deletedAt *time.Time)
 }
 
-// inLogSet одна операция: LogSet и все её записи в одной транзакции
+// inLogSet одна операция: LogSet и все её записи в одной транзакции; nil - операция ничего не изменила
 func inLogSet(ctx context.Context, tx Transactor, kind models.LogSetKind, yearID *uuid.UUID, fn func(ctx context.Context) error) (*models.LogSet, error) {
 	return tx.WithLogSet(ctx, models.NewLogSet(uuid.NewV7(), uuid.Nil(), kind, yearID, nil), fn)
 }

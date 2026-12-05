@@ -92,6 +92,13 @@ func (d *DB) WithLogSet(ctx context.Context, logSet *models.LogSet, fn func(ctx 
 		if err := fn(ctx); err != nil {
 			return err
 		}
+		changed, err := sqlcgen.New(st.tx).LogSetHasLogs(ctx, stored.ID())
+		if err != nil {
+			return fmt.Errorf("log set has logs: %w", err)
+		}
+		if !changed {
+			return errEmptyLogSet
+		}
 		// закрыть логи LogSet сейчас, а не при COMMIT: следующий LogSet той же транзакции может снова
 		// изменить те же сущности, и снимок этого LogSet должен быть до его правок
 		if _, err := st.tx.Exec(ctx, "SET CONSTRAINTS log_close IMMEDIATE; SET CONSTRAINTS log_close DEFERRED"); err != nil {
@@ -100,11 +107,17 @@ func (d *DB) WithLogSet(ctx context.Context, logSet *models.LogSet, fn func(ctx 
 		// внешний LogSet снова текущий; при ошибке это сделает откат savepoint'а
 		return setLogSetID(ctx, st, prev)
 	})
+	if errors.Is(err, errEmptyLogSet) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
 	return stored, nil
 }
+
+// errEmptyLogSet откатывает LogSet, который ничего не изменил
+var errEmptyLogSet = errors.New("empty log set")
 
 func setLogSetID(ctx context.Context, st *txState, id string) error {
 	if _, err := st.tx.Exec(ctx, "SELECT set_config('app.log_set_id', $1, true)", id); err != nil {

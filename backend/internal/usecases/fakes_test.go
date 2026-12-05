@@ -20,6 +20,9 @@ import (
 
 var fakeActorID = uuid.NewV7()
 
+// errFakeEmptyLogSet откатывает пустой LogSet, как WithLogSet в БД
+var errFakeEmptyLogSet = errors.New("fake: empty log set")
+
 func compareUUID(a, b uuid.UUID) int {
 	return bytes.Compare(a[:], b[:])
 }
@@ -75,10 +78,6 @@ func (f *fakeLogSetRepo) GetLogSetsByYear(_ context.Context, yearID *uuid.UUID) 
 	return res, nil
 }
 
-func (f *fakeLogSetRepo) HasLogs(_ context.Context, id uuid.UUID) (bool, error) {
-	return f.changes(id) > 0, nil
-}
-
 // logCountIn число логов операции logSetID в таблице
 func logCountIn[D any](t *fakeTable[D], logSetID uuid.UUID) int {
 	var n int
@@ -121,8 +120,19 @@ func (f *fakeTransactor) WithLogSet(ctx context.Context, logSet *models.LogSet, 
 			return fmt.Errorf("fake: log set %v already exists", saved.ID())
 		}
 		f.logSets.sets[saved.ID()] = *saved
-		return fn(context.WithValue(ctx, logSetKey{}, saved.ID()))
+		if err := fn(context.WithValue(ctx, logSetKey{}, saved.ID())); err != nil {
+			delete(f.logSets.sets, saved.ID())
+			return err
+		}
+		if f.logSets.changes(saved.ID()) == 0 {
+			delete(f.logSets.sets, saved.ID())
+			return errFakeEmptyLogSet
+		}
+		return nil
 	})
+	if errors.Is(err, errFakeEmptyLogSet) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -336,7 +346,7 @@ func (f *fakeUserRepo) GetTakenLogins(_ context.Context, base string) ([]string,
 	return res, nil
 }
 
-// SetPasswordHashes требует LogSet, как триггер; лога не пишет: снимок без хеша не меняется
+// SetPasswordHashes пишет лог пользователя, как триггер: снимок без хеша, prev = new
 func (f *fakeUserRepo) SetPasswordHashes(ctx context.Context, hashes map[uuid.UUID]string) error {
 	if _, ok := ctx.Value(logSetKey{}).(uuid.UUID); !ok {
 		return errors.New("fake: password change outside of a log set")
@@ -344,6 +354,11 @@ func (f *fakeUserRepo) SetPasswordHashes(ctx context.Context, hashes map[uuid.UU
 	for id := range hashes {
 		if _, ok := f.rows[id]; !ok {
 			return models.ErrUnknownUser
+		}
+	}
+	for _, id := range slices.SortedFunc(maps.Keys(hashes), compareUUID) {
+		if err := f.write(ctx, id, f.rows[id]); err != nil {
+			return err
 		}
 	}
 	maps.Copy(f.hashes, hashes)
