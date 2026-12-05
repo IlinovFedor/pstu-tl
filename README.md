@@ -11,11 +11,12 @@
 | Каталог | Что внутри |
 |---|---|
 | `openapi/` | Контракт HTTP API (OpenAPI 3). Единственный источник API для фронтенда, описания полей задают бизнес-правила. |
-| `backend/` | Go: модели и их валидация (`internal/models`), сервисы (`internal/usecases`), доступ к PostgreSQL на sqlc (`internal/repository`), разбор шахматки (`internal/chess`) и чтение `.xls` (`internal/xls`), хранение байтов файлов (`internal/storage`). |
+| `backend/` | Go: модели и их валидация (`internal/models`), сервисы (`internal/usecases`), доступ к PostgreSQL на sqlc (`internal/repository`), разбор шахматки (`internal/chess`), хранение байтов файлов (`internal/storage`). |
 | `backend/migrations/` | Схема БД: SQL-миграции goose, встраиваются в бинарник. |
 | `frontend/` | React + TypeScript: TanStack Router/Query/Table, react-aria-components, Tailwind. Типы API генерируются из `openapi/`. Режим моков (MSW) работает без бэкенда. |
 
-HTTP-слой бэкенда ещё не написан: `cmd/server` — заглушка, фронтенд работает на моках.
+HTTP-слой бэкенда ещё не написан: `cmd/server` — заглушка, фронтенд работает на моках. Разбор РНК
+(`internal/rnk`, читает `.xls` через `internal/xls`) выключен build-тегом и к сервисам не подключён.
 
 ## Глоссарий
 
