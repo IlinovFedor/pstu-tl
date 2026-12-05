@@ -21,13 +21,13 @@ func newLazyIndex[M interface{ ID() uuid.UUID }](load func(ctx context.Context) 
 	return &lazyIndex[M]{load: load}
 }
 
-// get сущность id; нет её - ошибка (ссылки держат FK, так что это сбой, а не ошибка запроса)
-func (l *lazyIndex[M]) get(ctx context.Context, id uuid.UUID) (M, error) {
+// find сущность id и есть ли она
+func (l *lazyIndex[M]) find(ctx context.Context, id uuid.UUID) (M, bool, error) {
 	if l.byID == nil {
 		items, err := l.load(ctx)
 		if err != nil {
 			var zero M
-			return zero, err
+			return zero, false, err
 		}
 		l.byID = make(map[uuid.UUID]M, len(items))
 		for _, item := range items {
@@ -35,11 +35,31 @@ func (l *lazyIndex[M]) get(ctx context.Context, id uuid.UUID) (M, error) {
 		}
 	}
 	item, ok := l.byID[id]
+	return item, ok, nil
+}
+
+// get сущность id; нет её - ошибка (ссылки держат FK, так что это сбой, а не ошибка запроса)
+func (l *lazyIndex[M]) get(ctx context.Context, id uuid.UUID) (M, error) {
+	item, ok, err := l.find(ctx, id)
+	if err != nil {
+		return item, err
+	}
 	if !ok {
-		var zero M
-		return zero, fmt.Errorf("referenced %T %v not found", zero, id)
+		return item, fmt.Errorf("referenced %T %v not found", item, id)
 	}
 	return item, nil
+}
+
+// ensure проверяет, что сущность id есть (удалённая тоже); нет - notFound
+func (l *lazyIndex[M]) ensure(ctx context.Context, id uuid.UUID, notFound error) error {
+	_, ok, err := l.find(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("%w: %v", notFound, id)
+	}
+	return nil
 }
 
 // refs имена связанных сущностей для EntityRef. Один на запрос: каждый справочник грузится целиком

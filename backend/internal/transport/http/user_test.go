@@ -111,8 +111,21 @@ func TestUsers(t *testing.T) {
 	c.do(http.MethodPut, "/users/"+t1.ID, map[string]any{
 		"name": "Петрова П. П.", "role": "professor", "departmentId": itas, "wage": 1, "login": "arkhipov",
 	}).expectError(t, http.StatusConflict, "codeDuplicateName")
-	// TODO: 409 codeTeacherHasHours (преподаватель с часами становится dispatcher) - нужна запись с часами,
-	// а ручек записей пока нет
+	// преподаватель с часами в записи не становится dispatcher
+	env := recordEnv{
+		discipline: createRef(t, c, "/disciplines", "Математика"),
+		group1: createWith(t, c, "/groups", map[string]any{
+			"facultyId": createRef(t, c, "/faculties", "ЭТФ"), "specializationId": createRef(t, c, "/specializations", "АСУ"),
+			"yearOfEnrollment": 2021, "sequenceNumber": 1, "groupType": "б",
+		}),
+	}
+	yearID := createWith(t, c, "/years", map[string]any{
+		"name": 2024, "wageNormalHours": 900, "extHourlyWageTier1": 1, "extHourlyWageTier2": 2, "extHourlyWageTier3": 3, "wageTolerance": 0,
+	})
+	createRecord(t, c, yearID, env.request(10, assign(t1.ID, 4, false)))
+	c.do(http.MethodPut, "/users/"+t1.ID, map[string]any{
+		"name": "Архипов А. В.", "role": "dispatcher", "departmentId": itas, "wage": nil, "login": "arkhipov",
+	}).expectError(t, http.StatusConflict, "codeTeacherHasHours")
 
 	var list []user
 	c.do(http.MethodGet, "/users?teachersOnly=true", nil).expect(t, http.StatusOK, &list)
