@@ -8,14 +8,33 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-// GroupService CRUD групп студентов и аспирантов. Каждый вызов, который пишет, - один LogSet без года
+// GroupService CRUD групп студентов и аспирантов. Каждый вызов, который пишет, - один LogSet без года.
+// Факультет, специальность и кафедра группы должны существовать; удалённые допустимы
 type GroupService struct {
-	transactor Transactor
-	repo       GroupRepository
+	transactor      Transactor
+	repo            GroupRepository
+	faculties       LogStore[models.FacultyData]
+	specializations LogStore[models.SpecializationData]
+	departments     LogStore[models.DepartmentData]
 }
 
-func NewGroupService(transactor Transactor, repo GroupRepository) *GroupService {
-	return &GroupService{transactor: transactor, repo: repo}
+func NewGroupService(transactor Transactor, repo GroupRepository, faculties LogStore[models.FacultyData],
+	specializations LogStore[models.SpecializationData], departments LogStore[models.DepartmentData],
+) *GroupService {
+	return &GroupService{transactor: transactor, repo: repo, faculties: faculties, specializations: specializations, departments: departments}
+}
+
+// checkRefs ссылки группы: models.ErrUnknownSpecialization, ErrUnknownFaculty у студентов, ErrUnknownDepartment
+// у аспирантов
+func (s *GroupService) checkRefs(ctx context.Context, data models.GroupData) error {
+	if err := ensureExists(ctx, s.specializations, data.SpecializationID(), models.ErrUnknownSpecialization); err != nil {
+		return err
+	}
+	if pg, ok := data.Postgraduate(); ok {
+		return ensureExists(ctx, s.departments, pg.DepartmentID(), models.ErrUnknownDepartment)
+	}
+	st, _ := data.Student()
+	return ensureExists(ctx, s.faculties, st.FacultyID(), models.ErrUnknownFaculty)
 }
 
 func (s *GroupService) GetGroups(ctx context.Context, showDeleted bool) ([]models.Group, error) {
@@ -45,6 +64,9 @@ func (s *GroupService) CreatePostgraduateGroup(ctx context.Context,
 func (s *GroupService) create(ctx context.Context, data models.GroupData) (*models.Group, error) {
 	group := models.NewGroup(uuid.NewV7(), data)
 	_, err := inLogSet(ctx, s.transactor, models.LogSetKindCreate, nil, func(ctx context.Context) error {
+		if err := s.checkRefs(ctx, data); err != nil {
+			return err
+		}
 		return s.repo.InsertGroup(ctx, group)
 	})
 	if err != nil {
@@ -76,7 +98,14 @@ func (s *GroupService) UpdatePostgraduateGroup(ctx context.Context,
 }
 
 func (s *GroupService) update(ctx context.Context, id uuid.UUID, apply func(models.GroupData) (models.GroupData, error)) (*models.Group, error) {
-	data, err := changeState(ctx, s.transactor, s.repo, models.LogSetKindUpdate, nil, id, models.ErrUnknownGroup, apply)
+	data, err := changeState(ctx, s.transactor, s.repo, models.LogSetKindUpdate, nil, id, models.ErrUnknownGroup,
+		func(current models.GroupData) (models.GroupData, error) {
+			next, err := apply(current)
+			if err != nil {
+				return current, err
+			}
+			return next, s.checkRefs(ctx, next)
+		})
 	if err != nil {
 		return nil, err
 	}

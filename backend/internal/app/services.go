@@ -47,7 +47,7 @@ func NewServices(db *repository.DB, storage usecases.FileStorage, hasher usecase
 		Classrooms:      usecases.NewClassroomService(db, repos.Classrooms, repos.Buildings),
 		Specializations: usecases.NewSpecializationService(db, repos.Specializations),
 		Disciplines:     usecases.NewDisciplineService(db, repos.Disciplines),
-		Groups:          usecases.NewGroupService(db, repos.Groups),
+		Groups:          usecases.NewGroupService(db, repos.Groups, repos.Faculties, repos.Specializations, repos.Departments),
 		Users:           usecases.NewUserService(db, repos.Users, repos.Departments, repos.Records, hasher),
 		Years:           usecases.NewYearService(db, repos.Years),
 		Records:         usecases.NewRecordService(db, repos.Years, repos.Records, repos.Users),

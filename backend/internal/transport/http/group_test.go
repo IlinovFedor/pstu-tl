@@ -1,6 +1,7 @@
 package httptransport_test
 
 import (
+	"maps"
 	"net/http"
 	"testing"
 	"time"
@@ -64,6 +65,19 @@ func TestGroups(t *testing.T) {
 		t.Fatalf("postgraduate created: %+v", pg)
 	}
 	c.do(http.MethodPost, "/groups", postgraduate).expectError(t, http.StatusConflict, "codeDuplicateName")
+
+	const unknownID = "01900000-0000-7000-8000-000000000000"
+	for field, code := range map[string]string{
+		"facultyId": "codeUnknownFaculty", "specializationId": "codeUnknownSpecialization",
+	} {
+		bad := maps.Clone(student)
+		bad[field] = unknownID
+		c.do(http.MethodPost, "/groups", bad).expectError(t, http.StatusNotFound, code)
+		c.do(http.MethodPut, "/groups/"+st.ID, bad).expectError(t, http.StatusNotFound, code)
+	}
+	badPG := maps.Clone(postgraduate)
+	badPG["departmentId"] = unknownID
+	c.do(http.MethodPost, "/groups", badPG).expectError(t, http.StatusNotFound, "codeUnknownDepartment")
 
 	// не хватает полей вида: ogen не выбирает вид и отвечает 400
 	c.do(http.MethodPost, "/groups", map[string]any{"groupType": "б"}).expectError(t, http.StatusBadRequest, "codeBadRequest")
@@ -134,7 +148,6 @@ func TestGroups(t *testing.T) {
 		t.Fatalf("switched: %+v", switched)
 	}
 
-	const unknownID = "01900000-0000-7000-8000-000000000000"
 	unknown := "/groups/" + unknownID
 	c.do(http.MethodGet, unknown, nil).expectError(t, http.StatusNotFound, "codeUnknownGroup")
 	c.do(http.MethodPut, unknown, student).expectError(t, http.StatusNotFound, "codeUnknownGroup")

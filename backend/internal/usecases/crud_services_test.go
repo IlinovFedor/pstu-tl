@@ -418,13 +418,27 @@ func TestDepartmentAndGroupServices(t *testing.T) {
 		t.Fatal("restored department must be listed")
 	}
 
-	gs := NewGroupService(e.f.tx, e.f.groups)
-	g, err := gs.CreatePostgraduateGroup(ctx, uuid.NewV7(), d.ID(), "снр", 2021)
+	gs := NewGroupService(e.f.tx, e.f.groups, e.f.faculties, e.f.specializations, e.f.departments)
+	spec := uuid.NewV7()
+	e.f.specializations.rows[spec] = models.NewSpecializationData("ИИС", nil)
+	if _, err := gs.CreatePostgraduateGroup(ctx, uuid.NewV7(), d.ID(), "снр", 2021); !errors.Is(err, models.ErrUnknownSpecialization) {
+		t.Fatalf("unknown specialization: %v", err)
+	}
+	if _, err := gs.CreatePostgraduateGroup(ctx, spec, uuid.NewV7(), "снр", 2021); !errors.Is(err, models.ErrUnknownDepartment) {
+		t.Fatalf("unknown department: %v", err)
+	}
+	if _, err := gs.CreateStudentGroup(ctx, uuid.NewV7(), spec, 2021, 1, models.GroupTypeBachelor); !errors.Is(err, models.ErrUnknownFaculty) {
+		t.Fatalf("unknown faculty: %v", err)
+	}
+	g, err := gs.CreatePostgraduateGroup(ctx, spec, d.ID(), "снр", 2021)
 	must(t, err)
 	g2, err := gs.UpdatePostgraduateGroup(ctx, g.ID(), g.SpecializationID(), d.ID(), "снр2", 2022)
 	must(t, err)
 	if p, ok := g2.Postgraduate(); !ok || p.Snr() != "снр2" {
 		t.Fatal("update failed")
+	}
+	if _, err := gs.UpdateStudentGroup(ctx, g.ID(), uuid.NewV7(), spec, 2021, 1, models.GroupTypeBachelor); !errors.Is(err, models.ErrUnknownFaculty) {
+		t.Fatalf("update to unknown faculty: %v", err)
 	}
 	if _, err := gs.CreateStudentGroup(ctx, uuid.NewV7(), uuid.NewV7(), 2021, 1, models.GroupTypePostgraduate); !errors.Is(err, models.ErrBadRequest) {
 		t.Fatalf("student group of postgraduate type: %v", err)

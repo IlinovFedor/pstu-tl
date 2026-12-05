@@ -21,6 +21,18 @@ func inLogSet(ctx context.Context, tx Transactor, kind models.LogSetKind, yearID
 	return tx.WithLogSet(ctx, models.NewLogSet(uuid.NewV7(), uuid.Nil(), kind, yearID, nil), fn)
 }
 
+// ensureExists notFound, если сущности id нет в store; удалённая сущность есть
+func ensureExists[D any](ctx context.Context, store LogStore[D], id uuid.UUID, notFound error) error {
+	states, err := store.GetStates(ctx, []uuid.UUID{id})
+	if err != nil {
+		return err
+	}
+	if _, ok := states[id]; !ok {
+		return fmt.Errorf("%w: %v", notFound, id)
+	}
+	return nil
+}
+
 // changeState меняет одну сущность в отдельном LogSet и возвращает её новое состояние.
 // notFound возвращается, если сущности нет
 func changeState[D any](ctx context.Context, tx Transactor, store LogStore[D],

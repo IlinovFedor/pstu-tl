@@ -144,9 +144,7 @@ func (h *Handler) GetGroup(ctx context.Context, params api.GetGroupParams) (api.
 	return h.groupResult(ctx, item)
 }
 
-// CreateGroup создаёт группу по виду запроса.
-// TODO: несуществующие факультет, специальность или кафедра в запросе дают 500, а не 404 codeUnknown*:
-// GroupService их не проверяет, а нарушение внешнего ключа репозиторий в ошибку модели не переводит
+// CreateGroup создаёт группу по виду запроса
 func (h *Handler) CreateGroup(ctx context.Context, req api.GroupRequest) (api.CreateGroupRes, error) {
 	var item *models.Group
 	var err error
