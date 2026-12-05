@@ -412,7 +412,8 @@ func TestDepartmentAndGroupServices(t *testing.T) {
 	if list, _ := ds.GetDepartments(ctx, false); len(list) != 0 {
 		t.Fatal("deleted department must be hidden")
 	}
-	must(t, ds.RestoreDepartment(ctx, d.ID()))
+	_, err = ds.RestoreDepartment(ctx, d.ID())
+	must(t, err)
 	if list, _ := ds.GetDepartments(ctx, false); len(list) != 1 {
 		t.Fatal("restored department must be listed")
 	}
@@ -471,7 +472,8 @@ func TestBuildingAndClassroomServices(t *testing.T) {
 	if list, _ := cs.GetClassrooms(ctx, false); len(list) != 0 {
 		t.Fatal("deleted classroom must be hidden")
 	}
-	must(t, cs.RestoreClassroom(ctx, c.ID()))
+	_, err = cs.RestoreClassroom(ctx, c.ID())
+	must(t, err)
 	if list, _ := cs.GetClassrooms(ctx, false); len(list) != 1 {
 		t.Fatal("restored classroom must be listed")
 	}

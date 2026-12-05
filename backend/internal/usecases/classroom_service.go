@@ -63,9 +63,12 @@ func (s *ClassroomService) DeleteClassroom(ctx context.Context, id uuid.UUID) er
 	return err
 }
 
-func (s *ClassroomService) RestoreClassroom(ctx context.Context, id uuid.UUID) error {
-	_, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownClassroom)
-	return err
+func (s *ClassroomService) RestoreClassroom(ctx context.Context, id uuid.UUID) (*models.Classroom, error) {
+	data, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownClassroom)
+	if err != nil {
+		return nil, err
+	}
+	return models.NewClassroom(id, data), nil
 }
 
 // GetHistory история аудитории

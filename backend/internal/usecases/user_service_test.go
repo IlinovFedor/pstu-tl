@@ -234,10 +234,11 @@ func TestUser_SystemUserIsReadOnly(t *testing.T) {
 	_, errUpdate := us.UpdateUser(ctx, sys, dispatcherData("robot", "Робот", dep))
 	_, errChange := us.ChangePassword(ctx, sys, "secret")
 	_, errReset := us.ResetPasswords(ctx, []uuid.UUID{sys})
+	_, errRestore := us.RestoreUser(ctx, sys)
 	for name, err := range map[string]error{
 		"update":          errUpdate,
 		"delete":          us.DeleteUser(ctx, sys),
-		"restore":         us.RestoreUser(ctx, sys),
+		"restore":         errRestore,
 		"change password": errChange,
 		"reset passwords": errReset,
 	} {

@@ -88,9 +88,12 @@ func (s *GroupService) DeleteGroup(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-func (s *GroupService) RestoreGroup(ctx context.Context, id uuid.UUID) error {
-	_, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownGroup)
-	return err
+func (s *GroupService) RestoreGroup(ctx context.Context, id uuid.UUID) (*models.Group, error) {
+	data, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownGroup)
+	if err != nil {
+		return nil, err
+	}
+	return models.NewGroup(id, data), nil
 }
 
 // GetHistory история группы

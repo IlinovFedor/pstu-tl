@@ -64,9 +64,12 @@ func (s *YearService) DeleteYear(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-func (s *YearService) RestoreYear(ctx context.Context, id uuid.UUID) error {
-	_, err := restore(ctx, s.transactor, s.repo, &id, id, models.ErrUnknownYear)
-	return err
+func (s *YearService) RestoreYear(ctx context.Context, id uuid.UUID) (*models.Year, error) {
+	data, err := restore(ctx, s.transactor, s.repo, &id, id, models.ErrUnknownYear)
+	if err != nil {
+		return nil, err
+	}
+	return models.NewYear(id, data), nil
 }
 
 // GetHistory история года

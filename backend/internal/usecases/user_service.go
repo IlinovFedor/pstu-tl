@@ -135,12 +135,20 @@ func (s *UserService) DeleteUser(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-func (s *UserService) RestoreUser(ctx context.Context, id uuid.UUID) error {
+func (s *UserService) RestoreUser(ctx context.Context, id uuid.UUID) (*models.User, error) {
 	if err := checkNotSystem(id); err != nil {
-		return err
+		return nil, err
 	}
-	_, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownUser)
-	return err
+	data, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownUser)
+	if err != nil {
+		return nil, err
+	}
+	user, err := s.repo.GetUser(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	user.SetData(data)
+	return user, nil
 }
 
 // ChangePassword ставит пароль пользователю в LogSet password_change без видимых изменений (хеша в логе нет).

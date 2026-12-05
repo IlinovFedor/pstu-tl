@@ -53,9 +53,12 @@ func (s *DepartmentService) DeleteDepartment(ctx context.Context, id uuid.UUID) 
 	return err
 }
 
-func (s *DepartmentService) RestoreDepartment(ctx context.Context, id uuid.UUID) error {
-	_, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownDepartment)
-	return err
+func (s *DepartmentService) RestoreDepartment(ctx context.Context, id uuid.UUID) (*models.Department, error) {
+	data, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownDepartment)
+	if err != nil {
+		return nil, err
+	}
+	return models.NewDepartment(id, data), nil
 }
 
 // GetHistory история кафедры
