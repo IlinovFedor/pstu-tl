@@ -1,5 +1,5 @@
 // Общие запросы фундамента: текущий пользователь, годы, списки справочников и преподавателей для комбобоксов.
-// Мутации справочников, пользователей и годов живут в queries/<область>.ts агентов экранов.
+// Мутации справочников, пользователей и годов живут в queries/<область>.ts своих экранов.
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap } from '../client';
 import type { S } from '../types';

@@ -77,7 +77,7 @@ export function useResetPasswords() {
   return useMutation({
     gcTime: 0,
     mutationFn: (userIds: string[]) => unwrap(api.POST('/users/reset-passwords', { body: { userIds } })),
-    // в историю выдача не попадает: меняется только hasPassword
+    // выдача - операция passwordChange без изменённых полей: в списке меняется только hasPassword
     onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }),
   });
 }

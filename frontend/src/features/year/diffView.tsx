@@ -9,7 +9,7 @@ export type DiffStatus = DiffRow['status'];
 
 export const diffStatuses: DiffStatus[] = ['added', 'removed', 'kept'];
 
-/** Подписи из брифа; в lib/labels.ts их нет («Нужно в общем») */
+/** Подписи статусов сравнения */
 export const diffStatusLabel: Record<DiffStatus, string> = {
   added: 'добавлена',
   removed: 'убрана',
