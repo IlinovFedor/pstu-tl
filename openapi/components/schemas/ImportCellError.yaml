@@ -1,20 +1,21 @@
-description: Ошибка разбора одной ячейки или строки РНК
+description: Ошибка одной ячейки шахматки
 type: object
 required:
-  - term
+  - sheet
   - cell
   - value
   - code
 properties:
-  term:
-    $ref: ./Term.yaml
+  sheet:
+    description: Лист (`Осенний семестр`, `КафедраMap`, ...)
+    type: string
   cell:
-    description: Адрес ячейки; у ошибок сопоставления строк (`ErrDuplicateRecordKey`, `ErrDecrementWithoutBase`, `ErrPlanBelowZero`) номер строки
+    description: Адрес ячейки (`R14`)
     type: string
   value:
     description: Значение ячейки
     type: string
   code:
     description: |
-      Что не так. Ошибки разбора (`rnk`): ErrHeaderNotFound, ErrUnexpectedColumn, ErrUnexpectedTerm, ErrUnexpectedRecordType, ErrUnexpectedWorkType, ErrUnparsableGroupCell, ErrUnparsableStudentsAmount, ErrUnparsableYearOfEnrollment, ErrUnparsableGroupSequenceNumber, ErrUnparsableHours, ErrUnparsableRates, ErrUnparsableCost, ErrUnparsableRow, ErrEmptyDisciplineCol. Ошибки сопоставления с записями года: ErrDuplicateRecordKey, ErrDecrementWithoutBase, ErrPlanBelowZero
+      Что не так. Ошибки разбора (`chess`): ErrMissingColumn, ErrUnknownDepartment, ErrUnexpectedJob, ErrUnknownTeacher, ErrEmptyDiscipline, ErrUnparsableGroupCell, ErrUnexpectedGroupType, ErrUnexpectedSubgroup, ErrUnexpectedRecordType, ErrUnparsableNumber, ErrUnexpectedRequirement, ErrUnknownBuilding, ErrUnknownClassroom, ErrIncompleteClassroom, ErrDuplicateTeacherColumn. Ошибка импорта: ErrTeacherNotFound - часы в колонке пользователя, который в системе не преподаватель (только при `teacherHours`)
     type: string
