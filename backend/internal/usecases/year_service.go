@@ -7,7 +7,8 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-// YearService CRUD учебных годов. LogSet правки года относится к самому году
+// YearService CRUD учебных годов. LogSet правки года относится к самому году, поэтому правка, удаление
+// и восстановление сначала проверяют, что год есть (ensureYear): иначе LogSet ссылался бы на несуществующий год
 type YearService struct {
 	transactor Transactor
 	repo       YearRepository
@@ -44,6 +45,9 @@ func (s *YearService) CreateYear(ctx context.Context,
 func (s *YearService) UpdateYear(ctx context.Context,
 	id uuid.UUID, wageNormalHours int, extHourlyWageTier1 int, extHourlyWageTier2 int, extHourlyWageTier3 int, wageTolerance int,
 ) (*models.Year, error) {
+	if err := s.ensureYear(ctx, id); err != nil {
+		return nil, err
+	}
 	data, err := changeState(ctx, s.transactor, s.repo, models.LogSetKindUpdate, &id, id, models.ErrUnknownYear,
 		func(d models.YearData) (models.YearData, error) {
 			d.SetWageNormalHours(wageNormalHours)
@@ -60,11 +64,17 @@ func (s *YearService) UpdateYear(ctx context.Context,
 }
 
 func (s *YearService) DeleteYear(ctx context.Context, id uuid.UUID) error {
+	if err := s.ensureYear(ctx, id); err != nil {
+		return err
+	}
 	_, err := softDelete(ctx, s.transactor, s.repo, &id, id, models.ErrUnknownYear)
 	return err
 }
 
 func (s *YearService) RestoreYear(ctx context.Context, id uuid.UUID) (*models.Year, error) {
+	if err := s.ensureYear(ctx, id); err != nil {
+		return nil, err
+	}
 	data, err := restore(ctx, s.transactor, s.repo, &id, id, models.ErrUnknownYear)
 	if err != nil {
 		return nil, err
@@ -75,4 +85,10 @@ func (s *YearService) RestoreYear(ctx context.Context, id uuid.UUID) (*models.Ye
 // GetHistory история года
 func (s *YearService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.YearData], error) {
 	return s.repo.GetEntityLogs(ctx, id)
+}
+
+// ensureYear models.ErrUnknownYear, если года нет; удалённый год есть. Годы удаляются только мягко,
+// так что проверка до LogSet не устаревает
+func (s *YearService) ensureYear(ctx context.Context, id uuid.UUID) error {
+	return ensureExists(ctx, s.repo, id, models.ErrUnknownYear)
 }
