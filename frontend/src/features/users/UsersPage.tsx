@@ -24,7 +24,7 @@ import { Deleted, Tag, WarnTag } from '@/ui/StatusBadge';
 import { useToast } from '@/ui/Toast';
 import { CreateForm } from './CreateForm';
 import { EditForm } from './EditForm';
-import { isTeacherRole } from './form';
+import { isReadOnlyUser, isTeacherRole } from './form';
 import { ChangePasswordDialog, IssuedDialog } from './PasswordDialogs';
 
 const route = getRouteApi('/users');
@@ -148,8 +148,8 @@ export function UsersPage() {
     if (ok) toggle.mutate(u, { onError: (e) => toast.error(e, restore ? 'Не восстановлен' : 'Не удалён') });
   };
 
-  // удалённым и admin сервер временный пароль не выдаёт и отклоняет весь запрос
-  const eligible = picked.filter((u) => !u.deletedAt && u.role !== 'admin');
+  // удалённым, admin и «Системе» сервер временный пароль не выдаёт и отклоняет весь запрос
+  const eligible = picked.filter((u) => !u.deletedAt && u.role !== 'admin' && !isReadOnlyUser(u));
   const resetPasswords = async () => {
     const skipped = picked.length - eligible.length;
     const n = eligible.length;
@@ -222,7 +222,7 @@ export function UsersPage() {
                 <Button variant="quiet" onPress={() => setChecked(new Set())}>
                   Снять выбор
                 </Button>
-                {!eligible.length && <span className="text-muted">Удалённым и администраторам пароль не выдаётся.</span>}
+                {!eligible.length && <span className="text-muted">Удалённым и служебным пользователям пароль не выдаётся.</span>}
               </div>
             )}
           </>
@@ -259,15 +259,22 @@ export function UsersPage() {
               <IconButton label="История" onPress={() => set({ history: true })}>
                 <Icon as={History} />
               </IconButton>
-              <IconButton label={selected.deletedAt ? 'Восстановить' : 'Удалить'} onPress={() => void toggleUser(selected)}>
-                <Icon as={selected.deletedAt ? RotateCcw : Trash2} />
-              </IconButton>
+              {!isReadOnlyUser(selected) && (
+                <IconButton label={selected.deletedAt ? 'Восстановить' : 'Удалить'} onPress={() => void toggleUser(selected)}>
+                  <Icon as={selected.deletedAt ? RotateCcw : Trash2} />
+                </IconButton>
+              )}
             </>
           )
         }
         form={
           search.new ? (
             <CreateForm onCancel={() => set({ new: undefined })} onCreated={open} />
+          ) : selected && isReadOnlyUser(selected) ? (
+            <p className="text-muted">
+              Служебный пользователь: автор операций, которые выполняет сама система. Его нельзя править, удалить или
+              выдать ему пароль.
+            </p>
           ) : selected ? (
             <div ref={card} className="flex flex-col gap-3">
               {save.state.status === 'error' && <SaveError state={save.state} />}

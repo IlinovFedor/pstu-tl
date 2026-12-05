@@ -30,6 +30,9 @@ function makeLogin(name: string) {
   return login;
 }
 
+/** «Система» только читается: любая правка - 400 */
+const readOnly = () => apiError(400, 'codeBadRequest', 'system user is read-only');
+
 function toggle(id: string, deletedAt: string | null) {
   const u = find(db.users, id);
   if (!u) return null;
@@ -46,7 +49,7 @@ export const handlers = [
     const ids = [...new Set(userIds)];
     const users = ids.map((id) => find(db.users, id));
     if (users.some((u) => !u)) return missing();
-    if (!ids.length || users.some((u) => u!.deletedAt || u!.role === 'admin')) return apiError(400, 'codeBadRequest');
+    if (!ids.length || users.some((u) => u!.deletedAt || u!.role === 'admin' || u!.role === 'system')) return apiError(400, 'codeBadRequest');
     return json(
       (users as DbUser[]).map((u) => {
         u.password = Math.random().toString(36).slice(2, 10);
@@ -60,7 +63,7 @@ export const handlers = [
     const body = (await request.json()) as S<'UserCreateRequest'>;
     const name = normalizeName(body.name);
     const login = body.login ?? makeLogin(name);
-    if (body.role === 'admin') return apiError(400, 'codeBadRequest', 'admin role is not assignable');
+    if (body.role === 'admin' || body.role === 'system') return apiError(400, 'codeBadRequest', 'role is not assignable');
     if (loginTaken(login)) return apiError(409, 'codeDuplicateLogin', `login ${login} is taken`);
     const u: DbUser = {
       id: newId(),
@@ -81,7 +84,9 @@ export const handlers = [
     await latency();
     const u = find(db.users, params.id as string);
     if (!u) return missing();
+    if (u.role === 'system') return readOnly();
     const body = (await request.json()) as S<'UserRequest'>;
+    if (body.role === 'system') return apiError(400, 'codeBadRequest', 'role is not assignable');
     if (body.role === 'admin' && u.role !== 'admin') return apiError(400, 'codeBadRequest', 'admin role is not assignable');
     if (loginTaken(body.login, u.id)) return apiError(409, 'codeDuplicateLogin', `login ${body.login} is taken`);
     const hasHours = db.records.some((r) => r.teachers.some((t) => t.teacherId === u.id));
@@ -95,10 +100,12 @@ export const handlers = [
   }),
   http.delete(`${API}/users/:id`, async ({ params }) => {
     await latency();
+    if (find(db.users, params.id as string)?.role === 'system') return readOnly();
     return toggle(params.id as string, new Date().toISOString()) ? noContent() : missing();
   }),
   http.post(`${API}/users/:id/restore`, async ({ params }) => {
     await latency();
+    if (find(db.users, params.id as string)?.role === 'system') return readOnly();
     const u = toggle(params.id as string, null);
     return u ? json(userResponse(u)) : missing();
   }),
@@ -106,6 +113,7 @@ export const handlers = [
     await latency();
     const u = find(db.users, params.id as string);
     if (!u) return missing();
+    if (u.role === 'system') return readOnly();
     const { newPassword } = (await request.json()) as { newPassword: string };
     if (!newPassword) return apiError(400, 'codeBadRequest');
     u.password = newPassword;

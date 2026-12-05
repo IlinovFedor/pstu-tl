@@ -172,6 +172,8 @@ export function seed(): Db {
   users.push(
     { id: SEED.dispatcher, name: 'Орлова М. С.', login: 'orlova.ms', role: 'dispatcher', departmentId: DEP.itas, wage: null, deletedAt: null, hasPassword: true, password: 'demo' },
     { id: seedId(KIND.user, 101), name: 'Администратор', login: 'admin', role: 'admin', departmentId: null, wage: null, deletedAt: null, hasPassword: true, password: 'demo' },
+    // как в миграции 00010_users
+    { id: '00000000-0000-7000-8000-000000000001', name: 'Система', login: 'system', role: 'system', departmentId: null, wage: null, deletedAt: null, hasPassword: false, password: null },
   );
 
   const params = { wageNormalHours: 300, extHourlyWageTier1: 310, extHourlyWageTier2: 420, extHourlyWageTier3: 560, wageTolerance: 20 };

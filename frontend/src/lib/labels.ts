@@ -64,6 +64,7 @@ export const roleLabel: Record<UserRole, string> = {
   professor: 'Профессор',
   departmentHead: 'Зав. кафедрой',
   dean: 'Декан',
+  system: 'Система',
 };
 
 /** Роли-должности: такие пользователи — преподаватели (описание UserRole) */
@@ -88,6 +89,7 @@ export const logSetKindLabel: Record<LogSetKind, string> = {
   revert: 'Откат',
   autofill: 'Автозаполнение',
   autoremove: 'Автоудаление',
+  passwordChange: 'Смена паролей',
 };
 
 export const entityTypeLabel: Record<LogEntityType, string> = {

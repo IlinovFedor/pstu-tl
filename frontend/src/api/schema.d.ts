@@ -1536,11 +1536,12 @@ export interface components {
         /**
          * @description Роль пользователя. Преподаватель - пользователь с ролью-должностью, часы в записях бывают только у таких (docs/adr/0003):
          *     - `admin` - служебная роль, назначается только при развёртывании (seed), не через API: в запросах - 400, если пользователь ещё не admin. Без кафедры и ставки;
+         *     - `system` - служебный пользователь «Система», автор операций без человека (seed, data-миграции). Он один, его вставляет миграция; роль не назначается (400), а сам он только читается: правка, удаление, восстановление, смена и сброс пароля - 400. Без кафедры, ставки и пароля;
          *     - `dispatcher` - диспетчер расписания: распределяет нагрузку. Кафедра есть, ставки нет;
          *     - `assistant`, `associateProfessor`, `departmentHead`, `professor`, `seniorLecturer`, `dean` - должности преподавателей. Кафедра и ставка есть
          * @enum {string}
          */
-        UserRole: "admin" | "dispatcher" | "assistant" | "associateProfessor" | "departmentHead" | "professor" | "seniorLecturer" | "dean";
+        UserRole: "admin" | "dispatcher" | "assistant" | "associateProfessor" | "departmentHead" | "professor" | "seniorLecturer" | "dean" | "system";
         /**
          * @description Ставка преподавателя
          * @enum {number}
@@ -1632,7 +1633,7 @@ export interface components {
          *     Справочники и группы, созданные импортом, идут в отдельную операцию `create` без года
          * @enum {string}
          */
-        LogSetKind: "create" | "update" | "delete" | "restore" | "batchEdit" | "import" | "fileDelete" | "fileRestore" | "revert" | "autofill" | "autoremove";
+        LogSetKind: "create" | "update" | "delete" | "restore" | "batchEdit" | "import" | "fileDelete" | "fileRestore" | "revert" | "autofill" | "autoremove" | "passwordChange";
         /**
          * @description Операция (LogSet) без списка изменений: кто, когда, что и в какой ленте. Входит в запись истории сущности (`*LogEntry`); полная операция с изменениями - `LogSet`.
          *
