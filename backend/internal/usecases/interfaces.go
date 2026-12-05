@@ -181,6 +181,8 @@ type FileImportRepository interface {
 	// Возвращает models.ErrFileNotFound, если файл не найден
 	GetFileImportByHash(ctx context.Context, yearID uuid.UUID, hash string) (*models.FileImport, error)
 	GetFileImportsByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileImport, error)
+	// GetFileImportIDs id всех файлов импорта всех лет, удалённых тоже: их байты есть в FileStorage
+	GetFileImportIDs(ctx context.Context) ([]uuid.UUID, error)
 }
 
 // FileReportRepository интерфейс для работы с файлами индивидуальной нагрузки. Байты файла отдаёт FileStorage по id
@@ -252,8 +254,14 @@ type UserRepository interface {
 	SetPasswordHashes(ctx context.Context, hashes map[uuid.UUID]string) error
 }
 
+// FileStorage байты файлов по id строки файла в БД. Все виды файлов в одном пространстве id
 type FileStorage interface {
-	CreateFile(uuid uuid.UUID, data []byte) error
-	GetFile(uuid uuid.UUID) ([]byte, error)
-	DeleteFile(uuid uuid.UUID) error
+	// CreateFile пишет новый файл; существующий id - ошибка
+	CreateFile(id uuid.UUID, data []byte) error
+	// GetFile возвращает models.ErrFileNotFound, если файла нет
+	GetFile(id uuid.UUID) ([]byte, error)
+	// DeleteFile удаляет файл; удаление отсутствующего не ошибка
+	DeleteFile(id uuid.UUID) error
+	// ListFiles id всех файлов хранилища
+	ListFiles() ([]uuid.UUID, error)
 }

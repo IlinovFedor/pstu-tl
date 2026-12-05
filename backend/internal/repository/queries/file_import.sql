@@ -11,6 +11,9 @@ SELECT * FROM file_import WHERE year_id = @year_id AND hash = @hash;
 -- name: GetFileImportsByYear :many
 SELECT * FROM file_import WHERE year_id = @year_id AND (@show_deleted::bool OR deleted_at IS NULL) ORDER BY id;
 
+-- name: GetFileImportIDs :many
+SELECT id FROM file_import ORDER BY id;
+
 -- name: GetFileImportStates :many
 SELECT * FROM file_import WHERE id = ANY(@ids::uuid[]);
 

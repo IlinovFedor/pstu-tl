@@ -55,6 +55,30 @@ func (q *Queries) GetFileImportByHash(ctx context.Context, arg GetFileImportByHa
 	return i, err
 }
 
+const getFileImportIDs = `-- name: GetFileImportIDs :many
+SELECT id FROM file_import ORDER BY id
+`
+
+func (q *Queries) GetFileImportIDs(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, getFileImportIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getFileImportStates = `-- name: GetFileImportStates :many
 SELECT id, year_id, name, hash, mode, zero_forms, deleted_at FROM file_import WHERE id = ANY($1::uuid[])
 `

@@ -92,6 +92,10 @@ func (r *FileImportRepository) GetFileImportsByYear(ctx context.Context, yearID 
 	return mapSlice(rows, toFileImport)
 }
 
+func (r *FileImportRepository) GetFileImportIDs(ctx context.Context) ([]uuid.UUID, error) {
+	return r.db.q(ctx).GetFileImportIDs(ctx)
+}
+
 func (r *FileImportRepository) GetStates(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]models.FileImportData, error) {
 	rows, err := r.db.q(ctx).GetFileImportStates(ctx, ids)
 	if err != nil {
