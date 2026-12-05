@@ -265,8 +265,8 @@ func TestDisciplineGetByYear(t *testing.T) {
 			}
 		}
 		rec := func(y uuid.UUID, d *models.Discipline, deleted *time.Time) error {
-			return execInTx(ctx, db, `INSERT INTO record (id, year_id, term, discipline_id, students, record_type, hours, deleted_at)
-				VALUES ($1, $2, 'first', $3, 1, 'lecture', 1, $4)`, uuid.NewV7(), y, d.ID(), deleted)
+			return execInTx(ctx, db, `INSERT INTO record (id, year_id, term, discipline_id, subgroup, students, record_type, hours, deleted_at)
+				VALUES ($1, $2, 'first', $3, 'both', 1, 'lecture', 1, $4)`, uuid.NewV7(), y, d.ID(), deleted)
 		}
 		return errors.Join(rec(year, used, nil), rec(year, usedTwice, nil), rec(year, usedTwice, nil), rec(year, gone, nil),
 			rec(year, onlyDeletedRecord, ptr(now())), rec(year2, otherYear, nil))

@@ -46,24 +46,6 @@ const (
 	SubgroupTypeSecond
 )
 
-// GroupSubgroup пара группа - номер подгруппы
-type GroupSubgroup struct {
-	groupID  uuid.UUID
-	subgroup SubgroupType
-}
-
-func NewGroupSubgroup(groupID uuid.UUID, subgroup SubgroupType) GroupSubgroup {
-	return GroupSubgroup{groupID: groupID, subgroup: subgroup}
-}
-
-func (g GroupSubgroup) GroupID() uuid.UUID {
-	return g.groupID
-}
-
-func (g GroupSubgroup) Subgroup() SubgroupType {
-	return g.subgroup
-}
-
 // Term семестр
 type Term int
 
@@ -121,7 +103,8 @@ func (c ClassroomRequirements) Has(r ClassroomRequirements) bool {
 type RecordData struct {
 	term         Term
 	disciplineID uuid.UUID
-	groups       []GroupSubgroup       // по groupID
+	groups       []uuid.UUID           // группы записи, по возрастанию id без повторов
+	subgroup     SubgroupType          // подгруппа, одна на все группы записи (колонка «Подгруппа» шахматки)
 	students     int                   // кол. студ.
 	recordType   RecordType            // вид занятий
 	hours        int                   // кол-во часов
@@ -139,11 +122,12 @@ type RecordData struct {
 	deletedAt *time.Time
 }
 
-func NewRecordData(term Term, disciplineID uuid.UUID, groups []GroupSubgroup, students int, recordType RecordType, hours int, deletedAt *time.Time) RecordData {
+func NewRecordData(term Term, disciplineID uuid.UUID, groups []uuid.UUID, subgroup SubgroupType, students int, recordType RecordType, hours int, deletedAt *time.Time) RecordData {
 	return RecordData{
 		term:         term,
 		disciplineID: disciplineID,
 		groups:       sortedGroups(groups),
+		subgroup:     subgroup,
 		students:     students,
 		recordType:   recordType,
 		hours:        hours,
@@ -159,8 +143,13 @@ func (r RecordData) DisciplineID() uuid.UUID {
 	return r.disciplineID
 }
 
-func (r RecordData) Groups() []GroupSubgroup {
+// Groups копия групп записи по возрастанию id
+func (r RecordData) Groups() []uuid.UUID {
 	return slices.Clone(r.groups)
+}
+
+func (r RecordData) Subgroup() SubgroupType {
+	return r.subgroup
 }
 
 func (r RecordData) Students() int {
@@ -253,11 +242,11 @@ func (r *RecordData) SetTeachers(teachers []TeacherHours) {
 	})
 }
 
-// sortedGroups копия groups по groupID: порядок групп не значим
-func sortedGroups(groups []GroupSubgroup) []GroupSubgroup {
+// sortedGroups копия groups по возрастанию без повторов: порядок групп не значим
+func sortedGroups(groups []uuid.UUID) []uuid.UUID {
 	res := slices.Clone(groups)
-	slices.SortFunc(res, func(a, b GroupSubgroup) int { return a.groupID.Compare(b.groupID) })
-	return res
+	slices.SortFunc(res, uuid.UUID.Compare)
+	return slices.Compact(res)
 }
 
 // DistributedHours распределённые часы - сумма часов всех назначений, включая доп. нагрузку

@@ -36,7 +36,7 @@ func must(t *testing.T, err error) {
 
 // testRecordData лекционная запись для тестов; hours задаёт её часы, по ним тесты различают состояния
 func testRecordData(hours int) models.RecordData {
-	return models.NewRecordData(models.TermFirst, uuid.NewV7(), nil, 10, models.RecordTypeLecture, hours, nil)
+	return models.NewRecordData(models.TermFirst, uuid.NewV7(), nil, models.SubgroupTypeBoth, 10, models.RecordTypeLecture, hours, nil)
 }
 
 // lectureHours часы записи: метка состояния в тестах

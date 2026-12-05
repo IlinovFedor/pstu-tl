@@ -881,6 +881,7 @@ type Record struct {
 	YearID       uuid.UUID              `json:"year_id"`
 	Term         Term                   `json:"term"`
 	DisciplineID uuid.UUID              `json:"discipline_id"`
+	Subgroup     Subgroup               `json:"subgroup"`
 	Students     int32                  `json:"students"`
 	RecordType   RecordType             `json:"record_type"`
 	Hours        int32                  `json:"hours"`
@@ -899,7 +900,6 @@ type Record struct {
 type RecordGroup struct {
 	RecordID uuid.UUID `json:"record_id"`
 	GroupID  uuid.UUID `json:"group_id"`
-	Subgroup Subgroup  `json:"subgroup"`
 }
 
 type RecordTeacher struct {
