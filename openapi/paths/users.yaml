@@ -1,5 +1,6 @@
 get:
   summary: Получить список пользователей системы
+  description: Служебных пользователей (`admin`, `system`) в списке нет; по id они доступны, а в журнале приходят с именами как авторы операций
   operationId: GetUsers
   parameters:
     - $ref: ../components/parameters/ShowDeleted.yaml

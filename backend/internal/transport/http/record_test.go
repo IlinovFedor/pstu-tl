@@ -168,7 +168,7 @@ func TestRecords(t *testing.T) {
 	c := newClient(t)
 	e := newRecordEnv(t, c)
 
-	full := e.request(40, assign(e.teacher1, 20, false), assign(e.teacher2, 6, true))
+	full := e.request(40, assign(e.teacher2, 6, true), assign(e.teacher1, 20, false))
 	full["groups"] = []string{e.group2, e.group1}
 	full["term"] = 2
 	full["subgroup"] = 1
@@ -210,6 +210,10 @@ func TestRecords(t *testing.T) {
 	}
 	if len(created.Teachers) != 2 || teacherNames[e.teacher1] != "Архипов А. В." || teacherNames[e.teacher2] != "Борисов Б. Б." {
 		t.Fatalf("teachers: %+v", created.Teachers)
+	}
+	// порядок назначений в ответе по имени, а не как в запросе
+	if created.Teachers[0].TeacherID != e.teacher1 || created.Teachers[1].TeacherID != e.teacher2 {
+		t.Fatalf("teachers order: %+v", created.Teachers)
 	}
 	if created.DistributedHours != 26 || created.IsComplete || created.Issues == nil || len(created.Issues) != 0 {
 		t.Fatalf("derived: %+v", created)

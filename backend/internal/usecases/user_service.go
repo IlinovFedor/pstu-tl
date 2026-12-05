@@ -38,8 +38,13 @@ func NewUserService(transactor Transactor, repo UserRepository, departmentRepo D
 	return &UserService{transactor: transactor, repo: repo, departmentRepo: departmentRepo, recordsRepo: recordsRepo, hasher: hasher}
 }
 
+// GetUsers пользователи по фильтру; служебные (admin, system) только с filter.WithService
 func (s *UserService) GetUsers(ctx context.Context, filter UserFilter) ([]models.User, error) {
-	return s.repo.GetUsers(ctx, filter)
+	users, err := s.repo.GetUsers(ctx, filter)
+	if err != nil || filter.WithService {
+		return users, err
+	}
+	return slices.DeleteFunc(users, func(u models.User) bool { return u.Role().IsService() }), nil
 }
 
 func (s *UserService) GetUser(ctx context.Context, id uuid.UUID) (*models.User, error) {

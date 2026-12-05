@@ -216,6 +216,11 @@ func TestUsers(t *testing.T) {
 	if system.Role != "system" || system.DepartmentID != nil || system.Wage != nil || system.HasPassword {
 		t.Fatalf("system: %+v", system)
 	}
+	var all []user
+	c.do(http.MethodGet, "/users?showDeleted=true", nil).expect(t, http.StatusOK, &all)
+	if slices.Contains(userIDs(all), systemUserID) {
+		t.Fatalf("system user must not be listed: %+v", all)
+	}
 	c.do(http.MethodPut, "/users/"+systemUserID, map[string]any{
 		"name": "Система", "role": "system", "departmentId": nil, "wage": nil, "login": "system",
 	}).expectError(t, http.StatusBadRequest, "codeBadRequest")

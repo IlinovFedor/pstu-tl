@@ -220,6 +220,9 @@ type UserFilter struct {
 	ShowDeleted  bool
 	TeachersOnly bool  // только роли-должности
 	HasPassword  *bool // nil - все; иначе только с паролем или только без него
+	// WithService включить служебных пользователей (admin, system); в списке пользователей их нет, а имена
+	// авторов операций нужны и для них
+	WithService bool
 }
 
 // UserRepository интерфейс для работы с пользователями, в том числе преподавателями.

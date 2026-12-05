@@ -101,7 +101,7 @@ func (h *Handler) refs() *refs {
 			return s.Groups.GetGroups(ctx, true)
 		}),
 		users: newLazyIndex(func(ctx context.Context) ([]models.User, error) {
-			return s.Users.GetUsers(ctx, usecases.UserFilter{ShowDeleted: true})
+			return s.Users.GetUsers(ctx, usecases.UserFilter{ShowDeleted: true, WithService: true})
 		}),
 		years: newLazyIndex(func(ctx context.Context) ([]models.Year, error) {
 			return s.Years.GetYears(ctx, true)

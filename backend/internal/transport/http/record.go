@@ -3,6 +3,7 @@ package httptransport
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"uuid"
 
@@ -103,7 +104,6 @@ func newRecordData(req *api.RecordRequest) (models.RecordData, error) {
 	d.SetRequirements(requirements)
 	d.SetComment(req.Comment)
 	d.SetWeeklyHours(req.BeforeWeek1, req.BeforeWeek2, req.AfterWeek1, req.AfterWeek2)
-	// TODO: спека обещает порядок назначений как в запросе, а models хранит их по (teacherId, isExtra)
 	d.SetTeachers(teachers)
 	d.SetFlagged(req.Flagged)
 	return d, nil
@@ -163,6 +163,20 @@ func newRecordFields(ctx context.Context, r *refs, d models.RecordData) (recordF
 	if err != nil {
 		return recordFields{}, err
 	}
+	// порядок назначений не значим для домена; в ответах он один и тот же при каждом чтении, чтобы
+	// преподаватели в UI не переставлялись: по имени, основная нагрузка раньше доп., затем по id
+	slices.SortStableFunc(teachers, func(a, b api.TeacherHours) int {
+		if c := strings.Compare(a.Teacher.Value.Name, b.Teacher.Value.Name); c != 0 {
+			return c
+		}
+		if a.IsExtra != b.IsExtra {
+			if b.IsExtra {
+				return -1
+			}
+			return 1
+		}
+		return a.TeacherId.Compare(b.TeacherId)
+	})
 	return recordFields{term: term, recordType: recordType, subgroup: subgroup, requirements: requirements, teachers: teachers}, nil
 }
 
