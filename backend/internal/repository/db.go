@@ -2,11 +2,8 @@
 //
 // Запросы лежат в queries/<домен>.sql, код по ним генерирует sqlc в sqlcgen (`sqlc generate` из backend).
 // Пачки передаются одним statement'ом: массивы-параметры через unnest, если все колонки NOT NULL, иначе
-// jsonb-массив строк через jsonb_populate_recordset / jsonb_to_recordset. Лог пишется на statement (ADR 0004),
-// поэтому операция над сущностью - один statement: запись со связками пишется одним запросом из
-// data-modifying CTE. ON CONFLICT на таблицах с логом запрещён: BEFORE INSERT триггер лога срабатывает до
-// проверки конфликта и оставляет лог несуществующей сущности; вместо него WHERE NOT EXISTS, гонок нет под
-// мьютексом записи (см. DB.WithTx).
+// jsonb-массив строк через jsonb_populate_recordset / jsonb_to_recordset. Лог пишут триггеры БД: один лог
+// на сущность в LogSet со снимком в конце LogSet (ADR 0004), сколько бы запросов её ни меняли.
 //
 // Пул создаётся NewPool: он регистрирует массивы enum, без них pgx не читает record.requirements
 // и file_import.zero_forms
@@ -94,6 +91,11 @@ func (d *DB) WithLogSet(ctx context.Context, logSet *models.LogSet, fn func(ctx 
 		}
 		if err := fn(ctx); err != nil {
 			return err
+		}
+		// закрыть логи LogSet сейчас, а не при COMMIT: следующий LogSet той же транзакции может снова
+		// изменить те же сущности, и снимок этого LogSet должен быть до его правок
+		if _, err := st.tx.Exec(ctx, "SET CONSTRAINTS log_close IMMEDIATE; SET CONSTRAINTS log_close DEFERRED"); err != nil {
+			return fmt.Errorf("close logs: %w", err)
 		}
 		// внешний LogSet снова текущий; при ошибке это сделает откат savepoint'а
 		return setLogSetID(ctx, st, prev)

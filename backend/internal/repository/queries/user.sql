@@ -63,7 +63,7 @@ WHERE t.id = s.id;
 
 -- name: UpsertTeachers :many
 -- ADR 0002/0003: ключ (кафедра, имя), варианты ключа склеиваются (первое написание), живые не меняются,
--- удалённые восстанавливаются. ON CONFLICT нельзя: BEFORE INSERT триггер лога сработал бы и на найденные строки.
+-- удалённые восстанавливаются.
 -- roles и wages - text[]: pgx не знает OID массивов enum
 WITH input AS (
     SELECT unnest(@ids::uuid[]) AS id, unnest(@logins::text[]) AS login, unnest(@names::text[]) COLLATE ci AS name,

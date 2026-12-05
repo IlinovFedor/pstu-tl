@@ -12,14 +12,18 @@ CREATE TABLE building (
 GRANT SELECT, INSERT ON building TO service;
 GRANT UPDATE (name, deleted_at) ON building TO service;
 
-CREATE FUNCTION snapshots_building(ids uuid[]) RETURNS TABLE (id uuid, snap jsonb)
-    LANGUAGE sql STABLE AS 'SELECT t.id, to_jsonb(t) FROM building t WHERE t.id = ANY(ids)';
+CREATE FUNCTION snapshot_building(id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE AS 'SELECT to_jsonb(t) FROM building t WHERE t.id = $1';
 
-SELECT attach_log('building', 'building', 'id');
+CREATE TRIGGER log_touch_insert AFTER INSERT ON building REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('building');
+CREATE TRIGGER log_touch_update AFTER UPDATE ON building REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('building');
+CREATE TRIGGER log_touch_delete AFTER DELETE ON building REFERENCING OLD TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('building');
 
 -- +goose Down
 -- значение log_domain удалить нельзя, остаётся
 DELETE FROM log WHERE domain = 'building';
 DROP TABLE building;
-DROP FUNCTION snapshots_building(uuid[]);
-DROP FUNCTION log_capture_building();
+DROP FUNCTION snapshot_building(uuid);

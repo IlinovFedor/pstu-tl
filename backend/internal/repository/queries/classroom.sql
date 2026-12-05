@@ -17,7 +17,7 @@ FROM jsonb_populate_recordset(NULL::classroom, @states::jsonb) s
 WHERE t.id = s.id;
 
 -- name: UpsertClassrooms :many
--- Ключ (корпус, имя без регистра), семантика как у UpsertFaculties (ADR 0002). ON CONFLICT нельзя: триггер лога
+-- Ключ (корпус, имя без регистра), семантика как у UpsertFaculties (ADR 0002).
 WITH input AS (
     SELECT unnest(@ids::uuid[]) AS id, unnest(@building_ids::uuid[]) AS building_id,
            unnest(@names::text[]) COLLATE ci AS name, generate_subscripts(@ids::uuid[], 1) AS ord

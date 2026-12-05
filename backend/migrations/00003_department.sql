@@ -12,14 +12,18 @@ CREATE TABLE department (
 GRANT SELECT, INSERT ON department TO service;
 GRANT UPDATE (name, deleted_at) ON department TO service;
 
-CREATE FUNCTION snapshots_department(ids uuid[]) RETURNS TABLE (id uuid, snap jsonb)
-    LANGUAGE sql STABLE AS 'SELECT t.id, to_jsonb(t) FROM department t WHERE t.id = ANY(ids)';
+CREATE FUNCTION snapshot_department(id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE AS 'SELECT to_jsonb(t) FROM department t WHERE t.id = $1';
 
-SELECT attach_log('department', 'department', 'id');
+CREATE TRIGGER log_touch_insert AFTER INSERT ON department REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('department');
+CREATE TRIGGER log_touch_update AFTER UPDATE ON department REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('department');
+CREATE TRIGGER log_touch_delete AFTER DELETE ON department REFERENCING OLD TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('department');
 
 -- +goose Down
 -- значение log_domain удалить нельзя, остаётся
 DELETE FROM log WHERE domain = 'department';
 DROP TABLE department;
-DROP FUNCTION snapshots_department(uuid[]);
-DROP FUNCTION log_capture_department();
+DROP FUNCTION snapshot_department(uuid);

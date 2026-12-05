@@ -1,8 +1,7 @@
 -- name: InsertRecords :exec
--- запись и её связки одним statement'ом: у новой записи один лог (ADR 0004). Входы - jsonb-массивы строк
--- таблиц, разбираются jsonb_to_recordset со списком колонок (jsonb_populate_recordset с этими таблицами sqlc
--- не разбирает, record ещё и псевдотип PG). Вставка в record - главная команда: она выполняется раньше CTE,
--- поэтому лог записи открывается без снимка. FK связок проверяются в конце запроса
+-- запись и её связки одним statement'ом. Входы - jsonb-массивы строк таблиц, разбираются jsonb_to_recordset
+-- со списком колонок (jsonb_populate_recordset с этими таблицами sqlc не разбирает, record ещё и псевдотип PG).
+-- FK связок проверяются в конце запроса
 WITH g AS (
     INSERT INTO record_group (record_id, group_id, subgroup)
     SELECT p.record_id, p.group_id, p.subgroup
@@ -24,10 +23,9 @@ FROM jsonb_to_recordset(@records::jsonb) AS p(id uuid, year_id uuid, term term, 
                                               after_week2 int, flagged bool, deleted_at timestamptz);
 
 -- name: SetRecordStates :exec
--- заменяет состояние записей вместе со связками одним statement'ом: один лог на запись. Связки сверяются
--- с новыми строками по ключу и меняются только там, где есть разница; условия идут по индексам связок.
--- jsonb разбирается в каждой части заново: колонки CTE из jsonb_to_recordset sqlc не видит. UPDATE record -
--- главная команда: она выполняется раньше CTE, и снимок prev снимается на первой же строке записи
+-- заменяет состояние записей вместе со связками одним statement'ом. Связки сверяются с новыми строками
+-- по ключу и меняются только там, где есть разница; условия идут по индексам связок. jsonb разбирается
+-- в каждой части заново: колонки CTE из jsonb_to_recordset sqlc не видит
 WITH g_del AS (
     DELETE FROM record_group t
     USING jsonb_to_recordset(@states::jsonb) AS s(id uuid)

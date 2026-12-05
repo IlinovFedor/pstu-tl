@@ -94,7 +94,7 @@ func TestLogSetFeed(t *testing.T) {
 			if err := faculties.InsertFaculty(ctx, f); err != nil {
 				return err
 			}
-			// вторая запись той же сущности: второй лог, но одна изменённая сущность
+			// вторая запись той же сущности: всё равно один лог со снимком в конце LogSet
 			d := f.Data()
 			d.SetName("Б")
 			return faculties.SetStates(ctx, map[uuid.UUID]models.FacultyData{f.ID(): d})
@@ -105,8 +105,11 @@ func TestLogSetFeed(t *testing.T) {
 	}
 	logs, err := faculties.GetLogsByLogSet(t.Context(), first.ID())
 	mustNoErr(t, err)
-	if len(logs) != 2 {
-		t.Fatalf("logs = %d", len(logs))
+	if len(logs) != 1 || logs[0].New().Name() != "Б" {
+		t.Fatalf("logs = %+v", logs)
+	}
+	if _, ok := logs[0].Prev(); ok {
+		t.Fatal("prev of creation is not nil")
 	}
 
 	yearID := uuid.NewV7()
@@ -118,7 +121,8 @@ func TestLogSetFeed(t *testing.T) {
 
 	feed, err := logSets.GetLogSetsByYear(t.Context(), nil)
 	mustNoErr(t, err)
-	if len(feed) != 3 || feed[1].ID() != first.ID() || feed[1].ChangesCount() != 1 {
+	// создание пользователя и системного пользователя (миграция)
+	if len(feed) != 4 || feed[1].ID() != first.ID() || feed[1].ChangesCount() != 1 {
 		t.Fatalf("feed = %+v", feed)
 	}
 	if feed[0].ID().Compare(feed[1].ID()) <= 0 {
@@ -134,4 +138,63 @@ func TestLogSetFeed(t *testing.T) {
 // execInTx сырой SQL в транзакции из ctx: для подготовки данных доменов, у которых нет репозитория в тесте
 func execInTx(ctx context.Context, db *repository.DB, sql string, args ...any) error {
 	return repository.ExecForTest(ctx, db, sql, args...)
+}
+
+// два LogSet в одной транзакции меняют одну сущность: каждый закрывается в своём конце, а не при COMMIT
+func TestWithLogSetClosesAtItsEnd(t *testing.T) {
+	db, _ := newDB(t)
+	faculties := repository.NewFacultyRepository(db)
+	f := newFaculty("А")
+	rename := func(ctx context.Context, name string) error {
+		d := f.Data()
+		d.SetName(name)
+		return faculties.SetStates(ctx, map[uuid.UUID]models.FacultyData{f.ID(): d})
+	}
+	var ids []uuid.UUID
+	mustNoErr(t, db.WithTx(t.Context(), func(ctx context.Context) error {
+		for _, step := range []func(ctx context.Context) error{
+			func(ctx context.Context) error { return faculties.InsertFaculty(ctx, f) },
+			func(ctx context.Context) error { return rename(ctx, "Б") },
+		} {
+			ls, err := db.WithLogSet(ctx, models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindCreate, nil, nil), step)
+			if err != nil {
+				return err
+			}
+			ids = append(ids, ls.ID())
+		}
+		return nil
+	}))
+	create, err := faculties.GetLogsByLogSet(t.Context(), ids[0])
+	mustNoErr(t, err)
+	update, err := faculties.GetLogsByLogSet(t.Context(), ids[1])
+	mustNoErr(t, err)
+	if len(create) != 1 || create[0].New().Name() != "А" {
+		t.Fatalf("create logs = %+v", create)
+	}
+	prev, ok := update[0].Prev()
+	if len(update) != 1 || !ok || prev.Name() != "А" || update[0].New().Name() != "Б" {
+		t.Fatalf("update logs = %+v", update)
+	}
+}
+
+// prev первой правки системного пользователя - его снимок из лога создания (миграция 00013), а не NULL
+func TestSystemUserFirstUpdateHasPrev(t *testing.T) {
+	db, _ := newDB(t)
+	users := repository.NewUserRepository(db)
+	states, err := users.GetStates(t.Context(), []uuid.UUID{models.SystemUserID})
+	mustNoErr(t, err)
+	d := states[models.SystemUserID]
+	d.SetName("Робот")
+	lsID := inLogSet(t, db, models.LogSetKindUpdate, nil, func(ctx context.Context) error {
+		return users.SetStates(ctx, map[uuid.UUID]models.UserData{models.SystemUserID: d})
+	})
+	logs, err := users.GetLogsByLogSet(t.Context(), lsID)
+	mustNoErr(t, err)
+	if len(logs) != 1 {
+		t.Fatalf("logs = %+v", logs)
+	}
+	prev, ok := logs[0].Prev()
+	if !ok || prev.Name() != "Система" || logs[0].New().Name() != "Робот" {
+		t.Fatalf("log = %+v", logs[0])
+	}
 }

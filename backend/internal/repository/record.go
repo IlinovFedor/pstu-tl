@@ -269,7 +269,7 @@ func newRecordWrite(ids []uuid.UUID, yearOf func(uuid.UUID) uuid.UUID, dataOf fu
 	return w, nil
 }
 
-// InsertRecords вставляет записи со связками одним statement'ом: у новой записи один лог
+// InsertRecords вставляет записи со связками одним statement'ом
 func (r *RecordsRepository) InsertRecords(ctx context.Context, records []*models.Record) error {
 	if len(records) == 0 {
 		return nil
@@ -291,8 +291,8 @@ func (r *RecordsRepository) InsertRecords(ctx context.Context, records []*models
 	}))
 }
 
-// SetStates заменяет состояние записей вместе со связками одним statement'ом: у каждой записи один лог.
-// Связки меняются только там, где есть разница с БД
+// SetStates заменяет состояние записей вместе со связками одним statement'ом. Связки меняются только там,
+// где есть разница с БД
 func (r *RecordsRepository) SetStates(ctx context.Context, states map[uuid.UUID]models.RecordData) error {
 	if len(states) == 0 {
 		return nil

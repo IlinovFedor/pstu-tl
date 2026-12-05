@@ -18,7 +18,7 @@ WHERE t.id = s.id;
 
 -- name: UpsertBuildings :many
 -- ADR 0002: варианты одного имени склеиваются (первое написание), живые не меняются, удалённые
--- восстанавливаются. ON CONFLICT нельзя: BEFORE INSERT триггер лога сработал бы и на найденные строки
+-- восстанавливаются.
 WITH input AS (
     SELECT unnest(@ids::uuid[]) AS id, unnest(@names::text[]) COLLATE ci AS name,
            generate_subscripts(@ids::uuid[], 1) AS ord

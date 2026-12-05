@@ -364,7 +364,7 @@ type UpsertTeachersRow struct {
 }
 
 // ADR 0002/0003: ключ (кафедра, имя), варианты ключа склеиваются (первое написание), живые не меняются,
-// удалённые восстанавливаются. ON CONFLICT нельзя: BEFORE INSERT триггер лога сработал бы и на найденные строки.
+// удалённые восстанавливаются.
 // roles и wages - text[]: pgx не знает OID массивов enum
 func (q *Queries) UpsertTeachers(ctx context.Context, arg UpsertTeachersParams) ([]UpsertTeachersRow, error) {
 	rows, err := q.db.Query(ctx, upsertTeachers,

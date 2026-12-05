@@ -160,7 +160,7 @@ type UpsertClassroomsRow struct {
 	DeletedAt  *time.Time `json:"deleted_at"`
 }
 
-// Ключ (корпус, имя без регистра), семантика как у UpsertFaculties (ADR 0002). ON CONFLICT нельзя: триггер лога
+// Ключ (корпус, имя без регистра), семантика как у UpsertFaculties (ADR 0002).
 func (q *Queries) UpsertClassrooms(ctx context.Context, arg UpsertClassroomsParams) ([]UpsertClassroomsRow, error) {
 	rows, err := q.db.Query(ctx, upsertClassrooms, arg.Ids, arg.BuildingIds, arg.Names)
 	if err != nil {

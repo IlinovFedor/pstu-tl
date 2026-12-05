@@ -16,7 +16,8 @@ type Transactor interface {
 	// WithLogSet выполняет fn в транзакции одной операции. Вставляет logSet, ставит ему actorID текущего
 	// пользователя из ctx и делает его текущим для триггеров (SET LOCAL app.log_set_id). Каждая запись
 	// в таблицы состояния внутри fn получает Log этого LogSet; запись вне WithLogSet - ошибка;
-	// повторная запись одной сущности в одном LogSet даёт ещё один Log. Возвращает сохранённый LogSet.
+	// у сущности один Log на LogSet со снимками до и после него, сколько бы записей её ни меняли; снимки
+	// снимаются в конце fn, внутри fn логи этого LogSet не закрыты. Возвращает сохранённый LogSet.
 	// Внутри WithTx работает в его транзакции через savepoint: ошибка fn откатывает только этот LogSet
 	// и его записи, а следующий WithLogSet в той же транзакции делает текущим свой LogSet
 	WithLogSet(ctx context.Context, logSet *models.LogSet, fn func(ctx context.Context) error) (*models.LogSet, error)
@@ -24,7 +25,7 @@ type Transactor interface {
 
 // LogStore общая часть репозиториев доменов с историей. D - Data домена. Логи пишут триггеры БД
 type LogStore[D any] interface {
-	// GetLogsByLogSet логи домена в одном LogSet по возрастанию id; у одной сущности их может быть несколько
+	// GetLogsByLogSet логи домена в одном LogSet по возрастанию id, по одному на сущность
 	GetLogsByLogSet(ctx context.Context, logSetID uuid.UUID) ([]models.Log[D], error)
 	// GetEntityLogs история сущности по порядку LogSet
 	GetEntityLogs(ctx context.Context, entityID uuid.UUID) ([]models.LogEntry[D], error)
@@ -40,7 +41,7 @@ type LogSetRepository interface {
 	// GetLogSet возвращает models.ErrUnknownLogSet, если операции нет
 	GetLogSet(ctx context.Context, id uuid.UUID) (*models.LogSet, error)
 	// GetLogSetsByYear лента операций от новых к старым (по убыванию id) с числом изменённых сущностей
-	// каждой во всех доменах (несколько логов одной сущности считаются за одну); yearID nil - правки справочников
+	// каждой во всех доменах; yearID nil - правки справочников
 	GetLogSetsByYear(ctx context.Context, yearID *uuid.UUID) ([]models.LogSetFeedItem, error)
 }
 

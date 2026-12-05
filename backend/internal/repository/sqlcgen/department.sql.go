@@ -136,7 +136,7 @@ type UpsertDepartmentsRow struct {
 }
 
 // ADR 0002: варианты одного имени склеиваются (первое написание), живые не меняются, удалённые
-// восстанавливаются. ON CONFLICT нельзя: BEFORE INSERT триггер лога сработал бы и на найденные строки
+// восстанавливаются.
 func (q *Queries) UpsertDepartments(ctx context.Context, arg UpsertDepartmentsParams) ([]UpsertDepartmentsRow, error) {
 	rows, err := q.db.Query(ctx, upsertDepartments, arg.Ids, arg.Names)
 	if err != nil {

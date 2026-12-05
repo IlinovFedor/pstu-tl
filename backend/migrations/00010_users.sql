@@ -1,6 +1,6 @@
 -- Пользователи, включая преподавателей (ADR 0003). password_hash в снимок лога не входит: смена пароля
 -- пишет LogSet вида password_change без видимых изменений. Системный пользователь (actor операций без
--- человека) вставляется до подключения лога, поэтому его создания в логе нет
+-- человека) вставляется до подключения лога, лог его создания пишет 00013_system_user_log
 
 -- +goose Up
 ALTER TYPE log_domain ADD VALUE 'user';
@@ -35,17 +35,21 @@ ALTER TABLE log_set ADD FOREIGN KEY (actor_id) REFERENCES users (id);
 GRANT SELECT, INSERT ON users TO service;
 GRANT UPDATE (login, name, role, department_id, wage, password_hash, deleted_at) ON users TO service;
 
-CREATE FUNCTION snapshots_user(ids uuid[]) RETURNS TABLE (id uuid, snap jsonb)
-    LANGUAGE sql STABLE AS 'SELECT t.id, to_jsonb(t) - ''password_hash'' FROM users t WHERE t.id = ANY(ids)';
+CREATE FUNCTION snapshot_user(id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE AS 'SELECT to_jsonb(t) - ''password_hash'' FROM users t WHERE t.id = $1';
 
-SELECT attach_log('users', 'user', 'id');
+CREATE TRIGGER log_touch_insert AFTER INSERT ON users REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('user');
+CREATE TRIGGER log_touch_update AFTER UPDATE ON users REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('user');
+CREATE TRIGGER log_touch_delete AFTER DELETE ON users REFERENCING OLD TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('user');
 
 -- +goose Down
 -- значение log_domain удалить нельзя, остаётся
 DELETE FROM log WHERE domain = 'user';
 ALTER TABLE log_set DROP CONSTRAINT log_set_actor_id_fkey;
 DROP TABLE users;
-DROP FUNCTION snapshots_user(uuid[]);
-DROP FUNCTION log_capture_users();
+DROP FUNCTION snapshot_user(uuid);
 DROP TYPE teacher_wage;
 DROP TYPE user_role;
