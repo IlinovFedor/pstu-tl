@@ -1,0 +1,132 @@
+// Нижняя панель сравнения: записи выбранной дисциплины в семестре за оба года рядом.
+import { X } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { useDiffRecords } from '@/api/queries/year';
+import type { RecordResponse, YearResponse } from '@/api/types';
+import { cx } from '@/lib/cx';
+import { formatNumber, formatYearName } from '@/lib/format';
+import { recordTypeShort, termLabel } from '@/lib/labels';
+import { IconButton } from '@/ui/Button';
+import { EmptyState, ErrorState, SkeletonRows } from '@/ui/DataState';
+import { Icon } from '@/ui/Icon';
+import { Panel } from '@/ui/Panel';
+import { FormTag } from '@/ui/StatusBadge';
+import { assignmentLabel, compareRecords, subgroupShort, useGroupForms } from '../records/view';
+import type { DiffRow } from './diffView';
+
+export function DiffRecords({
+  yearId,
+  targetYearId,
+  row,
+  onClose,
+}: {
+  yearId: string;
+  targetYearId: string;
+  row: DiffRow;
+  onClose: () => void;
+}) {
+  const records = useDiffRecords(yearId, targetYearId, row.discipline.id);
+  const data = records.data;
+
+  return (
+    <Panel
+      aria-label="Записи за оба года"
+      title={`${row.discipline.name} · ${termLabel[row.term]}`}
+      className="h-72 shrink-0"
+      bodyClassName="flex min-h-0 flex-1"
+      actions={
+        <IconButton compact label="Закрыть (Esc в таблице)" onPress={onClose}>
+          <Icon as={X} />
+        </IconButton>
+      }
+    >
+      {records.error && !data ? (
+        <ErrorState error={records.error} onRetry={() => void records.refetch()} />
+      ) : !data ? (
+        <div className="flex-1">
+          <SkeletonRows rows={5} />
+        </div>
+      ) : (
+        <>
+          <YearRecords year={data.currentYear} disciplineId={row.discipline.id} records={data.currentRecords.filter((r) => r.term === row.term)} />
+          <YearRecords
+            year={data.targetYear}
+            disciplineId={row.discipline.id}
+            records={data.targetRecords.filter((r) => r.term === row.term)}
+            className="border-l border-border"
+          />
+        </>
+      )}
+    </Panel>
+  );
+}
+
+function YearRecords({
+  year,
+  disciplineId,
+  records,
+  className,
+}: {
+  year: YearResponse;
+  disciplineId: string;
+  records: RecordResponse[];
+  className?: string;
+}) {
+  const formOf = useGroupForms();
+  const sorted = [...records].sort(compareRecords);
+  const name = formatYearName(year.name);
+  return (
+    <div className={cx('scroll-y min-w-0 flex-1', className)} tabIndex={0} aria-label={`Записи ${name}`} role="region">
+      <table className="w-full table-fixed text-base">
+        <colgroup>
+          <col />
+          <col style={{ width: 56 }} />
+          <col style={{ width: 56 }} />
+          <col style={{ width: '44%' }} />
+        </colgroup>
+        <thead className="sticky top-0 bg-surface text-left text-sm text-muted">
+          <tr>
+            <th className="h-7 truncate border-b border-border px-2 font-medium">
+              <Link
+                to="/years/$yearId/disciplines/{-$disciplineId}"
+                params={{ yearId: year.id, disciplineId }}
+                className="text-accent hover:text-hover"
+              >
+                {name}
+              </Link>{' '}
+              · группы
+            </th>
+            <th className="border-b border-border px-2 font-medium">Вид</th>
+            <th className="border-b border-border px-2 text-right font-medium">Часы</th>
+            <th className="border-b border-border px-2 font-medium">Преподаватели</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sorted.map((r) => {
+            const groups = [r.groups.map((g) => g.group.name).join(', '), subgroupShort(r.subgroup)].filter(Boolean).join(' ');
+            const forms = [...new Set(r.groups.map((g) => formOf(g.group.id)))];
+            const teachers = r.teachers.map(assignmentLabel).join(', ');
+            return (
+              <tr key={r.id} className="h-7">
+                <td className="border-b border-border px-2" title={groups}>
+                  <span className="flex items-center gap-1">
+                    <span className="truncate">{groups}</span>
+                    {forms.map((f) => (
+                      <FormTag key={f} form={f} />
+                    ))}
+                  </span>
+                </td>
+                <td className="border-b border-border px-2">{recordTypeShort[r.recordType]}</td>
+                <td className="tnum border-b border-border px-2 text-right">{formatNumber(r.hours)}</td>
+                <td className="truncate border-b border-border px-2" title={teachers}>
+                  {teachers || <span className="text-muted">не назначены</span>}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {!sorted.length && <EmptyState>В {name} в этом семестре записей нет</EmptyState>}
+    </div>
+  );
+}

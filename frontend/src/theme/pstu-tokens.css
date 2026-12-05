@@ -1,0 +1,116 @@
+/* ==========================================================================
+   ПНИПУ / Пермский Политех — дизайн-токены
+   Источник: брендбук 2020 (стр. 38–41) + вёрстка pstu.ru (bundle.css, 2026).
+   Единственный источник правды для веба; tokens.json — то же самое в JSON.
+   Подключение: скопировать файл в проект и импортировать до всех стилей.
+   Префикс --pstu- чтобы не конфликтовать с чужими переменными.
+   ========================================================================== */
+
+:root {
+  /* ---------- Палитра брендбука: базовые ---------- */
+  --pstu-space-gray: #1B1F26;   /* «Космический серый» — ОСНОВНОЙ цвет бренда */
+  --pstu-light-gray: #E1E1E2;
+  --pstu-mid-gray:   #81818B;
+  --pstu-white:      #FFFFFF;
+  --pstu-black:      #000000;   /* допустим как фон/логотип (стр. 38) */
+
+  /* ---------- Палитра брендбука: дополнительные (акценты) ---------- */
+  --pstu-orange: #FF7641;
+  --pstu-blue:   #002FE7;
+  --pstu-yellow: #FFF854;
+  --pstu-lilac:  #968AE1;
+
+  /* ---------- Прозрачности основного цвета (так делает pstu.ru) ---------- */
+  --pstu-space-gray-56: rgba(27, 31, 38, .56);  /* плейсхолдеры, второстепенный текст */
+  --pstu-space-gray-48: rgba(27, 31, 38, .48);
+  --pstu-space-gray-40: rgba(27, 31, 38, .40);
+  --pstu-space-gray-32: rgba(27, 31, 38, .32);
+  --pstu-space-gray-24: rgba(27, 31, 38, .24);  /* линии, бордеры */
+  --pstu-space-gray-16: rgba(27, 31, 38, .16);
+  --pstu-space-gray-8:  rgba(27, 31, 38, .08);
+  --pstu-space-gray-5:  rgba(27, 31, 38, .05);  /* ≈ #F4F4F4, фон полей ввода/плашек */
+  --pstu-white-72: rgba(255, 255, 255, .72);    /* то же для тёмного фона */
+  --pstu-white-48: rgba(255, 255, 255, .48);
+  --pstu-white-24: rgba(255, 255, 255, .24);
+  --pstu-white-12: rgba(255, 255, 255, .12);
+
+  /* ---------- Семантика ---------- */
+  --pstu-text:            var(--pstu-space-gray);
+  --pstu-text-muted:      var(--pstu-space-gray-56);
+  --pstu-bg:              var(--pstu-white);
+  --pstu-surface:         #F4F4F4;              /* = space-gray 5% на белом, непрозрачный */
+  --pstu-border:          var(--pstu-space-gray-24);
+  --pstu-rule:            var(--pstu-space-gray); /* фирменная 1px линия над заголовками/карточками */
+  --pstu-link:            var(--pstu-blue);
+  --pstu-hover:           var(--pstu-orange);   /* hover на сайте — оранжевый */
+  --pstu-accent:          var(--pstu-blue);
+  --pstu-footer-bg:       var(--pstu-space-gray);
+  --pstu-focus-ring:      0 0 0 3px rgba(0, 47, 231, .3);
+
+  /* ---------- Шрифты ----------
+     Фирменный — Factor A (платный, пока не подключён). Брендбук стр. 41: «на сайте,
+     в презентациях PowerPoint, email и шаблонах используется Roboto».
+     Когда появится Factor A: положить файлы в assets/fonts, добавить @font-face
+     в fonts.css и заменить ОДНУ строку --pstu-font-display на
+     "Factor A", "Roboto", Arial, sans-serif.  */
+  --pstu-font-display: "Roboto", Arial, sans-serif;  /* заголовки, крупные цифры */
+  --pstu-font-text:    "Roboto", Arial, sans-serif;  /* основной текст, интерфейс */
+
+  --pstu-fw-light:   300;
+  --pstu-fw-regular: 400;
+  --pstu-fw-medium:  500;
+  --pstu-fw-bold:    700;
+  --pstu-fw-black:   900;
+
+  /* ---------- Типографическая шкала (pstu.ru, десктоп) ---------- */
+  --pstu-fs-display: 88px;  --pstu-lh-display: 96px;  /* hero-цифры, обложки */
+  --pstu-fs-h1: 56px;       --pstu-lh-h1: 56px;
+  --pstu-fs-h2: 44px;       --pstu-lh-h2: 50px;
+  --pstu-fs-h3: 32px;       --pstu-lh-h3: 36px;
+  --pstu-fs-h4: 24px;       --pstu-lh-h4: 30px;
+  --pstu-fs-lead: 24px;     --pstu-lh-lead: 36px;
+  --pstu-fs-body: 20px;     --pstu-lh-body: 30px;     /* да, 20px — так на сайте */
+  --pstu-fs-small: 16px;    --pstu-lh-small: 24px;
+  --pstu-fs-caption: 14px;  --pstu-lh-caption: 20px;
+  --pstu-fs-overline: 12px; --pstu-lh-overline: 16px; /* КАПС-подписи, +0.04em */
+
+  /* ---------- Отступы: шаг 8px (на сайте 1rem = 8px) ---------- */
+  --pstu-space-1: 8px;
+  --pstu-space-2: 16px;
+  --pstu-space-3: 24px;
+  --pstu-space-4: 32px;
+  --pstu-space-5: 40px;
+  --pstu-space-6: 48px;
+  --pstu-space-7: 56px;
+  --pstu-space-8: 64px;
+  --pstu-space-9: 72px;
+  --pstu-space-12: 96px;
+
+  /* ---------- Формы ---------- */
+  --pstu-radius-xs: 2px;   /* теги */
+  --pstu-radius-sm: 4px;   /* кнопки, поля */
+  --pstu-radius-lg: 14px;  /* редко: модалки */
+  --pstu-line: 1px;        /* все линии — 1px, без теней */
+
+  /* ---------- Сетка ---------- */
+  --pstu-container: 1528px;
+  --pstu-gutter: 16px;
+  --pstu-header-h: 112px;
+  --pstu-bp-sm: 576px; --pstu-bp-md: 768px; --pstu-bp-lg: 992px;
+  --pstu-bp-xl: 1200px; --pstu-bp-xxl: 1560px;
+
+  /* ---------- Движение ---------- */
+  --pstu-transition: .15s ease;
+  --pstu-transition-long: .3s ease-in-out;
+}
+
+/* Мобильная шкала (сайт, < 576px) */
+@media (max-width: 575.98px) {
+  :root {
+    --pstu-fs-display: 56px; --pstu-lh-display: 60px;
+    --pstu-fs-h1: 40px; --pstu-lh-h1: 42px;
+    --pstu-fs-h2: 28px; --pstu-lh-h2: 32px;
+    --pstu-fs-h3: 24px; --pstu-lh-h3: 28px;
+    --pstu-fs-body: 16px; --pstu-lh-body: 24px;
+  }
+}

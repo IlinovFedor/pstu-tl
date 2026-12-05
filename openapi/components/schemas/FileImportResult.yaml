@@ -1,4 +1,4 @@
-description: Результат импорта РНК. Что изменилось - в операции `logSetId` (`GET /log-sets/{logSetId}`)
+description: Результат импорта шахматки. Что изменилось - в операции `logSetId` (`GET /log-sets/{logSetId}`)
 type: object
 required:
   - file

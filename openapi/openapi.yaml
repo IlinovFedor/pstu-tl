@@ -41,7 +41,7 @@ tags:
   - name: Log sets
     description: Операции (LogSet) всех доменов и их откат. История отдельной сущности - ручки `.../history`
   - name: Records
-    description: Управление записями (строками РНК)
+    description: Управление записями (строками шахматки)
 servers:
   - url: http://0.0.0.0:9774/api/v1
 security:
@@ -190,6 +190,10 @@ paths:
   /log-sets/{logSetId}/revert:
     $ref: paths/log-sets_{logSetId}_revert.yaml
 components:
+  schemas:
+    StudyForm:
+      # ни одна ручка на форму не ссылается, а клиенту она нужна для подписей групп
+      $ref: components/schemas/StudyForm.yaml
   securitySchemes:
     cookieAuth:
       description: Сессия пользователя в куке `session`, её ставит `POST /auth/login` и снимает `POST /auth/logout`

@@ -18,9 +18,9 @@ get:
     - Import
   responses:
     '200':
-      description: Исходный XLS файл РНК под именем, с которым его загрузили
+      description: Исходный файл шахматки под именем, с которым его загрузили
       content:
-        application/vnd.ms-excel:
+        application/vnd.ms-excel.sheet.macroEnabled.12:
           schema:
             type: string
             format: binary

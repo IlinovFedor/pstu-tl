@@ -1,4 +1,4 @@
-description: Файл РНК в учебном году
+description: Шахматка в учебном году; живая в году одна
 allOf:
   - $ref: ./EntityId.yaml
   - type: object
