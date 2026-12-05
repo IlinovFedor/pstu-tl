@@ -487,7 +487,7 @@ func (p *parser) parseRow(sheet string, term models.Term, rows [][]string, r int
 		return n
 	}
 
-	row := Row{RowNum: r + 1, Term: term}
+	row := Row{RowNum: r + 1, Sheet: sheet, Term: term}
 	if v, c := get(headerDiscipline); v == "" {
 		p.fail(ErrEmptyDiscipline, sheet, r, c, v)
 	} else {
@@ -558,7 +558,7 @@ func (p *parser) parseRow(sheet string, term models.Term, rows [][]string, r int
 		case t.name == "":
 			p.fail(ErrUnknownTeacher, sheet, r, t.col, v)
 		default:
-			row.Teachers = append(row.Teachers, TeacherHours{Teacher: t.name, Hours: n})
+			row.Teachers = append(row.Teachers, TeacherHours{Teacher: t.name, Hours: n, Cell: cellName(r, t.col)})
 		}
 	}
 	return row, len(p.errs.Cells()) == errs
@@ -660,10 +660,11 @@ func appendNew[T comparable](list []T, seen map[T]bool, v T) []T {
 	return append(list, v)
 }
 
-// hashRows хеш строк без номеров строк листа, не зависит от их порядка
+// hashRows хеш плана строк: без номеров строк листа и часов преподавателей, не зависит от порядка строк
 func hashRows(rows []Row) (string, error) {
 	encoded := make([]string, len(rows))
 	for i, r := range rows {
+		r.Teachers = nil
 		b, err := json.Marshal(r)
 		if err != nil {
 			return "", err

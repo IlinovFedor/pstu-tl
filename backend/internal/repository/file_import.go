@@ -11,7 +11,7 @@ import (
 
 var _ usecases.FileImportRepository = (*FileImportRepository)(nil)
 
-// FileImportRepository файлы импорта РНК. Байты файла хранит FileStorage, в БД только описание
+// FileImportRepository файлы импорта шахматки. Байты файла хранит FileStorage, в БД только описание
 type FileImportRepository struct {
 	logStore[models.FileImportData]
 	db *DB
@@ -25,15 +25,7 @@ func NewFileImportRepository(db *DB) *FileImportRepository {
 }
 
 func fileImportData(r sqlcgen.FileImport) (models.FileImportData, error) {
-	mode, err := importModes.goValue(r.Mode)
-	if err != nil {
-		return models.FileImportData{}, err
-	}
-	forms, err := mapSlice(r.ZeroForms, studyForms.goValue)
-	if err != nil {
-		return models.FileImportData{}, err
-	}
-	return models.NewFileImportData(r.Name, r.Hash, models.NewImportOptions(mode, forms), r.DeletedAt), nil
+	return models.NewFileImportData(r.Name, r.Hash, r.TeacherHours, r.DeletedAt), nil
 }
 
 func toFileImport(r sqlcgen.FileImport) (models.FileImport, error) {
@@ -45,16 +37,8 @@ func toFileImport(r sqlcgen.FileImport) (models.FileImport, error) {
 }
 
 func fileImportRow(id, yearID uuid.UUID, d models.FileImportData) (sqlcgen.FileImport, error) {
-	mode, err := importModes.pg(d.Options().Mode())
-	if err != nil {
-		return sqlcgen.FileImport{}, err
-	}
-	forms, err := mapSlice(d.Options().ZeroForms(), studyForms.pg)
-	if err != nil {
-		return sqlcgen.FileImport{}, err
-	}
 	return sqlcgen.FileImport{
-		ID: id, YearID: yearID, Name: d.Name(), Hash: d.Hash(), Mode: mode, ZeroForms: forms, DeletedAt: d.DeletedAt(),
+		ID: id, YearID: yearID, Name: d.Name(), Hash: d.Hash(), TeacherHours: d.TeacherHours(), DeletedAt: d.DeletedAt(),
 	}, nil
 }
 
@@ -75,8 +59,8 @@ func (r *FileImportRepository) GetFileImport(ctx context.Context, id uuid.UUID) 
 	return &f, err
 }
 
-func (r *FileImportRepository) GetFileImportByHash(ctx context.Context, yearID uuid.UUID, hash string) (*models.FileImport, error) {
-	row, err := r.db.q(ctx).GetFileImportByHash(ctx, sqlcgen.GetFileImportByHashParams{YearID: yearID, Hash: hash})
+func (r *FileImportRepository) GetLiveFileImport(ctx context.Context, yearID uuid.UUID) (*models.FileImport, error) {
+	row, err := r.db.q(ctx).GetLiveFileImport(ctx, yearID)
 	if err != nil {
 		return nil, notFound(err, models.ErrFileNotFound)
 	}
@@ -90,6 +74,10 @@ func (r *FileImportRepository) GetFileImportsByYear(ctx context.Context, yearID 
 		return nil, err
 	}
 	return mapSlice(rows, toFileImport)
+}
+
+func (r *FileImportRepository) GetFileImportIDs(ctx context.Context) ([]uuid.UUID, error) {
+	return r.db.q(ctx).GetFileImportIDs(ctx)
 }
 
 func (r *FileImportRepository) GetStates(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]models.FileImportData, error) {

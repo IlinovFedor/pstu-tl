@@ -450,8 +450,8 @@ func TestUserGetTeachersByYear(t *testing.T) {
 		id := uuid.NewV7()
 		inLogSet(t, db, models.LogSetKindCreate, &yearID, func(ctx context.Context) error {
 			return errors.Join(
-				repository.ExecForTest(ctx, db, `INSERT INTO record (id, year_id, term, discipline_id, students, record_type, hours, deleted_at)
-					VALUES ($1, $2, 'first', $3, 10, 'lecture', 36, CASE WHEN $4::bool THEN now() END)`,
+				repository.ExecForTest(ctx, db, `INSERT INTO record (id, year_id, term, discipline_id, subgroup, students, record_type, hours, deleted_at)
+					VALUES ($1, $2, 'first', $3, 'both', 10, 'lecture', 36, CASE WHEN $4::bool THEN now() END)`,
 					id, yearID, discipline, deleted),
 				repository.ExecForTest(ctx, db,
 					"INSERT INTO record_teacher (record_id, teacher_id, is_extra, hours) VALUES ($1, $2, false, 36)", id, teacherID))

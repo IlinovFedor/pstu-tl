@@ -21,6 +21,7 @@ CREATE TABLE record (
     year_id       uuid                    NOT NULL REFERENCES year (id),
     term          term                    NOT NULL,
     discipline_id uuid                    NOT NULL REFERENCES discipline (id),
+    subgroup      subgroup                NOT NULL,
     students      int                     NOT NULL,
     record_type   record_type             NOT NULL,
     hours         int                     NOT NULL,
@@ -38,9 +39,8 @@ CREATE TABLE record (
 CREATE INDEX ON record (year_id);
 
 CREATE TABLE record_group (
-    record_id uuid     NOT NULL REFERENCES record (id),
-    group_id  uuid     NOT NULL REFERENCES "group" (id),
-    subgroup  subgroup NOT NULL,
+    record_id uuid NOT NULL REFERENCES record (id),
+    group_id  uuid NOT NULL REFERENCES "group" (id),
     PRIMARY KEY (record_id, group_id)
 );
 CREATE INDEX ON record_group (group_id);
@@ -56,11 +56,10 @@ CREATE TABLE record_teacher (
 CREATE INDEX ON record_teacher (teacher_id);
 
 GRANT SELECT, INSERT ON record TO service;
-GRANT UPDATE (term, discipline_id, students, record_type, hours, stream, classroom_id, requirements, comment,
+GRANT UPDATE (term, discipline_id, subgroup, students, record_type, hours, stream, classroom_id, requirements, comment,
               before_week1, before_week2, after_week1, after_week2, flagged, deleted_at) ON record TO service;
 -- связки удаляются по-настоящему: это не домен, а часть записи
 GRANT SELECT, INSERT, DELETE ON record_group, record_teacher TO service;
-GRANT UPDATE (subgroup) ON record_group TO service;
 GRANT UPDATE (hours) ON record_teacher TO service;
 
 -- +goose StatementBegin
@@ -106,8 +105,6 @@ CREATE TRIGGER log_touch_update AFTER UPDATE ON record REFERENCING NEW TABLE AS 
 CREATE TRIGGER log_touch_delete AFTER DELETE ON record REFERENCING OLD TABLE AS rows
     FOR EACH STATEMENT EXECUTE FUNCTION log_touch('record');
 CREATE TRIGGER log_touch_insert AFTER INSERT ON record_group REFERENCING NEW TABLE AS rows
-    FOR EACH STATEMENT EXECUTE FUNCTION log_touch_record();
-CREATE TRIGGER log_touch_update AFTER UPDATE ON record_group REFERENCING NEW TABLE AS rows
     FOR EACH STATEMENT EXECUTE FUNCTION log_touch_record();
 CREATE TRIGGER log_touch_delete AFTER DELETE ON record_group REFERENCING OLD TABLE AS rows
     FOR EACH STATEMENT EXECUTE FUNCTION log_touch_record();

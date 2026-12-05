@@ -277,9 +277,9 @@ func TestSpecializationGetByYear(t *testing.T) {
 			return errors.Join(
 				execInTx(ctx, db, `INSERT INTO "group" (id, specialization_id, year_of_enrollment, group_type, faculty_id, sequence_number)
 					VALUES ($1, $2, 2026, 'bachelor', $3, $4)`, groupID, s.ID(), faculty, n),
-				execInTx(ctx, db, `INSERT INTO record (id, year_id, term, discipline_id, students, record_type, hours, deleted_at)
-					VALUES ($1, $2, 'first', $3, 1, 'lecture', 1, $4)`, recID, y, disc, deleted),
-				execInTx(ctx, db, `INSERT INTO record_group (record_id, group_id, subgroup) VALUES ($1, $2, 'both')`, recID, groupID))
+				execInTx(ctx, db, `INSERT INTO record (id, year_id, term, discipline_id, subgroup, students, record_type, hours, deleted_at)
+					VALUES ($1, $2, 'first', $3, 'both', 1, 'lecture', 1, $4)`, recID, y, disc, deleted),
+				execInTx(ctx, db, `INSERT INTO record_group (record_id, group_id) VALUES ($1, $2)`, recID, groupID))
 		}
 		return errors.Join(rec(year, used, nil), rec(year, used, nil), rec(year, gone, nil),
 			rec(year, onlyDeletedRecord, ptr(now())), rec(year2, otherYear, nil))

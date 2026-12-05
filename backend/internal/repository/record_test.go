@@ -82,7 +82,8 @@ func newRecordWorld(t *testing.T, db *repository.DB, nGroups, nTeachers int) rec
 type recordView struct {
 	Term         models.Term
 	Discipline   uuid.UUID
-	Groups       []models.GroupSubgroup
+	Groups       []uuid.UUID
+	Subgroup     models.SubgroupType
 	Students     int
 	Type         models.RecordType
 	Hours        int
@@ -98,7 +99,7 @@ type recordView struct {
 
 func viewOf(d models.RecordData) recordView {
 	v := recordView{
-		Term: d.Term(), Discipline: d.DisciplineID(), Groups: d.Groups(), Students: d.Students(),
+		Term: d.Term(), Discipline: d.DisciplineID(), Groups: d.Groups(), Subgroup: d.Subgroup(), Students: d.Students(),
 		Type: d.RecordType(), Hours: d.Hours(), Requirements: d.Requirements(), Comment: d.Comment(),
 		Weeks:    [4]int{d.BeforeWeek1(), d.BeforeWeek2(), d.AfterWeek1(), d.AfterWeek2()},
 		Teachers: d.Teachers(), Flagged: d.IsFlagged(), Stream: "nil", Classroom: "nil", DeletedAt: "nil",
@@ -128,8 +129,8 @@ func sameRecord(t *testing.T, what string, got, want models.RecordData) {
 	}
 }
 
-func newRecord(w recordWorld, groups []models.GroupSubgroup, teachers []models.TeacherHours) *models.Record {
-	d := models.NewRecordData(models.TermFirst, w.discipline, groups, 25, models.RecordTypeLab, 36, nil)
+func newRecord(w recordWorld, groups []uuid.UUID, subgroup models.SubgroupType, teachers []models.TeacherHours) *models.Record {
+	d := models.NewRecordData(models.TermFirst, w.discipline, groups, subgroup, 25, models.RecordTypeLab, 36, nil)
 	d.SetTeachers(teachers)
 	return models.NewRecord(uuid.NewV7(), w.year, d)
 }
@@ -137,10 +138,7 @@ func newRecord(w recordWorld, groups []models.GroupSubgroup, teachers []models.T
 // fullRecord запись со всеми необязательными полями
 func fullRecord(w recordWorld) *models.Record {
 	r := newRecord(w,
-		[]models.GroupSubgroup{
-			models.NewGroupSubgroup(w.groups[0], models.SubgroupTypeFirst),
-			models.NewGroupSubgroup(w.groups[1], models.SubgroupTypeBoth),
-		},
+		[]uuid.UUID{w.groups[0], w.groups[1]}, models.SubgroupTypeFirst,
 		[]models.TeacherHours{
 			models.NewTeacherHours(w.teachers[0], 20, false),
 			models.NewTeacherHours(w.teachers[0], 4, true),
@@ -171,8 +169,8 @@ func TestRecordInsertGet(t *testing.T) {
 	repo := repository.NewRecordsRepository(db)
 	w := newRecordWorld(t, db, 2, 2)
 	full := fullRecord(w)
-	bare := newRecord(w, nil, nil)
-	gone := newRecord(w, []models.GroupSubgroup{models.NewGroupSubgroup(w.groups[1], models.SubgroupTypeSecond)}, nil)
+	bare := newRecord(w, nil, models.SubgroupTypeBoth, nil)
+	gone := newRecord(w, []uuid.UUID{w.groups[1]}, models.SubgroupTypeSecond, nil)
 	d := gone.Data()
 	d.SetDeletedAt(ptr(now()))
 	gone.SetData(d)
@@ -222,14 +220,12 @@ func TestRecordSetStates(t *testing.T) {
 		return repo.InsertRecords(ctx, []*models.Record{changed, cleared, same, untouched})
 	})
 
-	// changed: поля и связки: группа 0 удалена, у 1 другая подгруппа, 2 добавлена; доп. часы преподавателя 0
+	// changed: поля и связки: группа 0 удалена, 2 добавлена, подгруппа другая; доп. часы преподавателя 0
 	// сняты, основные изменены, преподаватель 2 добавлен. cleared: связки сняты. same: без изменений
 	deletedAt := now()
 	next := changed.Data()
-	next = models.NewRecordData(models.TermSecond, next.DisciplineID(), []models.GroupSubgroup{
-		models.NewGroupSubgroup(w.groups[1], models.SubgroupTypeSecond),
-		models.NewGroupSubgroup(w.groups[2], models.SubgroupTypeBoth),
-	}, 30, models.RecordTypeExam, 40, &deletedAt)
+	next = models.NewRecordData(models.TermSecond, next.DisciplineID(), []uuid.UUID{w.groups[1], w.groups[2]},
+		models.SubgroupTypeSecond, 30, models.RecordTypeExam, 40, &deletedAt)
 	next.SetTeachers([]models.TeacherHours{
 		models.NewTeacherHours(w.teachers[0], 10, false),
 		models.NewTeacherHours(w.teachers[1], 12, false),
@@ -238,7 +234,7 @@ func TestRecordSetStates(t *testing.T) {
 	next.SetComment("")
 	next.SetWeeklyHours(1, 1, 1, 1)
 	clearedNext := cleared.Data()
-	clearedNext = models.NewRecordData(clearedNext.Term(), clearedNext.DisciplineID(), nil, clearedNext.Students(),
+	clearedNext = models.NewRecordData(clearedNext.Term(), clearedNext.DisciplineID(), nil, clearedNext.Subgroup(), clearedNext.Students(),
 		clearedNext.RecordType(), clearedNext.Hours(), nil)
 	clearedNext.SetStream(ptr(7))
 
@@ -303,7 +299,7 @@ func TestRecordsByYear(t *testing.T) {
 		other.year, err = insertYear(ctx, db, nil)
 		return err
 	})
-	live1, live2 := fullRecord(w), newRecord(w, nil, nil)
+	live1, live2 := fullRecord(w), newRecord(w, nil, models.SubgroupTypeBoth, nil)
 	gone := fullRecord(w)
 	d := gone.Data()
 	d.SetDeletedAt(ptr(now()))
@@ -352,12 +348,12 @@ func TestRecordUsersWithHours(t *testing.T) {
 		return err
 	})
 	// 0 - живая запись, 1 - удалённая запись удалённого года, 2 - назначение с нулём часов, 3 - без записей
-	live := newRecord(w, nil, []models.TeacherHours{models.NewTeacherHours(w.teachers[0], 10, false)})
-	gone := newRecord(deletedYear, nil, []models.TeacherHours{models.NewTeacherHours(w.teachers[1], 5, true)})
+	live := newRecord(w, nil, models.SubgroupTypeBoth, []models.TeacherHours{models.NewTeacherHours(w.teachers[0], 10, false)})
+	gone := newRecord(deletedYear, nil, models.SubgroupTypeBoth, []models.TeacherHours{models.NewTeacherHours(w.teachers[1], 5, true)})
 	d := gone.Data()
 	d.SetDeletedAt(ptr(now()))
 	gone.SetData(d)
-	zero := newRecord(w, nil, []models.TeacherHours{models.NewTeacherHours(w.teachers[2], 0, false)})
+	zero := newRecord(w, nil, models.SubgroupTypeBoth, []models.TeacherHours{models.NewTeacherHours(w.teachers[2], 0, false)})
 	inLogSet(t, db, models.LogSetKindCreate, &w.year, func(ctx context.Context) error {
 		return repo.InsertRecords(ctx, []*models.Record{live, gone, zero})
 	})
@@ -383,10 +379,7 @@ func TestRecordBulk(t *testing.T) {
 	records := make([]*models.Record, 0, n)
 	for i := range n {
 		r := newRecord(w,
-			[]models.GroupSubgroup{
-				models.NewGroupSubgroup(w.groups[0], models.SubgroupTypeBoth),
-				models.NewGroupSubgroup(w.groups[1], models.SubgroupTypeFirst),
-			},
+			[]uuid.UUID{w.groups[0], w.groups[1]}, models.SubgroupTypeFirst,
 			[]models.TeacherHours{
 				models.NewTeacherHours(w.teachers[0], i%50, false),
 				models.NewTeacherHours(w.teachers[1], 2, true),
@@ -403,15 +396,13 @@ func TestRecordBulk(t *testing.T) {
 	})
 	t.Logf("insert %d records: %v", n, time.Since(start))
 
-	// у каждой записи: группа 0 удалена, у 1 другая подгруппа, 2 добавлена; часы преподавателя 0 изменены,
+	// у каждой записи: группа 0 удалена, 2 добавлена, подгруппа другая; часы преподавателя 0 изменены,
 	// преподаватель 1 заменён на 2
 	states := make(map[uuid.UUID]models.RecordData, n)
 	for _, r := range records {
 		d := r.Data()
-		next := models.NewRecordData(d.Term(), d.DisciplineID(), []models.GroupSubgroup{
-			models.NewGroupSubgroup(w.groups[1], models.SubgroupTypeSecond),
-			models.NewGroupSubgroup(w.groups[2], models.SubgroupTypeBoth),
-		}, d.Students(), d.RecordType(), d.Hours()+1, nil)
+		next := models.NewRecordData(d.Term(), d.DisciplineID(), []uuid.UUID{w.groups[1], w.groups[2]},
+			models.SubgroupTypeSecond, d.Students(), d.RecordType(), d.Hours()+1, nil)
 		next.SetComment(d.Comment())
 		next.SetTeachers([]models.TeacherHours{
 			models.NewTeacherHours(w.teachers[0], d.Teachers()[0].Hours()+1, false),

@@ -5,9 +5,8 @@ description: |
   - `codeUnknownYear`, `codeTeacherNotFound`, `codeUnknownGroup`, `codeUnknownDiscipline`, `codeUnknownFaculty`, `codeUnknownSpecialization`, `codeUnknownDepartment`, `codeUnknownBuilding`, `codeUnknownClassroom`, `codeUnknownUser`, `codeFileNotFound`, `codeUnknownRecord`, `codeUnknownLogSet` - сущность не найдена (ErrUnknown*, ErrTeacherNotFound, ErrFileNotFound). `codeTeacherNotFound` - пользователя нет или он не преподаватель (роль не должность);
   - `codeCannotRevert` - ErrCannotRevert;
   - `codeDuplicateFileName`, `codeDuplicateFileData` - ErrDuplicateFileName, ErrDuplicateFileData;
-  - `codeInvalidFileData` - ErrInvalidFileData (файл не читается как РНК или в нём нет строк);
-  - `codeInvalidImportOptions` - ErrInvalidImportOptions;
-  - `codeDuplicateRecordKey` - ErrDuplicateRecordKey;
+  - `codeInvalidFileData` - ErrInvalidFileData (файл не читается как шахматка, в нём нет строк или есть ошибки ячеек);
+  - `codeLiveFileExists` - ErrLiveFileExists: в году уже есть живая шахматка, новую загружают или старую восстанавливают после её удаления;
   - `codeDuplicateLogin` - ErrDuplicateLogin (логин занят, в том числе удалённым пользователем);
   - `codeTeacherHasHours` - ErrTeacherHasHours: у пользователя есть часы в записях (в том числе удалённых), а операция сделала бы его не преподавателем (смена роли, откат);
   - `codeInternal` - внутренняя ошибка сервера (500), подробности только в логах сервера
@@ -33,8 +32,7 @@ enum:
   - codeDuplicateFileName
   - codeDuplicateFileData
   - codeInvalidFileData
-  - codeInvalidImportOptions
-  - codeDuplicateRecordKey
+  - codeLiveFileExists
   - codeDuplicateLogin
   - codeTeacherHasHours
   - codeInternal

@@ -36,42 +36,57 @@ type services struct {
 	departments *usecases.DepartmentService
 	years       *usecases.YearService
 	users       *usecases.UserService
+	records     *usecases.RecordService
 	logSets     *usecases.LogSetService
+	imports     *usecases.FileImportService
 }
 
-func newServices(db *repository.DB) services {
-	departments := repository.NewDepartmentRepository(db)
-	records := repository.NewRecordsRepository(db)
-	users := repository.NewUserRepository(db)
-	faculties := repository.NewFacultyRepository(db)
-	years := repository.NewYearRepository(db)
-	stores := usecases.LogStores{
-		Faculties:       faculties,
-		Departments:     departments,
+// newServices parse - разбор шахматки для импорта (nil - chess.Parse), storage - хранилище его файлов
+func newServices(db *repository.DB, parse usecases.ChessParser, storage usecases.FileStorage) services {
+	repos := usecases.FileImportRepos{
+		Years:           repository.NewYearRepository(db),
+		Files:           repository.NewFileImportRepository(db),
+		Faculties:       repository.NewFacultyRepository(db),
+		Specializations: repository.NewSpecializationRepository(db),
+		Departments:     repository.NewDepartmentRepository(db),
+		Disciplines:     repository.NewDisciplineRepository(db),
 		Buildings:       repository.NewBuildingRepository(db),
 		Classrooms:      repository.NewClassroomRepository(db),
-		Disciplines:     repository.NewDisciplineRepository(db),
-		Specializations: repository.NewSpecializationRepository(db),
 		Groups:          repository.NewGroupRepository(db),
-		Years:           years,
-		Users:           users,
-		Records:         records,
-		FileImports:     repository.NewFileImportRepository(db),
+		Users:           repository.NewUserRepository(db),
+		Records:         repository.NewRecordsRepository(db),
+		LogSets:         repository.NewLogSetRepository(db),
+	}
+	stores := usecases.LogStores{
+		Faculties:       repos.Faculties,
+		Departments:     repos.Departments,
+		Buildings:       repos.Buildings,
+		Classrooms:      repos.Classrooms,
+		Disciplines:     repos.Disciplines,
+		Specializations: repos.Specializations,
+		Groups:          repos.Groups,
+		Years:           repos.Years,
+		Users:           repos.Users,
+		Records:         repos.Records,
+		FileImports:     repos.Files,
 		FileExports:     emptyStore[models.FileExportData]{},
 		FileReports:     emptyStore[models.FileReportData]{},
 	}
+	logSets := usecases.NewLogSetService(db, repos.LogSets, stores)
 	return services{
-		faculties:   usecases.NewFacultyService(db, faculties),
-		departments: usecases.NewDepartmentService(db, departments),
-		years:       usecases.NewYearService(db, years),
-		users:       usecases.NewUserService(db, users, departments, records, plainHasher{}),
-		logSets:     usecases.NewLogSetService(db, repository.NewLogSetRepository(db), stores),
+		faculties:   usecases.NewFacultyService(db, repos.Faculties),
+		departments: usecases.NewDepartmentService(db, repos.Departments),
+		years:       usecases.NewYearService(db, repos.Years),
+		users:       usecases.NewUserService(db, repos.Users, repos.Departments, repos.Records, plainHasher{}),
+		records:     usecases.NewRecordService(db, repos.Years, repos.Records, repos.Users),
+		logSets:     logSets,
+		imports:     usecases.NewFileImportService(db, repos, logSets, storage, parse),
 	}
 }
 
 func TestServicesCatalogRevert(t *testing.T) {
 	db, _ := newDB(t)
-	s := newServices(db)
+	s := newServices(db, nil, nil)
 	ctx := t.Context()
 
 	f, err := s.faculties.CreateFaculty(ctx, "ЭТФ")
@@ -111,7 +126,7 @@ func TestServicesCatalogRevert(t *testing.T) {
 
 func TestServicesYearAndUsers(t *testing.T) {
 	db, _ := newDB(t)
-	s := newServices(db)
+	s := newServices(db, nil, nil)
 	ctx := t.Context()
 
 	year, err := s.years.CreateYear(ctx, 2026, 1, 2, 3, 4, 5)

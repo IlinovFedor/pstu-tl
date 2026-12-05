@@ -116,7 +116,7 @@ func TestParse_Rows(t *testing.T) {
 
 	rows := []Row{
 		{
-			RowNum: 12, Term: models.TermFirst, Discipline: "Информатика",
+			RowNum: 12, Sheet: autumn, Term: models.TermFirst, Discipline: "Информатика",
 			Groups: []Group{
 				{"ЭТФ", "РИС", 2021, 1, models.GroupTypeBachelorPartTime},
 				{"ЭТФ", "РИС", 2021, 2, models.GroupTypeBachelorPartTime},
@@ -127,12 +127,12 @@ func TestParse_Rows(t *testing.T) {
 			Comment:      "после пар", BeforeWeek1: 2, BeforeWeek2: 4, AfterWeek1: 0, AfterWeek2: 2,
 		},
 		{
-			RowNum: 14, Term: models.TermFirst, Discipline: "Базы данных",
+			RowNum: 14, Sheet: autumn, Term: models.TermFirst, Discipline: "Базы данных",
 			Groups:   []Group{{"ЭТФ", "АСУ9", 2022, 1, models.GroupTypeMaster}},
 			Students: 18, RecordType: models.RecordTypeThesis, Hours: 8,
 		},
 		{
-			RowNum: 12, Term: models.TermSecond, Discipline: "Сети",
+			RowNum: 12, Sheet: spring, Term: models.TermSecond, Discipline: "Сети",
 			Groups:   []Group{{"СФ", "МАУС", 2023, 3, models.GroupTypeSpecialist}},
 			Subgroup: models.SubgroupTypeSecond, Students: 10, RecordType: models.RecordTypeExam, Hours: 7,
 		},
@@ -248,9 +248,9 @@ func TestParse_TeacherHours(t *testing.T) {
 	file, err := withHours(t).parse(Options{TeacherHours: true})
 	must(t, err)
 	want := [][]TeacherHours{
-		{{"Сидоров С. С.", 20}, {"Смирнов А. Б.", 12}},
+		{{"Сидоров С. С.", 20, "R12"}, {"Смирнов А. Б.", 12, "U12"}},
 		nil,
-		{{"Кузнецов К. К.", 7}},
+		{{"Кузнецов К. К.", 7, "T12"}},
 	}
 	for i, r := range file.Rows {
 		if !reflect.DeepEqual(r.Teachers, want[i]) {
@@ -269,8 +269,8 @@ func TestParse_TeacherHours(t *testing.T) {
 			t.Fatalf("teachers without option: %+v", r.Teachers)
 		}
 	}
-	if off.Hash == file.Hash {
-		t.Fatal("teacher hours must change the hash")
+	if off.Hash != file.Hash {
+		t.Fatal("teacher hours must not change the hash")
 	}
 }
 

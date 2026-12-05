@@ -19,7 +19,8 @@ type Transactor interface {
 	// у сущности один Log на LogSet со снимками до и после него, сколько бы записей её ни меняли; снимки
 	// снимаются в конце fn, внутри fn логи этого LogSet не закрыты. Возвращает сохранённый LogSet.
 	// Внутри WithTx работает в его транзакции через savepoint: ошибка fn откатывает только этот LogSet
-	// и его записи, а следующий WithLogSet в той же транзакции делает текущим свой LogSet
+	// и его записи, а следующий WithLogSet в той же транзакции делает текущим свой LogSet. LogSet, который
+	// ничего не изменил, откатывается, чтобы в ленте не было пустых операций: результат nil без ошибки
 	WithLogSet(ctx context.Context, logSet *models.LogSet, fn func(ctx context.Context) error) (*models.LogSet, error)
 }
 
@@ -173,14 +174,15 @@ type FileExportRepository interface {
 // FileImportRepository интерфейс для работы с файлами импорта. Байты файла отдаёт FileStorage по id
 type FileImportRepository interface {
 	LogStore[models.FileImportData]
+	// InsertFileImport и SetStates возвращают models.ErrLiveFileExists, если в году стало бы две живые шахматки
 	InsertFileImport(ctx context.Context, fileImport *models.FileImport) error
 	// GetFileImport возвращает models.ErrFileNotFound, если файла нет
 	GetFileImport(ctx context.Context, id uuid.UUID) (*models.FileImport, error)
-	// GetFileImportByHash ищет файл импорта в учебном году по хешу разобранных строк, в том числе удалённый
-	// (UNIQUE(year_id, hash) учитывает удалённые: дубликат надо восстановить, а не импортировать заново).
-	// Возвращает models.ErrFileNotFound, если файл не найден
-	GetFileImportByHash(ctx context.Context, yearID uuid.UUID, hash string) (*models.FileImport, error)
+	// GetLiveFileImport живая шахматка года; models.ErrFileNotFound, если её нет
+	GetLiveFileImport(ctx context.Context, yearID uuid.UUID) (*models.FileImport, error)
 	GetFileImportsByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileImport, error)
+	// GetFileImportIDs id всех файлов импорта всех лет, удалённых тоже: их байты есть в FileStorage
+	GetFileImportIDs(ctx context.Context) ([]uuid.UUID, error)
 }
 
 // FileReportRepository интерфейс для работы с файлами индивидуальной нагрузки. Байты файла отдаёт FileStorage по id
@@ -252,8 +254,14 @@ type UserRepository interface {
 	SetPasswordHashes(ctx context.Context, hashes map[uuid.UUID]string) error
 }
 
+// FileStorage байты файлов по id строки файла в БД. Все виды файлов в одном пространстве id
 type FileStorage interface {
-	CreateFile(uuid uuid.UUID, data []byte) error
-	GetFile(uuid uuid.UUID) ([]byte, error)
-	DeleteFile(uuid uuid.UUID) error
+	// CreateFile пишет новый файл; существующий id - ошибка
+	CreateFile(id uuid.UUID, data []byte) error
+	// GetFile возвращает models.ErrFileNotFound, если файла нет
+	GetFile(id uuid.UUID) ([]byte, error)
+	// DeleteFile удаляет файл; удаление отсутствующего не ошибка
+	DeleteFile(id uuid.UUID) error
+	// ListFiles id всех файлов хранилища
+	ListFiles() ([]uuid.UUID, error)
 }

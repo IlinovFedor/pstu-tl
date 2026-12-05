@@ -52,18 +52,19 @@ func recordData(r sqlcgen.Record, groups []sqlcgen.RecordGroup, teachers []sqlcg
 	if err != nil {
 		return models.RecordData{}, err
 	}
-	gs, err := mapSlice(groups, func(g sqlcgen.RecordGroup) (models.GroupSubgroup, error) {
-		sub, err := subgroups.goValue(g.Subgroup)
-		return models.NewGroupSubgroup(g.GroupID, sub), err
-	})
+	subgroup, err := subgroups.goValue(r.Subgroup)
 	if err != nil {
 		return models.RecordData{}, err
+	}
+	gs := make([]uuid.UUID, 0, len(groups))
+	for _, g := range groups {
+		gs = append(gs, g.GroupID)
 	}
 	ts := make([]models.TeacherHours, 0, len(teachers))
 	for _, t := range teachers {
 		ts = append(ts, models.NewTeacherHours(t.TeacherID, int(t.Hours), t.IsExtra))
 	}
-	d := models.NewRecordData(term, r.DisciplineID, gs, int(r.Students), recordType, int(r.Hours), r.DeletedAt)
+	d := models.NewRecordData(term, r.DisciplineID, gs, subgroup, int(r.Students), recordType, int(r.Hours), r.DeletedAt)
 	if r.Stream != nil {
 		d.SetStream(new(int(*r.Stream)))
 	}
@@ -86,6 +87,10 @@ func recordRow(id, yearID uuid.UUID, d models.RecordData) (sqlcgen.Record, error
 	if err != nil {
 		return sqlcgen.Record{}, err
 	}
+	subgroup, err := subgroups.pg(d.Subgroup())
+	if err != nil {
+		return sqlcgen.Record{}, err
+	}
 	requirements, err := requirementsToPG(d.Requirements())
 	if err != nil {
 		return sqlcgen.Record{}, err
@@ -99,6 +104,7 @@ func recordRow(id, yearID uuid.UUID, d models.RecordData) (sqlcgen.Record, error
 		YearID:       yearID,
 		Term:         term,
 		DisciplineID: d.DisciplineID(),
+		Subgroup:     subgroup,
 		Students:     int32(d.Students()),
 		RecordType:   recordType,
 		Hours:        int32(d.Hours()),
@@ -121,20 +127,15 @@ type recordLinks struct {
 	teachers []sqlcgen.RecordTeacher
 }
 
-func (l *recordLinks) add(id uuid.UUID, d models.RecordData) error {
+func (l *recordLinks) add(id uuid.UUID, d models.RecordData) {
 	for _, g := range d.Groups() {
-		sub, err := subgroups.pg(g.Subgroup())
-		if err != nil {
-			return err
-		}
-		l.groups = append(l.groups, sqlcgen.RecordGroup{RecordID: id, GroupID: g.GroupID(), Subgroup: sub})
+		l.groups = append(l.groups, sqlcgen.RecordGroup{RecordID: id, GroupID: g})
 	}
 	for _, t := range d.Teachers() {
 		l.teachers = append(l.teachers, sqlcgen.RecordTeacher{
 			RecordID: id, TeacherID: t.TeacherID(), IsExtra: t.IsExtra(), Hours: int32(t.Hours()),
 		})
 	}
-	return nil
 }
 
 // loadLinks связки записей ids, сгруппированные по записи
@@ -251,9 +252,7 @@ func newRecordWrite(ids []uuid.UUID, yearOf func(uuid.UUID) uuid.UUID, dataOf fu
 			return recordWrite{}, err
 		}
 		rows = append(rows, row)
-		if err := links.add(id, d); err != nil {
-			return recordWrite{}, err
-		}
+		links.add(id, d)
 	}
 	var w recordWrite
 	var err error

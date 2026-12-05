@@ -46,24 +46,6 @@ const (
 	SubgroupTypeSecond
 )
 
-// GroupSubgroup пара группа - номер подгруппы
-type GroupSubgroup struct {
-	groupID  uuid.UUID
-	subgroup SubgroupType
-}
-
-func NewGroupSubgroup(groupID uuid.UUID, subgroup SubgroupType) GroupSubgroup {
-	return GroupSubgroup{groupID: groupID, subgroup: subgroup}
-}
-
-func (g GroupSubgroup) GroupID() uuid.UUID {
-	return g.groupID
-}
-
-func (g GroupSubgroup) Subgroup() SubgroupType {
-	return g.subgroup
-}
-
 // Term семестр
 type Term int
 
@@ -121,7 +103,8 @@ func (c ClassroomRequirements) Has(r ClassroomRequirements) bool {
 type RecordData struct {
 	term         Term
 	disciplineID uuid.UUID
-	groups       []GroupSubgroup       // по groupID
+	groups       []uuid.UUID           // группы записи, по возрастанию id без повторов
+	subgroup     SubgroupType          // подгруппа, одна на все группы записи (колонка «Подгруппа» шахматки)
 	students     int                   // кол. студ.
 	recordType   RecordType            // вид занятий
 	hours        int                   // кол-во часов
@@ -139,11 +122,12 @@ type RecordData struct {
 	deletedAt *time.Time
 }
 
-func NewRecordData(term Term, disciplineID uuid.UUID, groups []GroupSubgroup, students int, recordType RecordType, hours int, deletedAt *time.Time) RecordData {
+func NewRecordData(term Term, disciplineID uuid.UUID, groups []uuid.UUID, subgroup SubgroupType, students int, recordType RecordType, hours int, deletedAt *time.Time) RecordData {
 	return RecordData{
 		term:         term,
 		disciplineID: disciplineID,
 		groups:       sortedGroups(groups),
+		subgroup:     subgroup,
 		students:     students,
 		recordType:   recordType,
 		hours:        hours,
@@ -159,8 +143,13 @@ func (r RecordData) DisciplineID() uuid.UUID {
 	return r.disciplineID
 }
 
-func (r RecordData) Groups() []GroupSubgroup {
+// Groups копия групп записи по возрастанию id
+func (r RecordData) Groups() []uuid.UUID {
 	return slices.Clone(r.groups)
+}
+
+func (r RecordData) Subgroup() SubgroupType {
+	return r.subgroup
 }
 
 func (r RecordData) Students() int {
@@ -253,11 +242,11 @@ func (r *RecordData) SetTeachers(teachers []TeacherHours) {
 	})
 }
 
-// sortedGroups копия groups по groupID: порядок групп не значим
-func sortedGroups(groups []GroupSubgroup) []GroupSubgroup {
+// sortedGroups копия groups по возрастанию без повторов: порядок групп не значим
+func sortedGroups(groups []uuid.UUID) []uuid.UUID {
 	res := slices.Clone(groups)
-	slices.SortFunc(res, func(a, b GroupSubgroup) int { return a.groupID.Compare(b.groupID) })
-	return res
+	slices.SortFunc(res, uuid.UUID.Compare)
+	return slices.Compact(res)
 }
 
 // DistributedHours распределённые часы - сумма часов всех назначений, включая доп. нагрузку
@@ -312,4 +301,26 @@ func (r Record) Data() RecordData {
 
 func (r *Record) SetData(data RecordData) {
 	r.RecordData = data
+}
+
+// SamePlan равны ли поля плана - всё, что приходит из шахматки: семестр, дисциплина, группы, подгруппа,
+// студенты, вид, часы, поток, аудитория, требования, комментарий, часы по неделям. Назначения, пометка
+// и удаление не сравниваются
+func (r RecordData) SamePlan(o RecordData) bool {
+	return r.term == o.term && r.disciplineID == o.disciplineID && slices.Equal(r.groups, o.groups) &&
+		r.subgroup == o.subgroup && r.students == o.students && r.recordType == o.recordType &&
+		r.hours == o.hours && equalPtr(r.stream, o.stream) && equalPtr(r.classroomID, o.classroomID) &&
+		r.requirements == o.requirements && r.comment == o.comment &&
+		r.beforeWeek1 == o.beforeWeek1 && r.beforeWeek2 == o.beforeWeek2 &&
+		r.afterWeek1 == o.afterWeek1 && r.afterWeek2 == o.afterWeek2
+}
+
+// Equal равны ли состояния целиком
+func (r RecordData) Equal(o RecordData) bool {
+	sameDeleted := (r.deletedAt == nil) == (o.deletedAt == nil) && (r.deletedAt == nil || r.deletedAt.Equal(*o.deletedAt))
+	return r.SamePlan(o) && slices.Equal(r.teachers, o.teachers) && r.flagged == o.flagged && sameDeleted
+}
+
+func equalPtr[T comparable](a, b *T) bool {
+	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }

@@ -21,7 +21,7 @@ const (
 	GroupTypePostgraduate
 )
 
-// StudyForm форма обучения. Определяет, какие записи обнуляет галочка импорта
+// StudyForm форма обучения группы
 func (g GroupType) StudyForm() (StudyForm, error) {
 	switch g {
 	case GroupTypeBachelor, GroupTypeSpecialist, GroupTypeMaster:

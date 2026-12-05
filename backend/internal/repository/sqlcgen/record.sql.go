@@ -12,7 +12,7 @@ import (
 )
 
 const getRecord = `-- name: GetRecord :one
-SELECT id, year_id, term, discipline_id, students, record_type, hours, stream, classroom_id, requirements, comment, before_week1, before_week2, after_week1, after_week2, flagged, deleted_at FROM record WHERE id = $1
+SELECT id, year_id, term, discipline_id, subgroup, students, record_type, hours, stream, classroom_id, requirements, comment, before_week1, before_week2, after_week1, after_week2, flagged, deleted_at FROM record WHERE id = $1
 `
 
 func (q *Queries) GetRecord(ctx context.Context, id uuid.UUID) (Record, error) {
@@ -23,6 +23,7 @@ func (q *Queries) GetRecord(ctx context.Context, id uuid.UUID) (Record, error) {
 		&i.YearID,
 		&i.Term,
 		&i.DisciplineID,
+		&i.Subgroup,
 		&i.Students,
 		&i.RecordType,
 		&i.Hours,
@@ -41,7 +42,7 @@ func (q *Queries) GetRecord(ctx context.Context, id uuid.UUID) (Record, error) {
 }
 
 const getRecordGroups = `-- name: GetRecordGroups :many
-SELECT record_id, group_id, subgroup FROM record_group WHERE record_id = ANY($1::uuid[]) ORDER BY record_id, group_id
+SELECT record_id, group_id FROM record_group WHERE record_id = ANY($1::uuid[]) ORDER BY record_id, group_id
 `
 
 func (q *Queries) GetRecordGroups(ctx context.Context, recordIds []uuid.UUID) ([]RecordGroup, error) {
@@ -53,7 +54,7 @@ func (q *Queries) GetRecordGroups(ctx context.Context, recordIds []uuid.UUID) ([
 	var items []RecordGroup
 	for rows.Next() {
 		var i RecordGroup
-		if err := rows.Scan(&i.RecordID, &i.GroupID, &i.Subgroup); err != nil {
+		if err := rows.Scan(&i.RecordID, &i.GroupID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -65,7 +66,7 @@ func (q *Queries) GetRecordGroups(ctx context.Context, recordIds []uuid.UUID) ([
 }
 
 const getRecordStates = `-- name: GetRecordStates :many
-SELECT id, year_id, term, discipline_id, students, record_type, hours, stream, classroom_id, requirements, comment, before_week1, before_week2, after_week1, after_week2, flagged, deleted_at FROM record WHERE id = ANY($1::uuid[])
+SELECT id, year_id, term, discipline_id, subgroup, students, record_type, hours, stream, classroom_id, requirements, comment, before_week1, before_week2, after_week1, after_week2, flagged, deleted_at FROM record WHERE id = ANY($1::uuid[])
 `
 
 func (q *Queries) GetRecordStates(ctx context.Context, ids []uuid.UUID) ([]Record, error) {
@@ -82,6 +83,7 @@ func (q *Queries) GetRecordStates(ctx context.Context, ids []uuid.UUID) ([]Recor
 			&i.YearID,
 			&i.Term,
 			&i.DisciplineID,
+			&i.Subgroup,
 			&i.Students,
 			&i.RecordType,
 			&i.Hours,
@@ -136,7 +138,7 @@ func (q *Queries) GetRecordTeachers(ctx context.Context, recordIds []uuid.UUID) 
 }
 
 const getRecordsByYear = `-- name: GetRecordsByYear :many
-SELECT id, year_id, term, discipline_id, students, record_type, hours, stream, classroom_id, requirements, comment, before_week1, before_week2, after_week1, after_week2, flagged, deleted_at FROM record WHERE year_id = $1 AND ($2::bool OR deleted_at IS NULL) ORDER BY id
+SELECT id, year_id, term, discipline_id, subgroup, students, record_type, hours, stream, classroom_id, requirements, comment, before_week1, before_week2, after_week1, after_week2, flagged, deleted_at FROM record WHERE year_id = $1 AND ($2::bool OR deleted_at IS NULL) ORDER BY id
 `
 
 type GetRecordsByYearParams struct {
@@ -158,6 +160,7 @@ func (q *Queries) GetRecordsByYear(ctx context.Context, arg GetRecordsByYearPara
 			&i.YearID,
 			&i.Term,
 			&i.DisciplineID,
+			&i.Subgroup,
 			&i.Students,
 			&i.RecordType,
 			&i.Hours,
@@ -209,20 +212,20 @@ func (q *Queries) GetUsersWithHours(ctx context.Context, userIds []uuid.UUID) ([
 
 const insertRecords = `-- name: InsertRecords :exec
 WITH g AS (
-    INSERT INTO record_group (record_id, group_id, subgroup)
-    SELECT p.record_id, p.group_id, p.subgroup
-    FROM jsonb_to_recordset($2::jsonb) AS p(record_id uuid, group_id uuid, subgroup subgroup)
+    INSERT INTO record_group (record_id, group_id)
+    SELECT p.record_id, p.group_id
+    FROM jsonb_to_recordset($2::jsonb) AS p(record_id uuid, group_id uuid)
 ), t AS (
     INSERT INTO record_teacher (record_id, teacher_id, is_extra, hours)
     SELECT p.record_id, p.teacher_id, p.is_extra, p.hours
     FROM jsonb_to_recordset($3::jsonb) AS p(record_id uuid, teacher_id uuid, is_extra bool, hours int)
 )
-INSERT INTO record (id, year_id, term, discipline_id, students, record_type, hours, stream, classroom_id,
+INSERT INTO record (id, year_id, term, discipline_id, subgroup, students, record_type, hours, stream, classroom_id,
                     requirements, comment, before_week1, before_week2, after_week1, after_week2, flagged, deleted_at)
-SELECT p.id, p.year_id, p.term, p.discipline_id, p.students, p.record_type, p.hours, p.stream, p.classroom_id,
+SELECT p.id, p.year_id, p.term, p.discipline_id, p.subgroup, p.students, p.record_type, p.hours, p.stream, p.classroom_id,
        p.requirements, p.comment, p.before_week1, p.before_week2, p.after_week1, p.after_week2, p.flagged,
        p.deleted_at
-FROM jsonb_to_recordset($1::jsonb) AS p(id uuid, year_id uuid, term term, discipline_id uuid, students int,
+FROM jsonb_to_recordset($1::jsonb) AS p(id uuid, year_id uuid, term term, discipline_id uuid, subgroup subgroup, students int,
                                               record_type record_type, hours int, stream int, classroom_id uuid,
                                               requirements classroom_requirement[], comment text,
                                               before_week1 int, before_week2 int, after_week1 int,
@@ -248,16 +251,12 @@ WITH g_del AS (
     DELETE FROM record_group t
     USING jsonb_to_recordset($1::jsonb) AS s(id uuid)
     WHERE t.record_id = s.id
-      AND NOT EXISTS (SELECT FROM jsonb_to_recordset($2::jsonb) AS gs(record_id uuid, group_id uuid, subgroup subgroup)
+      AND NOT EXISTS (SELECT FROM jsonb_to_recordset($2::jsonb) AS gs(record_id uuid, group_id uuid)
                       WHERE gs.record_id = t.record_id AND gs.group_id = t.group_id)
-), g_upd AS (
-    UPDATE record_group t SET subgroup = gs.subgroup
-    FROM jsonb_to_recordset($2::jsonb) AS gs(record_id uuid, group_id uuid, subgroup subgroup)
-    WHERE t.record_id = gs.record_id AND t.group_id = gs.group_id AND t.subgroup <> gs.subgroup
 ), g_ins AS (
-    INSERT INTO record_group (record_id, group_id, subgroup)
-    SELECT gs.record_id, gs.group_id, gs.subgroup
-    FROM jsonb_to_recordset($2::jsonb) AS gs(record_id uuid, group_id uuid, subgroup subgroup)
+    INSERT INTO record_group (record_id, group_id)
+    SELECT gs.record_id, gs.group_id
+    FROM jsonb_to_recordset($2::jsonb) AS gs(record_id uuid, group_id uuid)
     WHERE NOT EXISTS (SELECT FROM record_group t WHERE t.record_id = gs.record_id AND t.group_id = gs.group_id)
 ), t_del AS (
     DELETE FROM record_teacher t
@@ -278,11 +277,11 @@ WITH g_del AS (
                       WHERE t.record_id = ts.record_id AND t.teacher_id = ts.teacher_id AND t.is_extra = ts.is_extra)
 )
 UPDATE record t
-SET term = s.term, discipline_id = s.discipline_id, students = s.students, record_type = s.record_type,
+SET term = s.term, discipline_id = s.discipline_id, subgroup = s.subgroup, students = s.students, record_type = s.record_type,
     hours = s.hours, stream = s.stream, classroom_id = s.classroom_id, requirements = s.requirements,
     comment = s.comment, before_week1 = s.before_week1, before_week2 = s.before_week2,
     after_week1 = s.after_week1, after_week2 = s.after_week2, flagged = s.flagged, deleted_at = s.deleted_at
-FROM jsonb_to_recordset($1::jsonb) AS s(id uuid, term term, discipline_id uuid, students int,
+FROM jsonb_to_recordset($1::jsonb) AS s(id uuid, term term, discipline_id uuid, subgroup subgroup, students int,
          record_type record_type, hours int, stream int, classroom_id uuid,
          requirements classroom_requirement[], comment text, before_week1 int, before_week2 int,
          after_week1 int, after_week2 int, flagged bool, deleted_at timestamptz)

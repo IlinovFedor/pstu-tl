@@ -5,6 +5,7 @@ required:
   - term
   - disciplineId
   - groups
+  - subgroup
   - students
   - recordType
   - hours
@@ -25,9 +26,19 @@ properties:
     type: string
     format: uuid
   groups:
+    description: Группы записи (колонка «Факультет, группа»), порядок не значим
     type: array
+    uniqueItems: true
     items:
-      $ref: ./RecordGroup.yaml
+      type: string
+      format: uuid
+  subgroup:
+    description: Колонка «Подгруппа», одна на все группы записи - 0 обе подгруппы, 1 первая, 2 вторая
+    type: integer
+    enum:
+      - 0
+      - 1
+      - 2
   students:
     description: Колонка «Кол. студ.»
     type: integer
