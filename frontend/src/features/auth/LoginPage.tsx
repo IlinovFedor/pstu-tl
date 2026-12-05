@@ -1,5 +1,5 @@
 // Вход: форма 320px посередине экрана. После входа — на `next` или на последний год.
-// Нет ни регистрации, ни «Забыли пароль», ни смены пароля при входе (screens.md, «Фундамент: вход»).
+// Нет ни регистрации, ни «Забыли пароль», ни смены пароля при входе.
 import { useState, type FormEvent } from 'react';
 import { getRouteApi, useNavigate, useRouter } from '@tanstack/react-router';
 import { useLogin } from '@/api/queries/common';

@@ -1,5 +1,5 @@
 // Хранилище мока в памяти и производные поля по формулам из описаний схемы.
-// Мок нужен для глаз (ui-rules.md, «Мок-сервис»): правдоподобно, но не эталон бизнес-логики.
+// Мок нужен для глаз: правдоподобно, но не эталон бизнес-логики.
 import type { LogChange, LogEntry, LogSet, LogSetKind, RecordResponse, S, UserResponse } from '@/api/types';
 import { newId } from './ids';
 import { seed } from './seed';

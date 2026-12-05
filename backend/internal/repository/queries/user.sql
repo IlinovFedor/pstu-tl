@@ -62,7 +62,7 @@ FROM (SELECT unnest(@ids::uuid[]) AS id, unnest(@hashes::text[]) AS hash) s
 WHERE t.id = s.id;
 
 -- name: UpsertTeachers :many
--- ADR 0002/0003: ключ (кафедра, имя), варианты ключа склеиваются (первое написание), живые не меняются,
+-- Ключ (кафедра, имя), варианты ключа склеиваются (первое написание), живые не меняются,
 -- удалённые восстанавливаются.
 -- roles и wages - text[]: pgx не знает OID массивов enum
 WITH input AS (

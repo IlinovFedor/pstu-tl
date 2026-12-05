@@ -1,4 +1,4 @@
-// Шапка 40px (ui-rules.md, «Раскладка»): название, переключатель года, вкладки года, бургер, меню пользователя.
+// Шапка 40px: название, переключатель года, вкладки года, бургер, меню пользователя.
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { LogOut, Menu as MenuIcon, Moon, Sun, User } from 'lucide-react';
 import { useLogout, useMe, useYears } from '@/api/queries/common';

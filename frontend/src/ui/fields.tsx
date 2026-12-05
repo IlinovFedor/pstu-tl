@@ -1,5 +1,5 @@
 // Поля ввода. Автосохраняемые (Auto*) сохраняются на blur и Enter, Esc возвращает серверное значение,
-// при ошибке введённое остаётся в поле (ui-rules.md, «Взаимодействие»). Обычные — для форм создания.
+// при ошибке введённое остаётся в поле. Обычные — для форм создания.
 import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import {
   Checkbox as RacCheckbox,

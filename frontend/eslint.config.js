@@ -3,7 +3,7 @@ import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
-// Литеральные цвета и дефолтная палитра Tailwind запрещены: только токены темы (ui-rules.md, «Тема»)
+// Литеральные цвета и дефолтная палитра Tailwind запрещены: только токены темы
 const palette =
   'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
 const colorBan = [

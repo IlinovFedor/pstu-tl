@@ -26,7 +26,7 @@ WHERE t.id = s.id;
 
 -- name: UpsertGroups :many
 -- groups - jsonb-массив строк group (id и поля ключа). Ключ студентов и аспирантов один: все колонки, кроме id и
--- deleted_at, с IS NOT DISTINCT FROM (поля чужого вида NULL). Семантика как у UpsertFaculties (ADR 0002)
+-- deleted_at, с IS NOT DISTINCT FROM (поля чужого вида NULL). Семантика как у UpsertFaculties
 WITH input AS (
     SELECT r.id, r.specialization_id, r.year_of_enrollment, r.group_type, r.faculty_id, r.sequence_number,
            r.department_id, r.snr, r.ord

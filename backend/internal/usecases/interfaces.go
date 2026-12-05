@@ -10,7 +10,7 @@ import (
 // Transactor интерфейс для работы сервисов внутри одной SQL транзакции. Пишущие транзакции идут
 // по одной: внешний WithTx или WithLogSet берёт глобальный мьютекс до BEGIN и отпускает после
 // COMMIT/ROLLBACK, вложенный его не берёт. Поэтому проверка и запись внутри одной транзакции не гоняются
-// с другими правками, а снимки в логе не расходятся (docs/adr/0004). Работает при одном экземпляре сервиса
+// с другими правками, а снимки в логе не расходятся. Работает при одном экземпляре сервиса
 type Transactor interface {
 	WithTx(ctx context.Context, fn func(ctx context.Context) error) error
 	// WithLogSet выполняет fn в транзакции одной операции. Вставляет logSet, ставит ему actorID текущего
@@ -66,7 +66,7 @@ type DisciplineRepository interface {
 	InsertDiscipline(ctx context.Context, discipline *models.Discipline) error
 	// UpsertDisciplines ищет дисциплины по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
-	// (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002)
+	// (только deletedAt), лог пишется для созданных и восстановленных
 	UpsertDisciplines(ctx context.Context, disciplines []*models.Discipline) ([]models.Discipline, error)
 	// GetDiscipline возвращает models.ErrUnknownDiscipline, если дисциплины нет
 	GetDiscipline(ctx context.Context, id uuid.UUID) (*models.Discipline, error)
@@ -82,7 +82,7 @@ type SpecializationRepository interface {
 	InsertSpecialization(ctx context.Context, specialization *models.Specialization) error
 	// UpsertSpecializations ищет специальности по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
-	// (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002)
+	// (только deletedAt), лог пишется для созданных и восстановленных
 	UpsertSpecializations(ctx context.Context, specializations []*models.Specialization) ([]models.Specialization, error)
 	// GetSpecialization возвращает models.ErrUnknownSpecialization, если специальности нет
 	GetSpecialization(ctx context.Context, id uuid.UUID) (*models.Specialization, error)
@@ -98,7 +98,7 @@ type FacultyRepository interface {
 	InsertFaculty(ctx context.Context, faculty *models.Faculty) error
 	// UpsertFaculties ищет факультеты по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
-	// (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002)
+	// (только deletedAt), лог пишется для созданных и восстановленных
 	UpsertFaculties(ctx context.Context, faculties []*models.Faculty) ([]models.Faculty, error)
 	// GetFaculty возвращает models.ErrUnknownFaculty, если факультета нет
 	GetFaculty(ctx context.Context, id uuid.UUID) (*models.Faculty, error)
@@ -112,7 +112,7 @@ type DepartmentRepository interface {
 	InsertDepartment(ctx context.Context, department *models.Department) error
 	// UpsertDepartments ищет кафедры по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
-	// (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002)
+	// (только deletedAt), лог пишется для созданных и восстановленных
 	UpsertDepartments(ctx context.Context, departments []*models.Department) ([]models.Department, error)
 	// GetDepartment возвращает models.ErrUnknownDepartment, если кафедры нет
 	GetDepartment(ctx context.Context, id uuid.UUID) (*models.Department, error)
@@ -126,7 +126,7 @@ type BuildingRepository interface {
 	InsertBuilding(ctx context.Context, building *models.Building) error
 	// UpsertBuildings ищет корпуса по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
-	// (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002)
+	// (только deletedAt), лог пишется для созданных и восстановленных
 	UpsertBuildings(ctx context.Context, buildings []*models.Building) ([]models.Building, error)
 	// GetBuilding возвращает models.ErrUnknownBuilding, если корпуса нет; удалённые корпуса возвращаются
 	GetBuilding(ctx context.Context, id uuid.UUID) (*models.Building, error)
@@ -140,7 +140,7 @@ type ClassroomRepository interface {
 	InsertClassroom(ctx context.Context, classroom *models.Classroom) error
 	// UpsertClassrooms ищет аудитории по ключу (корпус, имя), отсутствующие создаёт. Результаты в порядке входных данных.
 	// Варианты одного ключа в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые
-	// восстанавливаются (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002)
+	// восстанавливаются (только deletedAt), лог пишется для созданных и восстановленных
 	UpsertClassrooms(ctx context.Context, classrooms []*models.Classroom) ([]models.Classroom, error)
 	// GetClassroom возвращает models.ErrUnknownClassroom, если аудитории нет; удалённые аудитории возвращаются
 	GetClassroom(ctx context.Context, id uuid.UUID) (*models.Classroom, error)
@@ -155,7 +155,7 @@ type GroupRepository interface {
 	// UpsertGroups ищет группы по ключу, отсутствующие создаёт. Ключ студентов: (факультет, специальность,
 	// год, номер, тип), аспирантов: (программа, кафедра, СНР, год набора). Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
-	// (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002)
+	// (только deletedAt), лог пишется для созданных и восстановленных
 	UpsertGroups(ctx context.Context, groups []*models.Group) ([]models.Group, error)
 	// GetGroup возвращает models.ErrUnknownGroup, если группы нет
 	GetGroup(ctx context.Context, id uuid.UUID) (*models.Group, error)
@@ -222,7 +222,7 @@ type UserFilter struct {
 	HasPassword  *bool // nil - все; иначе только с паролем или только без него
 }
 
-// UserRepository интерфейс для работы с пользователями, в том числе преподавателями (docs/adr/0003).
+// UserRepository интерфейс для работы с пользователями, в том числе преподавателями.
 // Хеш пароля в лог не попадает. Уникальны login (без учёта регистра) и пара (кафедра, имя) у пользователей
 // с кафедрой, среди всех строк, включая удалённые
 type UserRepository interface {
@@ -233,7 +233,7 @@ type UserRepository interface {
 	// UpsertTeachers ищет пользователей по ключу (кафедра, имя), отсутствующих создаёт с login, который выбрал
 	// вызывающий, и без пароля. Результаты в порядке входных данных. Варианты одного ключа в пачке дают одну
 	// сущность. Найденные живые не меняются (должность из файла не перезаписывает роль в БД), найденные удалённые
-	// восстанавливаются (только deletedAt), лог пишется для созданных и восстановленных (ADR 0002). Найденный
+	// восстанавливаются (только deletedAt), лог пишется для созданных и восстановленных. Найденный
 	// пользователь может оказаться не преподавателем: это проверяет импорт
 	UpsertTeachers(ctx context.Context, teachers []*models.User) ([]models.User, error)
 	// GetUser возвращает models.ErrUnknownUser, если пользователя нет; удалённые возвращаются
@@ -249,7 +249,7 @@ type UserRepository interface {
 	// без учёта регистра, удалённые пользователи тоже
 	GetTakenLogins(ctx context.Context, base string) ([]string, error)
 	// SetPasswordHashes меняет только хеши паролей; пустой хеш - пароля нет. Вызывать внутри LogSet вида
-	// password_change: триггер пишет лог без видимых изменений (хеша в снимке нет, ADR 0004).
+	// password_change: триггер пишет лог без видимых изменений (хеша в снимке нет).
 	// Несуществующий пользователь - models.ErrUnknownUser
 	SetPasswordHashes(ctx context.Context, hashes map[uuid.UUID]string) error
 }

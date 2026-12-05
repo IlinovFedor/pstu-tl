@@ -19,7 +19,7 @@ func NewPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 }
 
 // RegisterTypes регистрирует в соединении массивы всех enum схемы public (record.requirements,
-// file_import.zero_forms, массивы-параметры). Без неё pgx не знает их OID: не кодирует их в параметрах
+// массивы-параметры). Без неё pgx не знает их OID: не кодирует их в параметрах
 // и не читает в Scan. Одиночные enum работают и так. Типы элементов LoadTypes подтягивает сам
 func RegisterTypes(ctx context.Context, c *pgx.Conn) error {
 	rows, err := c.Query(ctx, `SELECT '_' || typname FROM pg_type

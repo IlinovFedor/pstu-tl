@@ -1,4 +1,4 @@
-// Метки статусов (ui-rules.md, «Статусы»). Статус никогда не передаётся одним цветом: всегда иконка или текст.
+// Метки статусов. Статус никогда не передаётся одним цветом: всегда иконка или текст.
 import type { ReactNode } from 'react';
 import { AlertTriangle, Check, Flag } from 'lucide-react';
 import { cx } from '@/lib/cx';

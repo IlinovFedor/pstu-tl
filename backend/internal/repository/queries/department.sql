@@ -17,7 +17,7 @@ FROM jsonb_populate_recordset(NULL::department, @states::jsonb) s
 WHERE t.id = s.id;
 
 -- name: UpsertDepartments :many
--- ADR 0002: варианты одного имени склеиваются (первое написание), живые не меняются, удалённые
+-- Варианты одного имени склеиваются (первое написание), живые не меняются, удалённые
 -- восстанавливаются.
 WITH input AS (
     SELECT unnest(@ids::uuid[]) AS id, unnest(@names::text[]) COLLATE ci AS name,

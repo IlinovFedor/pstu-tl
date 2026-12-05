@@ -1,4 +1,4 @@
-// Ключи кэша и инвалидация (ui-rules.md, «API и данные»). Ключи — массивы с префиксом области.
+// Ключи кэша и инвалидация. Ключи — массивы с префиксом области.
 import type { QueryClient } from '@tanstack/react-query';
 
 export type CatalogKind =

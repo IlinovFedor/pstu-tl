@@ -7,7 +7,7 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/repository/sqlcgen"
 )
 
-// enumMap перевод перечисления Go (int) в ENUM PG и обратно (ADR 0004: метки - snake_case имён констант)
+// enumMap перевод перечисления Go (int) в ENUM PG и обратно (метки - snake_case имён констант)
 type enumMap[G comparable, P ~string] struct {
 	toPG map[G]P
 	toGo map[P]G

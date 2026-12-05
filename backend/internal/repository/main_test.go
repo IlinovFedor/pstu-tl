@@ -20,8 +20,8 @@ import (
 	"github.com/IlinovFedor/pstu-tl/migrations"
 )
 
-// Интеграционные тесты: один контейнер postgres:19 на пакет. Роли migrator и service создаёт prepareTemplate
-// (как будущий init-скрипт), миграции катит migrator в базу-шаблон, каждый тест получает свою копию шаблона
+// Интеграционные тесты: один контейнер postgres:19 на пакет. Роли migrator и service создаёт prepareTemplate,
+// миграции катит migrator в базу-шаблон, каждый тест получает свою копию шаблона
 // и работает от service, поэтому проверяются и права, и триггеры лога
 
 const templateDB = "pstu_template"

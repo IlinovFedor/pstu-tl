@@ -21,7 +21,7 @@ const (
 )
 
 // LogSet одна операция. Может затрагивать сущности разных доменов: каждая изменённая сущность
-// получает один Log с этим logSetID. Логи пишут триггеры БД, см. docs/adr/0004
+// получает один Log с этим logSetID. Логи пишут триггеры БД
 type LogSet struct {
 	id              uuid.UUID  // v7: время и порядок
 	actorID         uuid.UUID  // ставит Transactor.WithLogSet из ctx

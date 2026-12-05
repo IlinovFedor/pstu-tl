@@ -1,7 +1,6 @@
 /*
-  Семантический слой темы поверх фирменных токенов (pstu-tokens.css — копия из скилла без правок).
+  Семантический слой темы поверх фирменных токенов ПНИПУ (pstu-tokens.css, не правятся).
   Экраны пользуются только классами Tailwind из @theme ниже: bg-surface, text-muted, border-rule…
-  Таблица токенов и правила — docs/frontend/ui-rules.md, «Тема».
 */
 @import './pstu-tokens.css';
 
@@ -83,7 +82,7 @@
   --font-*: initial;
   --font-sans: var(--pstu-font-text);
 
-  /* Шкала плотности (ui-rules.md, «Плотность и типографика») */
+  /* Шкала плотности */
   --text-*: initial;
   --text-xs: 11px; /* надпись капсом */
   --text-xs--line-height: 16px;

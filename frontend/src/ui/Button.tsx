@@ -1,4 +1,4 @@
-// Кнопки (ui-rules.md, «Фирменные приёмы»): главная — заливка primary, вторичная — контур, тихая — только текст.
+// Кнопки: главная — заливка primary, вторичная — контур, тихая — только текст.
 // У всех на hover фон hover и текст on-hover. Высота 32px (compact — 28px).
 import { forwardRef, type ReactNode } from 'react';
 import { Button as RacButton, type ButtonProps as RacButtonProps } from 'react-aria-components';

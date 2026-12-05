@@ -21,8 +21,8 @@ type IssuedPassword struct {
 	Password string
 }
 
-// UserService пользователи, в том числе преподаватели (docs/adr/0003). Каждый вызов, который пишет данные, -
-// один LogSet без года; смена паролей - LogSet password_change без видимых изменений (ADR 0004).
+// UserService пользователи, в том числе преподаватели. Каждый вызов, который пишет данные, -
+// один LogSet без года; смена паролей - LogSet password_change без видимых изменений.
 // Роль admin через сервис не назначается (только seed). Системного пользователя (models.SystemUserID) сервис
 // не меняет никак - models.ErrBadRequest, см. checkNotSystem. Несуществующая кафедра - models.ErrUnknownDepartment;
 // удалённая кафедра подходит

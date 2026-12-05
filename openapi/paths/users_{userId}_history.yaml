@@ -7,7 +7,7 @@ parameters:
       format: uuid
 get:
   summary: История пользователя
-  description: Изменения по порядку операций; у каждого состояние до и после. Смена пароля в историю не попадает
+  description: Изменения по порядку операций; у каждого состояние до и после. Смена пароля - операция `passwordChange` без изменённых полей
   operationId: GetUserHistory
   tags:
     - Catalog users

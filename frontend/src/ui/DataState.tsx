@@ -1,4 +1,4 @@
-// Состояния данных (ui-rules.md, «Взаимодействие»): скелет строк, пустое состояние, ошибка с «Повторить».
+// Состояния данных: скелет строк, пустое состояние, ошибка с «Повторить».
 import { useState, type ReactNode } from 'react';
 import { describeError } from '@/api/errors';
 import { Button } from './Button';

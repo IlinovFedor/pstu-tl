@@ -73,7 +73,7 @@ var groupTypes = map[string]models.GroupType{
 	"мз":  models.GroupTypeMasterPartTime,
 }
 
-// jobs должность по префиксу имени преподавателя; длинные префиксы раньше
+// jobs должность по префиксу имени преподавателя; длинные префиксы идут первыми
 var jobs = []struct {
 	prefix string
 	job    models.UserRole

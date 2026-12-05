@@ -33,13 +33,13 @@ var (
 	ErrLiveFileExists = errors.New("year already has a live file")
 
 	// ErrTeacherHasHours у пользователя есть часы в записях (в том числе удалённых), а операция сделала бы
-	// его не преподавателем: смена роли на admin или dispatcher, откат LogSet (docs/adr/0003)
+	// его не преподавателем: смена роли на admin или dispatcher, откат LogSet
 	ErrTeacherHasHours = errors.New("teacher has hours")
 
 	// ErrDuplicateLogin login уже занят, в том числе удалённым пользователем
 	ErrDuplicateLogin = errors.New("duplicate login")
 
-	// ErrDuplicateName имя или ключ справочника уже занят, в том числе удалённой сущностью (ADR 0002):
+	// ErrDuplicateName имя или ключ справочника уже занят, в том числе удалённой сущностью:
 	// имя справочника, аудитория в корпусе, ключ группы, пара (кафедра, имя) пользователя
 	ErrDuplicateName = errors.New("duplicate name")
 )
