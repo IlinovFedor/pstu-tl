@@ -1,0 +1,44 @@
+@import 'tailwindcss';
+@import './theme/theme.css';
+@import '@fontsource/roboto/400.css';
+@import '@fontsource/roboto/500.css';
+@import '@fontsource/roboto/700.css';
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-bg text-text font-sans text-base antialiased;
+    overflow: hidden;
+  }
+  /* Кольцо фокуса 2px видно всегда при работе с клавиатуры */
+  :focus-visible,
+  [data-focus-visible] {
+    outline: 2px solid var(--ui-focus);
+    outline-offset: 1px;
+  }
+  [data-focused]:not([data-focus-visible]) {
+    outline: none;
+  }
+  ::placeholder {
+    color: var(--ui-muted);
+  }
+  table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+}
+
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Внутренний скролл панелей: тонкий, в цветах темы */
+@utility scroll-y {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-border) transparent;
+}
