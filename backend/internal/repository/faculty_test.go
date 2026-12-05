@@ -57,12 +57,22 @@ func TestFacultyDuplicateName(t *testing.T) {
 		func(ctx context.Context) error { return repo.InsertFaculty(ctx, newFaculty("этф")) })
 	wantErr(t, err, models.ErrDuplicateName)
 
-	// ё не равно е
+	// ё равно е в любом регистре
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
-		if err := repo.InsertFaculty(ctx, newFaculty("Ёлка")); err != nil {
+		return repo.InsertFaculty(ctx, newFaculty("Ёлка"))
+	})
+	for _, name := range []string{"Елка", "ЕЛКА", "ёлка"} {
+		_, err = db.WithLogSet(t.Context(), models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindCreate, nil, nil),
+			func(ctx context.Context) error { return repo.InsertFaculty(ctx, newFaculty(name)) })
+		wantErr(t, err, models.ErrDuplicateName)
+	}
+
+	// прочая диакритика различается: й не равно и
+	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
+		if err := repo.InsertFaculty(ctx, newFaculty("Майский")); err != nil {
 			return err
 		}
-		return repo.InsertFaculty(ctx, newFaculty("Елка"))
+		return repo.InsertFaculty(ctx, newFaculty("Маиский"))
 	})
 }
 
@@ -112,6 +122,8 @@ func TestFacultyUpsert(t *testing.T) {
 		newFaculty("этф"),  // найденная живая
 		newFaculty("ИТАС"), // вариант первой
 		newFaculty("гнф"),  // найденная удалённая
+		newFaculty("Ёлка"), // новая
+		newFaculty("ЕЛКА"), // вариант через е
 	}
 	var got []models.Faculty
 	lsID := inLogSet(t, db, models.LogSetKindImport, nil, func(ctx context.Context) error {
@@ -126,21 +138,22 @@ func TestFacultyUpsert(t *testing.T) {
 	want := []struct {
 		id   uuid.UUID
 		name string
-	}{{input[0].ID(), "Итас"}, {live.ID(), "ЭТФ"}, {input[0].ID(), "Итас"}, {gone.ID(), "ГНФ"}}
+	}{{input[0].ID(), "Итас"}, {live.ID(), "ЭТФ"}, {input[0].ID(), "Итас"}, {gone.ID(), "ГНФ"},
+		{input[4].ID(), "Ёлка"}, {input[4].ID(), "Ёлка"}}
 	for i, w := range want {
 		if got[i].ID() != w.id || got[i].Name() != w.name || got[i].DeletedAt() != nil {
 			t.Errorf("[%d] = %v %q %v, want %v %q", i, got[i].ID(), got[i].Name(), got[i].DeletedAt(), w.id, w.name)
 		}
 	}
 
-	// лог только у созданной и восстановленной, по одному
+	// лог только у созданных и восстановленной, по одному
 	logs, err := repo.GetLogsByLogSet(t.Context(), lsID)
 	mustNoErr(t, err)
 	byEntity := map[uuid.UUID]models.Log[models.FacultyData]{}
 	for _, l := range logs {
 		byEntity[l.EntityID()] = l
 	}
-	if len(logs) != 2 || len(byEntity) != 2 {
+	if len(logs) != 3 || len(byEntity) != 3 {
 		t.Fatalf("logs = %+v", logs)
 	}
 	if _, ok := byEntity[input[0].ID()].Prev(); ok {

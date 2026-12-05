@@ -57,13 +57,13 @@ func TestBuildingDuplicateName(t *testing.T) {
 		func(ctx context.Context) error { return repo.InsertBuilding(ctx, newBuilding("этф")) })
 	wantErr(t, err, models.ErrDuplicateName)
 
-	// ё не равно е
+	// ё равно е
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
-		if err := repo.InsertBuilding(ctx, newBuilding("Ёлка")); err != nil {
-			return err
-		}
-		return repo.InsertBuilding(ctx, newBuilding("Елка"))
+		return repo.InsertBuilding(ctx, newBuilding("Ёлка"))
 	})
+	_, err = db.WithLogSet(t.Context(), models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindCreate, nil, nil),
+		func(ctx context.Context) error { return repo.InsertBuilding(ctx, newBuilding("Елка")) })
+	wantErr(t, err, models.ErrDuplicateName)
 }
 
 func TestBuildingWriteOutsideLogSet(t *testing.T) {

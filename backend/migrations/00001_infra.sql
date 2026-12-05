@@ -6,7 +6,10 @@
 -- snapshot_<d>(id) -> jsonb, его создаёт миграция сущности
 
 -- +goose Up
-CREATE COLLATION ci (provider = icu, locale = 'und-u-ks-level2', deterministic = false);
+-- ci: сравнение имён без учёта регистра (ks-level2), ё = е, прочая диакритика различается (й не равно и).
+-- С rules ICU не берёт силу сравнения из локали, поэтому [strength 2] повторён в правилах (ADR 0002)
+CREATE COLLATION ci (provider = icu, locale = 'und-u-ks-level2', rules = '[strength 2] &е=ё &Е=Ё',
+                     deterministic = false);
 
 GRANT USAGE ON SCHEMA public TO service;
 

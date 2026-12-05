@@ -59,13 +59,13 @@ func TestDisciplineDuplicateName(t *testing.T) {
 		func(ctx context.Context) error { return repo.InsertDiscipline(ctx, newDiscipline("этф")) })
 	wantErr(t, err, models.ErrDuplicateName)
 
-	// ё не равно е
+	// ё равно е
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
-		if err := repo.InsertDiscipline(ctx, newDiscipline("Ёлка")); err != nil {
-			return err
-		}
-		return repo.InsertDiscipline(ctx, newDiscipline("Елка"))
+		return repo.InsertDiscipline(ctx, newDiscipline("Ёлка"))
 	})
+	_, err = db.WithLogSet(t.Context(), models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindCreate, nil, nil),
+		func(ctx context.Context) error { return repo.InsertDiscipline(ctx, newDiscipline("Елка")) })
+	wantErr(t, err, models.ErrDuplicateName)
 }
 
 func TestDisciplineWriteOutsideLogSet(t *testing.T) {

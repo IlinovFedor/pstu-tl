@@ -57,13 +57,13 @@ func TestDepartmentDuplicateName(t *testing.T) {
 		func(ctx context.Context) error { return repo.InsertDepartment(ctx, newDepartment("этф")) })
 	wantErr(t, err, models.ErrDuplicateName)
 
-	// ё не равно е
+	// ё равно е
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
-		if err := repo.InsertDepartment(ctx, newDepartment("Ёлка")); err != nil {
-			return err
-		}
-		return repo.InsertDepartment(ctx, newDepartment("Елка"))
+		return repo.InsertDepartment(ctx, newDepartment("Ёлка"))
 	})
+	_, err = db.WithLogSet(t.Context(), models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindCreate, nil, nil),
+		func(ctx context.Context) error { return repo.InsertDepartment(ctx, newDepartment("Елка")) })
+	wantErr(t, err, models.ErrDuplicateName)
 }
 
 func TestDepartmentWriteOutsideLogSet(t *testing.T) {

@@ -59,13 +59,13 @@ func TestSpecializationDuplicateName(t *testing.T) {
 		func(ctx context.Context) error { return repo.InsertSpecialization(ctx, newSpecialization("этф")) })
 	wantErr(t, err, models.ErrDuplicateName)
 
-	// ё не равно е
+	// ё равно е
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
-		if err := repo.InsertSpecialization(ctx, newSpecialization("Ёлка")); err != nil {
-			return err
-		}
-		return repo.InsertSpecialization(ctx, newSpecialization("Елка"))
+		return repo.InsertSpecialization(ctx, newSpecialization("Ёлка"))
 	})
+	_, err = db.WithLogSet(t.Context(), models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindCreate, nil, nil),
+		func(ctx context.Context) error { return repo.InsertSpecialization(ctx, newSpecialization("Елка")) })
+	wantErr(t, err, models.ErrDuplicateName)
 }
 
 func TestSpecializationWriteOutsideLogSet(t *testing.T) {
