@@ -24,7 +24,9 @@ export const errorMessages: Record<ErrorCode, string> = {
   codeInvalidFileData: 'Файл не читается как шахматка, в нём нет строк или есть ошибки.',
   codeLiveFileExists: 'В году уже есть шахматка. Удалите её, чтобы загрузить новую: строки сведутся с записями, распределение сохранится.',
   codeDuplicateLogin: 'Такой логин уже занят, в том числе удалённым пользователем.',
+  codeDuplicateName: 'Такое имя уже занято, в том числе удалённой записью справочника.',
   codeTeacherHasHours: 'У пользователя есть часы в записях, поэтому он не может перестать быть преподавателем.',
+  codeNotImplemented: 'Эта функция ещё не реализована на сервере.',
   codeInternal: 'Внутренняя ошибка сервера. Повторите позже.',
 };
 
@@ -36,6 +38,7 @@ const statusFallback: Record<number, string> = {
   404: 'Не найдено.',
   409: 'Конфликт состояния данных.',
   500: errorMessages.codeInternal,
+  501: errorMessages.codeNotImplemented,
 };
 
 /** Ошибка API: HTTP-статус, код из схемы, `message` сервера и сырое тело (например, ImportError.cells) */

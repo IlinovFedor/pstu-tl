@@ -19,6 +19,9 @@ get:
   responses:
     '200':
       description: Исходный файл шахматки под именем, с которым его загрузили
+      headers:
+        Content-Disposition:
+          $ref: ../components/headers/ContentDisposition.yaml
       content:
         application/vnd.ms-excel.sheet.macroEnabled.12:
           schema:

@@ -1,0 +1,4 @@
+description: Имя файла для сохранения - `attachment; filename*=UTF-8''<имя в percent-encoding>` (RFC 6266), кириллица в имени сохраняется
+required: true
+schema:
+  type: string

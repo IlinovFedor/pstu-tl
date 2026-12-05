@@ -8,7 +8,9 @@ description: |
   - `codeInvalidFileData` - ErrInvalidFileData (файл не читается как шахматка, в нём нет строк или есть ошибки ячеек);
   - `codeLiveFileExists` - ErrLiveFileExists: в году уже есть живая шахматка, новую загружают или старую восстанавливают после её удаления;
   - `codeDuplicateLogin` - ErrDuplicateLogin (логин занят, в том числе удалённым пользователем);
+  - `codeDuplicateName` - ErrDuplicateName (409): имя или ключ справочника занят, в том числе удалённой сущностью: имя справочника, аудитория в корпусе, ключ группы, пара (кафедра, имя) пользователя;
   - `codeTeacherHasHours` - ErrTeacherHasHours: у пользователя есть часы в записях (в том числе удалённых), а операция сделала бы его не преподавателем (смена роли, откат);
+  - `codeNotImplemented` - ручка ещё не реализована (501);
   - `codeInternal` - внутренняя ошибка сервера (500), подробности только в логах сервера
 type: string
 enum:
@@ -34,5 +36,7 @@ enum:
   - codeInvalidFileData
   - codeLiveFileExists
   - codeDuplicateLogin
+  - codeDuplicateName
   - codeTeacherHasHours
+  - codeNotImplemented
   - codeInternal
