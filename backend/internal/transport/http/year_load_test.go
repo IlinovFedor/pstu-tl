@@ -1,0 +1,173 @@
+package httptransport_test
+
+import (
+	"math"
+	"net/http"
+	"testing"
+)
+
+type calculations struct {
+	FullTimeHoursTerm1     int     `json:"fullTimeHoursTerm1"`
+	FullTimeHoursTerm2     int     `json:"fullTimeHoursTerm2"`
+	PostgraduateHoursTerm1 int     `json:"postgraduateHoursTerm1"`
+	PostgraduateHoursTerm2 int     `json:"postgraduateHoursTerm2"`
+	ExtraHoursTerm1        int     `json:"extraHoursTerm1"`
+	ExtraHoursTerm2        int     `json:"extraHoursTerm2"`
+	CalculatedWage         float64 `json:"calculatedWage"`
+	ExtraWage              float64 `json:"extraWage"`
+	PartTimeHoursTerm1     int     `json:"partTimeHoursTerm1"`
+	PartTimeHoursTerm2     int     `json:"partTimeHoursTerm2"`
+	PartTimeCostYearly     int     `json:"partTimeCostYearly"`
+	WageDiffHours          int     `json:"wageDiffHours"`
+}
+
+type teacherRow struct {
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	DeletedAt *string `json:"deletedAt"`
+	calculations
+}
+
+type yearDiscipline struct {
+	ID                    string      `json:"id"`
+	Name                  string      `json:"name"`
+	PlanHoursTotal        int         `json:"planHoursTotal"`
+	DistributedHoursTotal int         `json:"distributedHoursTotal"`
+	IsComplete            bool        `json:"isComplete"`
+	HasErrors             bool        `json:"hasErrors"`
+	Teachers              []entityRef `json:"teachers"`
+}
+
+func sameCalc(t *testing.T, name string, got, want calculations) {
+	t.Helper()
+	if math.Abs(got.CalculatedWage-want.CalculatedWage) > 1e-9 || math.Abs(got.ExtraWage-want.ExtraWage) > 1e-9 {
+		t.Fatalf("%s wages: got %+v, want %+v", name, got, want)
+	}
+	got.CalculatedWage, got.ExtraWage = want.CalculatedWage, want.ExtraWage
+	if got != want {
+		t.Fatalf("%s: got %+v, want %+v", name, got, want)
+	}
+}
+
+// TestYearLoad сводная ведомость ППС, дисциплины года и записи по преподавателю и дисциплине.
+// Год: норма 900 ч, стоимость часа заочников 1/2/3 ₽ по уровням
+func TestYearLoad(t *testing.T) {
+	const unknownID = "01900000-0000-7000-8000-000000000000"
+	c := newClient(t)
+	e := newRecordEnv(t, c)
+	faculty := createRef(t, c, "/faculties", "ГНФ")
+	specialization := createRef(t, c, "/specializations", "НГД")
+	partTime := createWith(t, c, "/groups", map[string]any{
+		"facultyId": faculty, "specializationId": specialization, "yearOfEnrollment": 2022, "sequenceNumber": 1, "groupType": "бз",
+	})
+	var t1 struct {
+		DepartmentID string `json:"departmentId"`
+	}
+	c.do(http.MethodGet, "/users/"+e.teacher1, nil).expect(t, http.StatusOK, &t1)
+	teacher3 := createWith(t, c, "/users", map[string]any{"name": "Васильев В. В.", "role": "associateProfessor", "departmentId": t1.DepartmentID, "wage": 1})
+	idle := createWith(t, c, "/users", map[string]any{"name": "Григорьев Г. Г.", "role": "assistant", "departmentId": t1.DepartmentID, "wage": 1})
+	physics := createRef(t, c, "/disciplines", "Физика")
+
+	// Математика: лекция очников 40 ч (30 + 6 доп.), лаба заочников 10 ч, удалённая запись с распределением
+	createRecord(t, c, e.year, e.request(40, assign(e.teacher2, 6, true), assign(e.teacher1, 30, false)))
+	lab := e.request(10, assign(e.teacher1, 10, false))
+	lab["term"], lab["recordType"], lab["groups"] = 2, "lab", []string{partTime}
+	createRecord(t, c, e.year, lab)
+	deleted := createRecord(t, c, e.year, e.request(4, assign(e.teacher2, 4, false)))
+	c.do(http.MethodDelete, "/records/"+deleted.ID, nil).expect(t, http.StatusNoContent, nil)
+	// Физика: практика без распределения 8 ч во 2 сем, лекция 2 ч удалённого потом преподавателя
+	practice := e.request(8)
+	practice["disciplineId"], practice["term"], practice["recordType"] = physics, 2, "practice"
+	createRecord(t, c, e.year, practice)
+	lecture := e.request(2, assign(teacher3, 2, false))
+	lecture["disciplineId"] = physics
+	createRecord(t, c, e.year, lecture)
+	c.do(http.MethodDelete, "/users/"+teacher3, nil).expect(t, http.StatusNoContent, nil)
+	c.do(http.MethodDelete, "/users/"+idle, nil).expect(t, http.StatusNoContent, nil)
+	// в другом году часы не считаются
+	createRecord(t, c, e.otherYear, e.request(100, assign(e.teacher1, 100, false)))
+
+	t1Calc := calculations{FullTimeHoursTerm1: 30, PartTimeHoursTerm2: 10, CalculatedWage: 30.0 / 900, PartTimeCostYearly: 30, WageDiffHours: 30 - 900}
+	t2Calc := calculations{FullTimeHoursTerm1: 6, ExtraHoursTerm1: 6, ExtraWage: 6.0 / 900, WageDiffHours: -450}
+	t3Calc := calculations{FullTimeHoursTerm1: 2, CalculatedWage: 2.0 / 900, WageDiffHours: 2 - 900}
+
+	var teachers struct {
+		SummaryTier1      calculations `json:"summaryTier1"`
+		SummaryTier2      calculations `json:"summaryTier2"`
+		SummaryTier3      calculations `json:"summaryTier3"`
+		SummaryOverall    calculations `json:"summaryOverall"`
+		SummaryIncomplete calculations `json:"summaryIncomplete"`
+		SummaryTeachers   []teacherRow `json:"summaryTeachers"`
+	}
+	c.do(http.MethodGet, "/years/"+e.year+"/teachers", nil).expect(t, http.StatusOK, &teachers)
+	rows := map[string]teacherRow{}
+	for _, r := range teachers.SummaryTeachers {
+		rows[r.ID] = r
+	}
+	if len(rows) != 3 || rows[idle].ID != "" || rows[e.dispatcher].ID != "" || rows[teacher3].DeletedAt == nil {
+		t.Fatalf("teachers: %+v", teachers.SummaryTeachers)
+	}
+	sameCalc(t, "teacher1", rows[e.teacher1].calculations, t1Calc)
+	sameCalc(t, "teacher2", rows[e.teacher2].calculations, t2Calc)
+	sameCalc(t, "teacher3", rows[teacher3].calculations, t3Calc)
+	sameCalc(t, "tier1", teachers.SummaryTier1, t2Calc)
+	sameCalc(t, "tier2", teachers.SummaryTier2, t3Calc)
+	sameCalc(t, "tier3", teachers.SummaryTier3, t1Calc)
+	sameCalc(t, "overall", teachers.SummaryOverall, calculations{
+		FullTimeHoursTerm1: 38, PartTimeHoursTerm2: 10, ExtraHoursTerm1: 6, CalculatedWage: 32.0 / 900, ExtraWage: 6.0 / 900,
+		PartTimeCostYearly: 30, WageDiffHours: (30 - 900) - 450 + (2 - 900),
+	})
+	// лекция 40 - 36 = 4 ч в 1 сем, практика 8 ч во 2 сем; удалённая запись не считается
+	sameCalc(t, "incomplete", teachers.SummaryIncomplete, calculations{FullTimeHoursTerm1: 4, FullTimeHoursTerm2: 8, CalculatedWage: 12.0 / 900})
+
+	var byTeacher struct {
+		Teacher      teacherRow   `json:"teacher"`
+		Calculations calculations `json:"calculations"`
+		Records      []record     `json:"records"`
+	}
+	c.do(http.MethodGet, "/years/"+e.year+"/teachers/"+e.teacher2, nil).expect(t, http.StatusOK, &byTeacher)
+	if byTeacher.Teacher.ID != e.teacher2 || len(byTeacher.Records) != 2 || len(byTeacher.Records[0].Teachers) != 2 {
+		t.Fatalf("by teacher: %+v", byTeacher)
+	}
+	sameCalc(t, "by teacher", byTeacher.Calculations, t2Calc)
+	c.do(http.MethodGet, "/years/"+e.year+"/teachers/"+e.dispatcher, nil).expectError(t, http.StatusNotFound, "codeTeacherNotFound")
+	c.do(http.MethodGet, "/years/"+e.year+"/teachers/"+unknownID, nil).expectError(t, http.StatusNotFound, "codeTeacherNotFound")
+	c.do(http.MethodGet, "/years/"+unknownID+"/teachers", nil).expectError(t, http.StatusNotFound, "codeUnknownYear")
+
+	var disciplines []yearDiscipline
+	c.do(http.MethodGet, "/years/"+e.year+"/disciplines", nil).expect(t, http.StatusOK, &disciplines)
+	if len(disciplines) != 2 {
+		t.Fatalf("disciplines: %+v", disciplines)
+	}
+	math1, phys := disciplines[0], disciplines[1]
+	if math1.ID != e.discipline || math1.PlanHoursTotal != 50 || math1.DistributedHoursTotal != 46 || math1.IsComplete ||
+		!math1.HasErrors || len(math1.Teachers) != 2 || math1.Teachers[0].ID != e.teacher1 || math1.Teachers[1].ID != e.teacher2 {
+		t.Fatalf("Математика: %+v", math1)
+	}
+	if phys.ID != physics || phys.PlanHoursTotal != 10 || phys.DistributedHoursTotal != 2 || phys.IsComplete ||
+		!phys.HasErrors || len(phys.Teachers) != 1 || phys.Teachers[0].ID != teacher3 {
+		t.Fatalf("Физика: %+v", phys)
+	}
+
+	var byDiscipline struct {
+		Discipline       entityRef      `json:"discipline"`
+		PlanHours        map[string]int `json:"planHours"`
+		DistributedHours map[string]int `json:"distributedHours"`
+		Records          []record       `json:"records"`
+	}
+	c.do(http.MethodGet, "/years/"+e.year+"/disciplines/"+e.discipline, nil).expect(t, http.StatusOK, &byDiscipline)
+	if byDiscipline.Discipline.ID != e.discipline || len(byDiscipline.Records) != 3 ||
+		len(byDiscipline.PlanHours) != 2 || byDiscipline.PlanHours["lecture"] != 40 || byDiscipline.PlanHours["lab"] != 10 ||
+		len(byDiscipline.DistributedHours) != 2 || byDiscipline.DistributedHours["lecture"] != 36 || byDiscipline.DistributedHours["lab"] != 10 {
+		t.Fatalf("by discipline: %+v", byDiscipline)
+	}
+	c.do(http.MethodGet, "/years/"+e.year+"/disciplines/"+unknownID, nil).expectError(t, http.StatusNotFound, "codeUnknownDiscipline")
+	var other struct {
+		PlanHours map[string]int `json:"planHours"`
+		Records   []record       `json:"records"`
+	}
+	c.do(http.MethodGet, "/years/"+e.otherYear+"/disciplines/"+physics, nil).expect(t, http.StatusOK, &other)
+	if len(other.Records) != 0 || len(other.PlanHours) != 0 {
+		t.Fatalf("other year: %+v", other)
+	}
+}

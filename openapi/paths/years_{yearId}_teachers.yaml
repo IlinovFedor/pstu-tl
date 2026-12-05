@@ -27,7 +27,7 @@ get:
               - summaryTeachers
             properties:
               summaryTier1:
-                description: Сумма строк `summaryTeachers` ассистентов и ст. преподавателей (стоимость часа заочников `extHourlyWageTier1`)
+                description: Сумма строк `summaryTeachers` ассистентов, ст. преподавателей и деканов (стоимость часа заочников `extHourlyWageTier1`)
                 $ref: ../components/schemas/Calculations.yaml
               summaryTier2:
                 description: Сумма строк `summaryTeachers` доцентов (`extHourlyWageTier2`)

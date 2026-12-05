@@ -46,19 +46,6 @@ type LogSetRepository interface {
 	GetLogSetsByYear(ctx context.Context, yearID *uuid.UUID) ([]models.LogSetFeedItem, error)
 }
 
-// CalculationRepository интерфейс для работы с калькуляциями по преподавателям
-type CalculationRepository interface {
-	GetCalculationsTier1(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
-	GetCalculationsTier2(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
-	GetCalculationsTier3(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
-
-	GetCalculationsOverall(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
-	GetCalculationsIncomplete(ctx context.Context, yearID uuid.UUID) (models.Calculation, error)
-
-	// GetCalculationsTeacher калькуляция преподавателя (пользователя с ролью-должностью)
-	GetCalculationsTeacher(ctx context.Context, yearID uuid.UUID, id uuid.UUID) (models.Calculation, error)
-}
-
 // DisciplineRepository интерфейс для работы с дисциплинами
 type DisciplineRepository interface {
 	LogStore[models.DisciplineData]
