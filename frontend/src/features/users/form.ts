@@ -16,7 +16,10 @@ export type DraftKey = keyof Draft;
 export const wages: S<'TeacherWage'>[] = [0.25, 0.5, 1];
 
 export const isTeacherRole = (role: UserRole | null) => !!role && teacherRoles.includes(role);
-export const needsDepartment = (role: UserRole | null) => role !== 'admin';
+export const needsDepartment = (role: UserRole | null) => role !== 'admin' && role !== 'system';
+
+/** Служебный пользователь «Система» только читается (описание UserRole) */
+export const isReadOnlyUser = (u: { role: UserRole }) => u.role === 'system';
 
 /** `admin` не назначается; у пользователя, который уже admin, роль можно оставить */
 export const roleOptions = (current: UserRole | null) =>
