@@ -17,7 +17,7 @@ func newNamedData(name string, deletedAt *time.Time) namedData {
 }
 
 // normalizeName имя без пробелов по краям, пробелы внутри схлопнуты. Регистр сохраняется: без учёта регистра
-// имена сравнивает БД (коллация ci, ADR 0002)
+// имена сравнивает БД (коллация ci)
 func normalizeName(name string) string {
 	return strings.Join(strings.Fields(name), " ")
 }

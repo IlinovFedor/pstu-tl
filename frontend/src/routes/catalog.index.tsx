@@ -1,4 +1,4 @@
-// /catalog ведёт в первый справочник. Файл принадлежит агенту «Справочники»
+// /catalog ведёт в первый справочник
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/catalog/')({

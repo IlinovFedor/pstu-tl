@@ -1,12 +1,11 @@
 // Package repository реализация репозиториев usecases на PostgreSQL (pgx + sqlc).
 //
-// Запросы лежат в queries/<домен>.sql, код по ним генерирует sqlc в sqlcgen (`sqlc generate` из backend).
+// Запросы лежат в queries/<домен>.sql, код по ним генерирует sqlc в sqlcgen (`task backend:gen`).
 // Пачки передаются одним statement'ом: массивы-параметры через unnest, если все колонки NOT NULL, иначе
 // jsonb-массив строк через jsonb_populate_recordset / jsonb_to_recordset. Лог пишут триггеры БД: один лог
-// на сущность в LogSet со снимком в конце LogSet (ADR 0004), сколько бы запросов её ни меняли.
+// на сущность в LogSet со снимком в конце LogSet, сколько бы запросов её ни меняли.
 //
 // Пул создаётся NewPool: он регистрирует массивы enum, без них pgx не читает record.requirements
-// и file_import.zero_forms
 package repository
 
 import (
@@ -27,7 +26,7 @@ import (
 type conn = sqlcgen.DBTX
 
 // DB пул соединений и Transactor. Пишущие транзакции идут по одной: внешний WithTx/WithLogSet держит
-// mu от BEGIN до COMMIT/ROLLBACK (ADR 0004). Чтение вне транзакции идёт в пул без мьютекса
+// mu от BEGIN до COMMIT/ROLLBACK. Чтение вне транзакции идёт в пул без мьютекса
 type DB struct {
 	pool *pgxpool.Pool
 	mu   sync.Mutex
@@ -163,8 +162,9 @@ func (d *DB) inTx(ctx context.Context, fn func(ctx context.Context, st *txState)
 	return nil
 }
 
-// mapErr переводит нарушение уникальности в ошибку домена: login пользователя - ErrDuplicateLogin,
-// остальные уникальные ключи - ErrDuplicateName. Прочие ошибки возвращаются как есть
+// mapErr переводит нарушение уникальности в ошибку домена: login пользователя - ErrDuplicateLogin, вторая
+// живая шахматка года - ErrLiveFileExists, остальные уникальные ключи - ErrDuplicateName.
+// Прочие ошибки возвращаются как есть
 func mapErr(err error) error {
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {

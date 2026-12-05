@@ -6,5 +6,5 @@ allOf:
     properties:
       name:
         type: integer
-        description: Год начала (2023), уникален. После создания не меняется
+        description: Год начала (2023), не уникален, годы различаются по `id`. После создания не меняется
   - $ref: ./YearParams.yaml

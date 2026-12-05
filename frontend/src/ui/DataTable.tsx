@@ -1,4 +1,4 @@
-// Общая таблица: TanStack Table + TanStack Virtual (ui-rules.md, «Стек», «Взаимодействие»).
+// Общая таблица: TanStack Table + TanStack Virtual.
 // - строки 32px, шапка закреплена, прокрутка внутри своей панели;
 // - активная строка (та, что открыта в панели): стрелки, PageUp/PageDown, Home/End двигают её, Enter — onOpen;
 // - выбор строк: чекбокс, Space переключает выбор активной, Ctrl+A — все, Esc снимает выбор (или onEscape);

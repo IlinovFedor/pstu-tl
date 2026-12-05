@@ -1,4 +1,4 @@
-// Подписи enum схемы. Единственное место, где enum превращается в русский текст (ui-rules.md, «Владение файлами»).
+// Подписи enum схемы. Единственное место, где enum превращается в русский текст.
 import type {
   ClassroomRequirement,
   LogEntityType,
@@ -112,7 +112,7 @@ export const studyFormLabel: Record<StudyForm, string> = {
   postgraduate: 'Аспирантура',
 };
 
-/** Метка формы обучения в таблицах (ui-rules.md, «Статусы»): у очников метки нет */
+/** Метка формы обучения в таблицах: у очников метки нет */
 export const studyFormTag: Record<StudyForm, string | null> = {
   fullTime: null,
   partTime: 'З',

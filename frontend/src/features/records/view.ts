@@ -67,7 +67,7 @@ export function compareRecords(a: RecordResponse, b: RecordResponse): number {
   );
 }
 
-/** Быстрые выборы как в референсе: все, нераспределённые, Лаб+Пр+КСР, с ошибками */
+/** Быстрые выборы записей: все, нераспределённые, Лаб+Пр+КСР, с ошибками */
 export const quickSelects = [
   { id: 'all', label: 'Все', test: () => true },
   { id: 'incomplete', label: 'Нераспр.', title: 'Нераспределённые', test: (r: RecordResponse) => !r.deletedAt && r.distributedHours < r.hours },

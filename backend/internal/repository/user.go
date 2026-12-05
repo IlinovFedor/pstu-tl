@@ -13,7 +13,7 @@ import (
 
 var _ usecases.UserRepository = (*UserRepository)(nil)
 
-// UserRepository пользователи, в том числе преподаватели (ADR 0003). Нет пароля - password_hash NULL,
+// UserRepository пользователи, в том числе преподаватели. Нет пароля - password_hash NULL,
 // в модели пустая строка. Хеша нет в снимке лога, поэтому SetStates его не трогает
 type UserRepository struct {
 	logStore[models.UserData]
@@ -27,8 +27,7 @@ func NewUserRepository(db *DB) *UserRepository {
 	}
 }
 
-// teacherRoles роли-должности в PG (models.UserRole.IsTeacher). Массивы enum в запросы идут как text[]:
-// pgx не знает OID user_role[]
+// teacherRoles роли-должности в PG (models.UserRole.IsTeacher). Передаются в запросы как text[]
 var teacherRoles = func() []string {
 	var res []string
 	for g, p := range userRoles.toPG {

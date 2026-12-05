@@ -14,8 +14,8 @@ func WithActor(ctx context.Context, actorID uuid.UUID) context.Context {
 
 // ActorFrom id пользователя из ctx. Без него операция записывается на системного пользователя.
 //
-// TODO: это говно надо править. Фолбэк на SystemUserID оставлен, пока нет авторизации: после неё
-// запрос без пользователя в ctx должен быть ошибкой, а не тихо писаться на system
+// TODO: после авторизации запрос без пользователя в ctx должен быть ошибкой, а не записываться на
+// системного пользователя
 func ActorFrom(ctx context.Context) uuid.UUID {
 	if id, ok := ctx.Value(actorKey{}).(uuid.UUID); ok {
 		return id

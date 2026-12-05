@@ -47,8 +47,8 @@ type domainReverter func(ctx context.Context, logSetID uuid.UUID) error
 
 // LogSetService лента операций и их откат. Откат LogSet ставит каждой его сущности prev целиком,
 // не проверяя, менялась ли она после: более поздние правки перезаписываются, но остаются в логе.
-// Откат создания (prev = nil) ставит текущему состоянию deletedAt. Откат отката повторяет изменение. См. docs/adr/0001.
-// Откат, после которого часы в записях оказались бы у не преподавателя, - models.ErrTeacherHasHours (docs/adr/0003)
+// Откат создания (prev = nil) ставит текущему состоянию deletedAt. Откат отката повторяет изменение.
+// Откат, после которого часы в записях оказались бы у не преподавателя, - models.ErrTeacherHasHours
 type LogSetService struct {
 	transactor  Transactor
 	logSets     LogSetRepository

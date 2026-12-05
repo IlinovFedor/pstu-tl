@@ -1,5 +1,5 @@
-// Модальный диалог. Допустим только для подтверждения, формы создания и одноразового показа результата
-// (ui-rules.md, «Без модалок для работы»). Рамка border, затемнение overlay, радиус 4px, без теней.
+// Модальный диалог. Допустим только для подтверждения, формы создания и одноразового показа результата.
+// Рамка border, затемнение overlay, радиус 4px, без теней.
 import type { ReactNode } from 'react';
 import { Dialog as RacDialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { cx } from '@/lib/cx';

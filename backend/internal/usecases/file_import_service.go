@@ -29,7 +29,7 @@ type FileImportRepos struct {
 	LogSets         LogSetRepository
 }
 
-// FileImportService загрузка шахматки, удаление и восстановление файлов (docs/adr/0005).
+// FileImportService загрузка шахматки, удаление и восстановление файлов.
 // Проверки и импорт идут в одной транзакции; пишущие транзакции сериализует Transactor
 type FileImportService struct {
 	transactor Transactor
@@ -360,7 +360,7 @@ func (f *FileImportService) upsertGroups(ctx context.Context, groups []chess.Gro
 }
 
 // upsertTeachers преподаватели КафедраMap всех кафедр. Новые создаются с должностью из файла, полной ставкой
-// (ставки в шахматке нет, ADR 0002), свободным login и без пароля; найденные не меняются
+// (ставки в шахматке нет), свободным login и без пароля; найденные не меняются
 func (f *FileImportService) upsertTeachers(ctx context.Context, teachers []chess.Teacher, departments map[string]uuid.UUID) (map[teacherKey]models.User, error) {
 	res := make(map[teacherKey]models.User, len(teachers))
 	if len(teachers) == 0 {

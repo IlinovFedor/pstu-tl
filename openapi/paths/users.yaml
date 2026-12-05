@@ -37,7 +37,7 @@ get:
       $ref: ../components/responses/InternalServerError.yaml
 post:
   summary: Создать пользователя
-  description: Одна операция `create` без года. Роль `admin` - 400. Кафедра, которой нет, - 404 `codeUnknownDepartment`. Занятый `login` - 409 `codeDuplicateLogin`
+  description: Одна операция `create` без года. Роль `admin` или `system` - 400. Кафедра, которой нет, - 404 `codeUnknownDepartment`. Занятый `login` - 409 `codeDuplicateLogin`
   operationId: CreateUser
   tags:
     - Catalog users

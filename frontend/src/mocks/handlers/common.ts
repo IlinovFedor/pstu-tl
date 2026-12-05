@@ -1,5 +1,5 @@
 // GET-списки справочников, пользователей и годов. Нужны всем экранам (комбобоксы, шапка).
-// Мутации справочников, пользователей и годов — в handlers/<область>.ts агентов экранов.
+// Мутации справочников, пользователей и годов — в handlers/<область>.ts своих экранов.
 import { http } from 'msw';
 import { clone, db, find, groupResponse, isTeacher, userResponse } from '../db';
 import { API, boolParam, json, latency, notFound } from '../http';

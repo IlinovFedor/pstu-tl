@@ -115,7 +115,7 @@ func TestServicesCatalogRevert(t *testing.T) {
 	_, err = s.logSets.Revert(ctx, feed[0].ID())
 	mustNoErr(t, err)
 	_, err = s.logSets.Revert(ctx, feed[1].ID())
-	wantErr(t, err, models.ErrDuplicateName) // удалённый тоже держит имя (ADR 0002)
+	wantErr(t, err, models.ErrDuplicateName) // удалённый тоже держит имя
 
 	h, err := s.faculties.GetHistory(ctx, f.ID())
 	mustNoErr(t, err)

@@ -13,7 +13,7 @@ tags:
   - name: Catalog faculties
     description: Управление справочником факультетов
   - name: Catalog departments
-    description: Управление справочником кафедр (кафедры аспирантов)
+    description: Управление справочником кафедр (кафедры преподавателей и групп аспирантов)
   - name: Catalog buildings
     description: Управление справочником корпусов
   - name: Catalog classrooms

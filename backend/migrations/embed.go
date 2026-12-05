@@ -1,4 +1,4 @@
-// Package migrations SQL-миграции схемы для goose. Катит роль migrator, см. docs/adr/0004
+// Package migrations SQL-миграции схемы для goose. Катит роль migrator
 package migrations
 
 import "embed"

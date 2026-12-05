@@ -15,7 +15,7 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/usecases"
 )
 
-// newDepartment кафедра сырым SQL: репозитория кафедр здесь нет
+// seedDepartment кафедра сырым SQL: репозитория кафедр здесь нет
 func seedDepartment(t *testing.T, db *repository.DB, name string) uuid.UUID {
 	t.Helper()
 	id := uuid.NewV7()

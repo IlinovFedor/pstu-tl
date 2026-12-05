@@ -1,4 +1,4 @@
-// Форматирование чисел, дат и времени операций (ui-rules.md, «Плотность», «Тексты»).
+// Форматирование чисел, дат и времени операций.
 
 const NBSP = ' ';
 const num = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });

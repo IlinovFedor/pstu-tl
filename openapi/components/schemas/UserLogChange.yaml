@@ -1,4 +1,4 @@
-description: Изменение пользователя в одной операции. Смена пароля в историю не попадает, смена `login` попадает. `entityType = user`
+description: Изменение пользователя в одной операции. Смена пароля - операция `passwordChange` без изменённых полей, смена `login` - обычное изменение. `entityType = user`
 allOf:
   - $ref: ./LogChangeBase.yaml
   - type: object

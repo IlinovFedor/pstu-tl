@@ -1,0 +1,33 @@
+version: '3'
+
+tasks:
+  gen:
+    desc: Сгенерировать доступ к БД (sqlc)
+    sources:
+      - sqlc.yaml
+      - migrations/*.sql
+      - internal/repository/queries/*.sql
+      - tools.mod
+    generates:
+      - internal/repository/sqlcgen/*.go
+    cmds:
+      - go tool -modfile=tools.mod sqlc generate
+
+  build:
+    desc: Собрать бэкенд
+    deps: [gen]
+    cmds:
+      - go build ./...
+
+  test:
+    desc: Тесты бэкенда (нужен Docker для testcontainers)
+    deps: [gen]
+    cmds:
+      - go test ./...
+
+  lint:
+    desc: gofmt и go vet
+    deps: [gen]
+    cmds:
+      - test -z "$(gofmt -l cmd internal migrations)" || (gofmt -l cmd internal migrations; exit 1)
+      - go vet ./...

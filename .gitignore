@@ -1,9 +1,31 @@
-.idea
-openapi/report.html
-test_data/
-pstu-tl/
-skills/
-# фронтенд
-frontend/node_modules/
-frontend/dist/
-frontend/.shots/
+# В корне в git попадает только перечисленное ниже.
+# Данные, документы заказчика, прототипы и заметки лежат в корне и остаются локальными.
+/*
+!/.gitignore
+!/README.md
+!/Taskfile.yml
+!/backend/
+!/frontend/
+!/openapi/
+
+# Инструкции агентов
+CLAUDE.md
+
+# IDE и кеш go-task
+.idea/
+.task/
+
+# Кодген: task gen
+/backend/internal/repository/sqlcgen/
+/frontend/src/api/schema.d.ts
+/frontend/src/routeTree.gen.ts
+/frontend/public/mockServiceWorker.js
+
+# Зависимости и сборка фронтенда
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.shots/
+/frontend/.tanstack/
+
+# Отчёт линтера OpenAPI
+/openapi/report.html

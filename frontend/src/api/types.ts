@@ -1,4 +1,4 @@
-// Короткие имена типов схемы. Источник — только сгенерированный schema.d.ts (pnpm gen:api).
+// Короткие имена типов схемы. Источник — только сгенерированный schema.d.ts (task frontend:gen).
 import type { components, operations } from './schema';
 
 export type Schemas = components['schemas'];

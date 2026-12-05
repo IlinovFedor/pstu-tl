@@ -7,7 +7,7 @@ import { invalidateYear } from './keys';
 export type YearParams = S<'YearParams'>;
 export type YearRequest = S<'YearRequest'>;
 
-/** Операции года пишутся в ленту самого года; имена и параметры лет видны везде */
+/** Правки года пишутся в ленту года, создание - в ленту справочников; имена и параметры лет видны везде */
 const invalidateYears = (qc: QueryClient) =>
   Promise.all([qc.invalidateQueries({ queryKey: ['years'] }), qc.invalidateQueries({ queryKey: ['log-sets'] })]);
 
