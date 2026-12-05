@@ -105,7 +105,7 @@ type FacultyRepository interface {
 	GetFaculties(ctx context.Context, showDeleted bool) ([]models.Faculty, error)
 }
 
-// DepartmentRepository интерфейс для работы с кафедрами (аспирантура)
+// DepartmentRepository интерфейс для работы с кафедрами: кафедры преподавателей и групп аспирантов
 type DepartmentRepository interface {
 	LogStore[models.DepartmentData]
 	// InsertDepartment возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
@@ -154,7 +154,7 @@ type GroupRepository interface {
 	InsertGroup(ctx context.Context, group *models.Group) error
 	// UpsertGroups ищет группы по ключу, отсутствующие создаёт. Ключ студентов: (факультет, специальность,
 	// год, номер, тип), аспирантов: (программа, кафедра, СНР, год набора). Результаты в порядке входных данных. Варианты
-	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
+	// одного ключа в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
 	// (только deletedAt), лог пишется для созданных и восстановленных
 	UpsertGroups(ctx context.Context, groups []*models.Group) ([]models.Group, error)
 	// GetGroup возвращает models.ErrUnknownGroup, если группы нет
@@ -243,7 +243,7 @@ type UserRepository interface {
 	GetUsers(ctx context.Context, filter UserFilter) ([]models.User, error)
 	// GetUsersByIDs пользователи с этими id, удалённые тоже; несуществующих в результате нет
 	GetUsersByIDs(ctx context.Context, ids []uuid.UUID) ([]models.User, error)
-	// GetTeachersByYear живые преподаватели и удалённые, у которых есть часы в живых записях года
+	// GetTeachersByYear живые преподаватели и удалённые, у которых есть назначения в живых записях года
 	GetTeachersByYear(ctx context.Context, yearID uuid.UUID) ([]models.User, error)
 	// GetTakenLogins занятые login из семейства base: сам base и base с числом на конце (base2, base3, ...),
 	// без учёта регистра, удалённые пользователи тоже

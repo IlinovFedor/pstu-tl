@@ -10,7 +10,7 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-// PasswordHasher хеширует пароли; реализация (bcrypt) живёт вне usecases
+// PasswordHasher хеширует пароли; реализацию передаёт вызывающий
 type PasswordHasher interface {
 	Hash(password string) (string, error)
 }
@@ -23,7 +23,7 @@ type IssuedPassword struct {
 
 // UserService пользователи, в том числе преподаватели. Каждый вызов, который пишет данные, -
 // один LogSet без года; смена паролей - LogSet password_change без видимых изменений.
-// Роль admin через сервис не назначается (только seed). Системного пользователя (models.SystemUserID) сервис
+// Роли admin и system через сервис не назначаются. Системного пользователя (models.SystemUserID) сервис
 // не меняет никак - models.ErrBadRequest, см. checkNotSystem. Несуществующая кафедра - models.ErrUnknownDepartment;
 // удалённая кафедра подходит
 type UserService struct {
@@ -87,8 +87,8 @@ func (s *UserService) CreateUser(ctx context.Context, data models.UserData, pass
 	return user, nil
 }
 
-// UpdateUser заменяет данные пользователя целиком; удалённый остаётся удалённым. Назначить роль admin нельзя,
-// сохранить её у admin можно. Если пользователь перестаёт быть преподавателем, а у него есть часы в записях
+// UpdateUser заменяет данные пользователя целиком; удалённый остаётся удалённым. Назначить роль admin или system нельзя,
+// сохранить её у такого пользователя можно. Если пользователь перестаёт быть преподавателем, а у него есть часы в записях
 // (включая удалённые) - models.ErrTeacherHasHours
 func (s *UserService) UpdateUser(ctx context.Context, id uuid.UUID, data models.UserData) (*models.User, error) {
 	if err := checkNotSystem(id); err != nil {
@@ -228,7 +228,7 @@ func checkNotSystem(id uuid.UUID) error {
 	return nil
 }
 
-// setPasswordHashes пишет хеши одним LogSet password_change. Хеши считаются до него: bcrypt долгий,
+// setPasswordHashes пишет хеши одним LogSet password_change. Хеши считаются до него: хеширование долгое,
 // а LogSet держит мьютекс записи
 func (s *UserService) setPasswordHashes(ctx context.Context, hashes map[uuid.UUID]string) error {
 	_, err := inLogSet(ctx, s.transactor, models.LogSetKindPasswordChange, nil, func(ctx context.Context) error {

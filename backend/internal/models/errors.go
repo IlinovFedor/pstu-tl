@@ -33,7 +33,7 @@ var (
 	ErrLiveFileExists = errors.New("year already has a live file")
 
 	// ErrTeacherHasHours у пользователя есть часы в записях (в том числе удалённых), а операция сделала бы
-	// его не преподавателем: смена роли на admin или dispatcher, откат LogSet
+	// его не преподавателем: смена роли на dispatcher, откат LogSet
 	ErrTeacherHasHours = errors.New("teacher has hours")
 
 	// ErrDuplicateLogin login уже занят, в том числе удалённым пользователем
