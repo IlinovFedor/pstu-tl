@@ -218,3 +218,30 @@ func TestUser_Passwords(t *testing.T) {
 		t.Fatalf("passwords must not be logged: %d", len(h))
 	}
 }
+
+// системного пользователя сервис не меняет никак и LogSet не пишет
+func TestUser_SystemUserIsReadOnly(t *testing.T) {
+	ctx := context.Background()
+	e := newTestEnv()
+	us := e.users()
+	dep := e.f.departments.seed()
+	sys := models.SystemUserID
+
+	_, errUpdate := us.UpdateUser(ctx, sys, dispatcherData("robot", "Робот", dep))
+	_, errChange := us.ChangePassword(ctx, sys, "secret")
+	_, errReset := us.ResetPasswords(ctx, []uuid.UUID{sys})
+	for name, err := range map[string]error{
+		"update":          errUpdate,
+		"delete":          us.DeleteUser(ctx, sys),
+		"restore":         us.RestoreUser(ctx, sys),
+		"change password": errChange,
+		"reset passwords": errReset,
+	} {
+		if !errors.Is(err, models.ErrBadRequest) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if sets, _ := e.logSets.GetLogSets(ctx, nil); len(sets) != 0 {
+		t.Fatal("rejected changes must not write a log set")
+	}
+}

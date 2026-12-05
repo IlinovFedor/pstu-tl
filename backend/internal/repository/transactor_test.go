@@ -121,8 +121,8 @@ func TestLogSetFeed(t *testing.T) {
 
 	feed, err := logSets.GetLogSetsByYear(t.Context(), nil)
 	mustNoErr(t, err)
-	// создание пользователя и системного пользователя (миграция)
-	if len(feed) != 4 || feed[1].ID() != first.ID() || feed[1].ChangesCount() != 1 {
+	// создание года, first и создание пользователя
+	if len(feed) != 3 || feed[1].ID() != first.ID() || feed[1].ChangesCount() != 1 {
 		t.Fatalf("feed = %+v", feed)
 	}
 	if feed[0].ID().Compare(feed[1].ID()) <= 0 {
@@ -174,27 +174,5 @@ func TestWithLogSetClosesAtItsEnd(t *testing.T) {
 	prev, ok := update[0].Prev()
 	if len(update) != 1 || !ok || prev.Name() != "А" || update[0].New().Name() != "Б" {
 		t.Fatalf("update logs = %+v", update)
-	}
-}
-
-// prev первой правки системного пользователя - его снимок из лога создания (миграция 00013), а не NULL
-func TestSystemUserFirstUpdateHasPrev(t *testing.T) {
-	db, _ := newDB(t)
-	users := repository.NewUserRepository(db)
-	states, err := users.GetStates(t.Context(), []uuid.UUID{models.SystemUserID})
-	mustNoErr(t, err)
-	d := states[models.SystemUserID]
-	d.SetName("Робот")
-	lsID := inLogSet(t, db, models.LogSetKindUpdate, nil, func(ctx context.Context) error {
-		return users.SetStates(ctx, map[uuid.UUID]models.UserData{models.SystemUserID: d})
-	})
-	logs, err := users.GetLogsByLogSet(t.Context(), lsID)
-	mustNoErr(t, err)
-	if len(logs) != 1 {
-		t.Fatalf("logs = %+v", logs)
-	}
-	prev, ok := logs[0].Prev()
-	if !ok || prev.Name() != "Система" || logs[0].New().Name() != "Робот" {
-		t.Fatalf("log = %+v", logs[0])
 	}
 }

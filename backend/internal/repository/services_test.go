@@ -83,8 +83,7 @@ func TestServicesCatalogRevert(t *testing.T) {
 
 	feed, err := s.logSets.GetLogSets(ctx, nil)
 	mustNoErr(t, err)
-	// четвёртый - создание системного пользователя миграцией
-	if len(feed) != 4 || feed[1].Kind() != models.LogSetKindUpdate {
+	if len(feed) != 3 || feed[1].Kind() != models.LogSetKindUpdate {
 		t.Fatalf("feed = %+v", feed)
 	}
 	_, changes, err := s.logSets.GetLogSet(ctx, feed[1].ID())
