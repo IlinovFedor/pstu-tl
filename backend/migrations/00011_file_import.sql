@@ -22,10 +22,15 @@ CREATE TABLE file_import (
 GRANT SELECT, INSERT ON file_import TO service;
 GRANT UPDATE (deleted_at) ON file_import TO service;
 
-CREATE FUNCTION snapshot_file_import(entity_id uuid) RETURNS jsonb
-    LANGUAGE sql AS 'SELECT to_jsonb(t) FROM file_import t WHERE t.id = entity_id';
+CREATE FUNCTION snapshot_file_import(id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE AS 'SELECT to_jsonb(t) FROM file_import t WHERE t.id = $1';
 
-SELECT attach_log('file_import', 'file_import', 'id');
+CREATE TRIGGER log_touch_insert AFTER INSERT ON file_import REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('file_import');
+CREATE TRIGGER log_touch_update AFTER UPDATE ON file_import REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('file_import');
+CREATE TRIGGER log_touch_delete AFTER DELETE ON file_import REFERENCING OLD TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('file_import');
 
 -- +goose Down
 -- значение log_domain удалить нельзя, остаётся

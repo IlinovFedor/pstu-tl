@@ -33,10 +33,15 @@ GRANT SELECT, INSERT ON "group" TO service;
 GRANT UPDATE (specialization_id, year_of_enrollment, group_type, faculty_id, sequence_number,
               department_id, snr, deleted_at) ON "group" TO service;
 
-CREATE FUNCTION snapshot_group(entity_id uuid) RETURNS jsonb
-    LANGUAGE sql AS 'SELECT to_jsonb(t) FROM "group" t WHERE t.id = entity_id';
+CREATE FUNCTION snapshot_group(id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE AS 'SELECT to_jsonb(t) FROM "group" t WHERE t.id = $1';
 
-SELECT attach_log('"group"', 'group', 'id');
+CREATE TRIGGER log_touch_insert AFTER INSERT ON "group" REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('group');
+CREATE TRIGGER log_touch_update AFTER UPDATE ON "group" REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('group');
+CREATE TRIGGER log_touch_delete AFTER DELETE ON "group" REFERENCING OLD TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('group');
 
 -- +goose Down
 -- значение log_domain удалить нельзя, остаётся

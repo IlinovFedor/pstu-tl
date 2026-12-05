@@ -30,7 +30,9 @@ func (s *YearService) CreateYear(ctx context.Context,
 ) (*models.Year, error) {
 	id := uuid.NewV7()
 	year := models.NewYear(id, models.NewYearData(name, wageNormalHours, extHourlyWageTier1, extHourlyWageTier2, extHourlyWageTier3, wageTolerance, nil))
-	_, err := inLogSet(ctx, s.transactor, models.LogSetKindCreate, &id, func(ctx context.Context) error {
+	// LogSet создания без года: FK log_set.year_id проверяется сразу, а года до вставки ещё нет.
+	// Поэтому создание года видно в ленте справочников, а правки года - в ленте самого года
+	_, err := inLogSet(ctx, s.transactor, models.LogSetKindCreate, nil, func(ctx context.Context) error {
 		return s.repo.InsertYear(ctx, year)
 	})
 	if err != nil {

@@ -20,10 +20,15 @@ GRANT SELECT, INSERT ON year TO service;
 GRANT UPDATE (name, wage_normal_hours, ext_hourly_wage_tier1, ext_hourly_wage_tier2, ext_hourly_wage_tier3,
               wage_tolerance, deleted_at) ON year TO service;
 
-CREATE FUNCTION snapshot_year(entity_id uuid) RETURNS jsonb
-    LANGUAGE sql AS 'SELECT to_jsonb(t) FROM year t WHERE t.id = entity_id';
+CREATE FUNCTION snapshot_year(id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE AS 'SELECT to_jsonb(t) FROM year t WHERE t.id = $1';
 
-SELECT attach_log('year', 'year', 'id');
+CREATE TRIGGER log_touch_insert AFTER INSERT ON year REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('year');
+CREATE TRIGGER log_touch_update AFTER UPDATE ON year REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('year');
+CREATE TRIGGER log_touch_delete AFTER DELETE ON year REFERENCING OLD TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('year');
 
 -- +goose Down
 -- значение log_domain удалить нельзя, остаётся

@@ -390,6 +390,13 @@ func TestCatalogs_LogSetsWithoutYear(t *testing.T) {
 	must(t, err)
 	sets, err := e.logSets.GetLogSets(ctx, ptrTo(year.ID()))
 	must(t, err)
+	if len(sets) != 0 {
+		t.Fatal("year creation must not belong to the year: log_set.year_id FK is checked before the year exists")
+	}
+	_, err = ys.UpdateYear(ctx, year.ID(), 2, 3, 4, 5, 6)
+	must(t, err)
+	sets, err = e.logSets.GetLogSets(ctx, ptrTo(year.ID()))
+	must(t, err)
 	if len(sets) != 1 {
 		t.Fatal("year edits must belong to the year itself")
 	}

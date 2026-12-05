@@ -14,10 +14,15 @@ CREATE TABLE classroom (
 GRANT SELECT, INSERT ON classroom TO service;
 GRANT UPDATE (building_id, name, deleted_at) ON classroom TO service;
 
-CREATE FUNCTION snapshot_classroom(entity_id uuid) RETURNS jsonb
-    LANGUAGE sql AS 'SELECT to_jsonb(t) FROM classroom t WHERE t.id = entity_id';
+CREATE FUNCTION snapshot_classroom(id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE AS 'SELECT to_jsonb(t) FROM classroom t WHERE t.id = $1';
 
-SELECT attach_log('classroom', 'classroom', 'id');
+CREATE TRIGGER log_touch_insert AFTER INSERT ON classroom REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('classroom');
+CREATE TRIGGER log_touch_update AFTER UPDATE ON classroom REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('classroom');
+CREATE TRIGGER log_touch_delete AFTER DELETE ON classroom REFERENCING OLD TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('classroom');
 
 -- +goose Down
 -- значение log_domain удалить нельзя, остаётся

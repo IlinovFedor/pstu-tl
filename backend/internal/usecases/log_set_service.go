@@ -81,22 +81,17 @@ func NewLogSetService(transactor Transactor, logSets LogSetRepository, s LogStor
 	}
 }
 
-// reverterOf откат домена: prev самого раннего лога каждой сущности, а созданным сущностям uncreate от текущего состояния
+// reverterOf откат домена: prev лога каждой сущности, а созданным сущностям uncreate от текущего состояния
 func reverterOf[D any](store LogStore[D], uncreate func(D) D) domainReverter {
 	return func(ctx context.Context, logSetID uuid.UUID) error {
 		logs, err := store.GetLogsByLogSet(ctx, logSetID)
 		if err != nil || len(logs) == 0 {
 			return err
 		}
-		// логи по возрастанию id: у сущности берём самый ранний, его prev - состояние до операции
+		// у сущности один лог на LogSet, его prev - состояние до операции
 		states := make(map[uuid.UUID]D, len(logs))
 		var created []uuid.UUID
-		seen := make(map[uuid.UUID]bool, len(logs))
 		for _, l := range logs {
-			if seen[l.EntityID()] {
-				continue
-			}
-			seen[l.EntityID()] = true
 			if prev, ok := l.Prev(); ok {
 				states[l.EntityID()] = prev
 			} else {

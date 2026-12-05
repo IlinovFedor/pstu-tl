@@ -16,7 +16,8 @@ type Transactor interface {
 	// WithLogSet выполняет fn в транзакции одной операции. Вставляет logSet, ставит ему actorID текущего
 	// пользователя из ctx и делает его текущим для триггеров (SET LOCAL app.log_set_id). Каждая запись
 	// в таблицы состояния внутри fn получает Log этого LogSet; запись вне WithLogSet - ошибка;
-	// повторная запись одной сущности в одном LogSet даёт ещё один Log. Возвращает сохранённый LogSet.
+	// у сущности один Log на LogSet со снимками до и после него, сколько бы записей её ни меняли; снимки
+	// снимаются в конце fn, внутри fn логи этого LogSet не закрыты. Возвращает сохранённый LogSet.
 	// Внутри WithTx работает в его транзакции через savepoint: ошибка fn откатывает только этот LogSet
 	// и его записи, а следующий WithLogSet в той же транзакции делает текущим свой LogSet
 	WithLogSet(ctx context.Context, logSet *models.LogSet, fn func(ctx context.Context) error) (*models.LogSet, error)
@@ -24,13 +25,14 @@ type Transactor interface {
 
 // LogStore общая часть репозиториев доменов с историей. D - Data домена. Логи пишут триггеры БД
 type LogStore[D any] interface {
-	// GetLogsByLogSet логи домена в одном LogSet по возрастанию id; у одной сущности их может быть несколько
+	// GetLogsByLogSet логи домена в одном LogSet по возрастанию id, по одному на сущность
 	GetLogsByLogSet(ctx context.Context, logSetID uuid.UUID) ([]models.Log[D], error)
 	// GetEntityLogs история сущности по порядку LogSet
 	GetEntityLogs(ctx context.Context, entityID uuid.UUID) ([]models.LogEntry[D], error)
 	// GetStates текущее состояние сущностей, удалённых тоже. Несуществующих в результате нет
 	GetStates(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]D, error)
-	// SetStates заменяет состояние существующих сущностей
+	// SetStates заменяет состояние существующих сущностей. Занятое имя или ключ - models.ErrDuplicateName
+	// (login пользователя - models.ErrDuplicateLogin)
 	SetStates(ctx context.Context, states map[uuid.UUID]D) error
 }
 
@@ -38,8 +40,8 @@ type LogStore[D any] interface {
 type LogSetRepository interface {
 	// GetLogSet возвращает models.ErrUnknownLogSet, если операции нет
 	GetLogSet(ctx context.Context, id uuid.UUID) (*models.LogSet, error)
-	// GetLogSetsByYear лента операций от новых к старым (по убыванию id) с числом логов каждой во всех
-	// доменах; yearID nil - правки справочников
+	// GetLogSetsByYear лента операций от новых к старым (по убыванию id) с числом изменённых сущностей
+	// каждой во всех доменах; yearID nil - правки справочников
 	GetLogSetsByYear(ctx context.Context, yearID *uuid.UUID) ([]models.LogSetFeedItem, error)
 }
 
@@ -59,6 +61,7 @@ type CalculationRepository interface {
 // DisciplineRepository интерфейс для работы с дисциплинами
 type DisciplineRepository interface {
 	LogStore[models.DisciplineData]
+	// InsertDiscipline возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
 	InsertDiscipline(ctx context.Context, discipline *models.Discipline) error
 	// UpsertDisciplines ищет дисциплины по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
@@ -74,6 +77,7 @@ type DisciplineRepository interface {
 // SpecializationRepository интерфейс для работы со специальностями
 type SpecializationRepository interface {
 	LogStore[models.SpecializationData]
+	// InsertSpecialization возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
 	InsertSpecialization(ctx context.Context, specialization *models.Specialization) error
 	// UpsertSpecializations ищет специальности по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
@@ -89,6 +93,7 @@ type SpecializationRepository interface {
 // FacultyRepository интерфейс для работы с факультетами
 type FacultyRepository interface {
 	LogStore[models.FacultyData]
+	// InsertFaculty возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
 	InsertFaculty(ctx context.Context, faculty *models.Faculty) error
 	// UpsertFaculties ищет факультеты по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
@@ -102,6 +107,7 @@ type FacultyRepository interface {
 // DepartmentRepository интерфейс для работы с кафедрами (аспирантура)
 type DepartmentRepository interface {
 	LogStore[models.DepartmentData]
+	// InsertDepartment возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
 	InsertDepartment(ctx context.Context, department *models.Department) error
 	// UpsertDepartments ищет кафедры по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
@@ -115,6 +121,7 @@ type DepartmentRepository interface {
 // BuildingRepository интерфейс для работы с корпусами
 type BuildingRepository interface {
 	LogStore[models.BuildingData]
+	// InsertBuilding возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
 	InsertBuilding(ctx context.Context, building *models.Building) error
 	// UpsertBuildings ищет корпуса по имени, отсутствующие создаёт. Результаты в порядке входных данных. Варианты
 	// одного имени в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые восстанавливаются
@@ -128,6 +135,7 @@ type BuildingRepository interface {
 // ClassroomRepository интерфейс для работы с аудиториями
 type ClassroomRepository interface {
 	LogStore[models.ClassroomData]
+	// InsertClassroom возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
 	InsertClassroom(ctx context.Context, classroom *models.Classroom) error
 	// UpsertClassrooms ищет аудитории по ключу (корпус, имя), отсутствующие создаёт. Результаты в порядке входных данных.
 	// Варианты одного ключа в пачке дают одну сущность. Найденные живые не меняются, найденные удалённые
@@ -141,6 +149,7 @@ type ClassroomRepository interface {
 // GroupRepository интерфейс работы с группами студентов и аспирантов
 type GroupRepository interface {
 	LogStore[models.GroupData]
+	// InsertGroup возвращает models.ErrDuplicateName, если имя (ключ) занято, в том числе удалённой сущностью
 	InsertGroup(ctx context.Context, group *models.Group) error
 	// UpsertGroups ищет группы по ключу, отсутствующие создаёт. Ключ студентов: (факультет, специальность,
 	// год, номер, тип), аспирантов: (программа, кафедра, СНР, год набора). Результаты в порядке входных данных. Варианты
@@ -153,22 +162,20 @@ type GroupRepository interface {
 	GetGroupsByIDs(ctx context.Context, ids []uuid.UUID, showDeleted bool) ([]models.Group, error)
 }
 
-// FileExportRepository интерфейс для работы с файлами экспорта
+// FileExportRepository интерфейс для работы с файлами экспорта. Байты файла отдаёт FileStorage по id
 type FileExportRepository interface {
 	LogStore[models.FileExportData]
 	InsertFileExport(ctx context.Context, fileExport *models.FileExport) error
 	GetFileExport(ctx context.Context, id uuid.UUID) (*models.FileExport, error)
-	GetFileExportData(ctx context.Context, id uuid.UUID) ([]byte, error)
 	GetFileExportsByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileExport, error)
 }
 
-// FileImportRepository интерфейс для работы с файлами импорта
+// FileImportRepository интерфейс для работы с файлами импорта. Байты файла отдаёт FileStorage по id
 type FileImportRepository interface {
 	LogStore[models.FileImportData]
 	InsertFileImport(ctx context.Context, fileImport *models.FileImport) error
 	// GetFileImport возвращает models.ErrFileNotFound, если файла нет
 	GetFileImport(ctx context.Context, id uuid.UUID) (*models.FileImport, error)
-	GetFileImportData(ctx context.Context, id uuid.UUID) ([]byte, error)
 	// GetFileImportByHash ищет файл импорта в учебном году по хешу разобранных строк, в том числе удалённый
 	// (UNIQUE(year_id, hash) учитывает удалённые: дубликат надо восстановить, а не импортировать заново).
 	// Возвращает models.ErrFileNotFound, если файл не найден
@@ -176,14 +183,12 @@ type FileImportRepository interface {
 	GetFileImportsByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileImport, error)
 }
 
-// FileReportRepository интерфейс для работы с файлами индивидуальной нагрузки
+// FileReportRepository интерфейс для работы с файлами индивидуальной нагрузки. Байты файла отдаёт FileStorage по id
 type FileReportRepository interface {
 	LogStore[models.FileReportData]
 	InsertFileReport(ctx context.Context, fileReport *models.FileReport) error
 	GetFileReport(ctx context.Context, id uuid.UUID) (*models.FileReport, error)
-	GetFileReportData(ctx context.Context, id uuid.UUID) ([]byte, error)
 	GetFileReportsByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileReport, error)
-	GetFileReportsDataByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([][]byte, error)
 }
 
 // RecordsRepository интерфейс для работы с записями (строками шахматки). Правки идут через SetStates
@@ -220,7 +225,8 @@ type UserFilter struct {
 // с кафедрой, среди всех строк, включая удалённые
 type UserRepository interface {
 	LogStore[models.UserData]
-	// InsertUser возвращает models.ErrDuplicateLogin, если login занят
+	// InsertUser возвращает models.ErrDuplicateLogin, если login занят, и models.ErrDuplicateName, если занята
+	// пара (кафедра, имя)
 	InsertUser(ctx context.Context, user *models.User) error
 	// UpsertTeachers ищет пользователей по ключу (кафедра, имя), отсутствующих создаёт с login, который выбрал
 	// вызывающий, и без пароля. Результаты в порядке входных данных. Варианты одного ключа в пачке дают одну
@@ -240,7 +246,9 @@ type UserRepository interface {
 	// GetTakenLogins занятые login из семейства base: сам base и base с числом на конце (base2, base3, ...),
 	// без учёта регистра, удалённые пользователи тоже
 	GetTakenLogins(ctx context.Context, base string) ([]string, error)
-	// SetPasswordHashes меняет только хеши паролей: триггер не срабатывает, LogSet не нужен
+	// SetPasswordHashes меняет только хеши паролей; пустой хеш - пароля нет. Вызывать внутри LogSet вида
+	// password_change: триггер пишет лог без видимых изменений (хеша в снимке нет, ADR 0004).
+	// Несуществующий пользователь - models.ErrUnknownUser
 	SetPasswordHashes(ctx context.Context, hashes map[uuid.UUID]string) error
 }
 

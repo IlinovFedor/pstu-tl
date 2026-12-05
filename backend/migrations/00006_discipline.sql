@@ -12,10 +12,15 @@ CREATE TABLE discipline (
 GRANT SELECT, INSERT ON discipline TO service;
 GRANT UPDATE (name, deleted_at) ON discipline TO service;
 
-CREATE FUNCTION snapshot_discipline(entity_id uuid) RETURNS jsonb
-    LANGUAGE sql AS 'SELECT to_jsonb(t) FROM discipline t WHERE t.id = entity_id';
+CREATE FUNCTION snapshot_discipline(id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE AS 'SELECT to_jsonb(t) FROM discipline t WHERE t.id = $1';
 
-SELECT attach_log('discipline', 'discipline', 'id');
+CREATE TRIGGER log_touch_insert AFTER INSERT ON discipline REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('discipline');
+CREATE TRIGGER log_touch_update AFTER UPDATE ON discipline REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('discipline');
+CREATE TRIGGER log_touch_delete AFTER DELETE ON discipline REFERENCING OLD TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('discipline');
 
 -- +goose Down
 -- значение log_domain удалить нельзя, остаётся

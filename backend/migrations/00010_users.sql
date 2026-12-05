@@ -1,6 +1,6 @@
 -- Пользователи, включая преподавателей (ADR 0003). password_hash в снимок лога не входит: смена пароля
 -- пишет LogSet вида password_change без видимых изменений. Системный пользователь (actor операций без
--- человека) вставляется до подключения лога, поэтому его создания в логе нет
+-- человека) вставляется до подключения лога и лога создания не имеет; поэтому UserService его не меняет
 
 -- +goose Up
 ALTER TYPE log_domain ADD VALUE 'user';
@@ -35,10 +35,15 @@ ALTER TABLE log_set ADD FOREIGN KEY (actor_id) REFERENCES users (id);
 GRANT SELECT, INSERT ON users TO service;
 GRANT UPDATE (login, name, role, department_id, wage, password_hash, deleted_at) ON users TO service;
 
-CREATE FUNCTION snapshot_user(entity_id uuid) RETURNS jsonb
-    LANGUAGE sql AS 'SELECT to_jsonb(t) - ''password_hash'' FROM users t WHERE t.id = entity_id';
+CREATE FUNCTION snapshot_user(id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE AS 'SELECT to_jsonb(t) - ''password_hash'' FROM users t WHERE t.id = $1';
 
-SELECT attach_log('users', 'user', 'id');
+CREATE TRIGGER log_touch_insert AFTER INSERT ON users REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('user');
+CREATE TRIGGER log_touch_update AFTER UPDATE ON users REFERENCING NEW TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('user');
+CREATE TRIGGER log_touch_delete AFTER DELETE ON users REFERENCING OLD TABLE AS rows
+    FOR EACH STATEMENT EXECUTE FUNCTION log_touch('user');
 
 -- +goose Down
 -- значение log_domain удалить нельзя, остаётся
