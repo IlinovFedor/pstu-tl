@@ -14,7 +14,7 @@ properties:
   role:
     $ref: ./UserRole.yaml
   departmentId:
-    description: Кафедра; `null` только у `admin`
+    description: Кафедра; `null` только у `admin` и `system`
     type:
       - string
       - 'null'
