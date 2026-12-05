@@ -41,7 +41,7 @@ tags:
   - name: Log sets
     description: Операции (LogSet) всех доменов и их откат. История отдельной сущности - ручки `.../history`
   - name: Records
-    description: Управление записями (строками РНК)
+    description: Управление записями (строками шахматки)
 servers:
   - url: http://0.0.0.0:9774/api/v1
 security:
