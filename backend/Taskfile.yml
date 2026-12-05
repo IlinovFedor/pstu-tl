@@ -28,6 +28,28 @@ tasks:
     cmds:
       - go tool -modfile=tools.mod ogen --config ogen.yml --target internal/transport/http/api --package api --clean ../openapi/openapi.yaml
 
+  db:
+    desc: PostgreSQL для разработки в Docker (compose.yml), ждёт готовности
+    cmds:
+      - docker compose up -d --wait
+
+  db:down:
+    desc: Остановить PostgreSQL разработки; данные остаются в volume
+    cmds:
+      - docker compose down
+
+  db:reset:
+    desc: Удалить PostgreSQL разработки вместе с данными
+    prompt: Удалить базу разработки со всеми данными?
+    cmds:
+      - docker compose down -v
+
+  dev:
+    desc: Бэкенд на PostgreSQL из Docker с миграциями при старте; настройки из .env в корне
+    deps: [gen, db]
+    cmds:
+      - go run ./cmd/server
+
   build:
     desc: Собрать бэкенд
     deps: [gen]

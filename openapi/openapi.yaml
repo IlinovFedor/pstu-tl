@@ -43,7 +43,8 @@ tags:
   - name: Records
     description: Управление записями (строками шахматки)
 servers:
-  - url: http://0.0.0.0:9774/api/v1
+  - url: http://localhost:9775/api/v1
+    description: Сервер разработки (HTTP_PORT из .env)
 security:
   - cookieAuth: []
 paths:

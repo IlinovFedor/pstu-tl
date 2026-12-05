@@ -2,6 +2,7 @@
 # Данные, документы заказчика, прототипы и заметки лежат в корне и остаются локальными.
 /*
 !/.gitignore
+!/.env
 !/README.md
 !/Taskfile.yml
 !/backend/
@@ -18,6 +19,9 @@ CLAUDE.md
 # Кодген: task gen
 /backend/internal/repository/sqlcgen/
 /backend/internal/transport/http/api/
+
+# Файлы сервера разработки (STORAGE_DIR)
+/backend/.data/
 /frontend/src/api/schema.d.ts
 /frontend/src/routeTree.gen.ts
 /frontend/public/mockServiceWorker.js

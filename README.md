@@ -156,22 +156,33 @@ task gen                  # весь кодген
 task build                # сборка бэкенда и фронтенда
 task test                 # тесты бэкенда
 task lint                 # gofmt, go vet, tsc, eslint
+task backend:dev          # PostgreSQL в Docker + бэкенд с миграциями
+task frontend:dev         # фронтенд с прокси /api/v1 на бэкенд
 task frontend:dev:mock    # фронтенд на моках, без бэкенда
-task frontend:dev         # фронтенд с прокси /api/v1 на localhost:9774
+task backend:db:down      # остановить PostgreSQL разработки (данные остаются)
+task backend:db:reset     # удалить PostgreSQL разработки вместе с данными
 task --list               # все задачи
 ```
 
+Для локального запуска достаточно `task backend:dev` и `task frontend:dev` в соседнем терминале.
+База стартует пустой (только системный пользователь): данные заводятся через UI или импортом шахматки.
+
 sqlc и ogen закреплены в `backend/tools.mod` и запускаются как `go tool -modfile=tools.mod <tool>`.
 
-Сервер (`go run ./cmd/server` в `backend/`) настраивается переменными окружения:
+Настройки разработки лежат в `.env` в корне (в git, пароли там только для локальной базы), локальные
+переопределения — в `.env.local` (не в git). Их загружает `Taskfile.yml`, порт бэкенда берёт и прокси
+фронтенда. Сервер (`cmd/server`) читает переменные окружения, значений по умолчанию у него нет:
 
 | Переменная | Что задаёт |
 |---|---|
+| `HTTP_PORT` | Порт сервера, обязательно (в `.env` — 9775). API отвечает под `/api/v1`. |
 | `DATABASE_DSN` | Подключение к PostgreSQL ролью `service`, обязательно. |
-| `MIGRATOR_DSN` | Подключение ролью `migrator`; если задано, при запуске катятся миграции. Роли `migrator` и `service` создаются заранее. |
+| `MIGRATOR_DSN` | Подключение ролью `migrator`; если задано, при запуске катятся миграции. |
 | `STORAGE_DIR` | Каталог байтов загруженных файлов, обязательно. |
-| `HTTP_ADDR` | Адрес сервера, по умолчанию `:9774`. API отвечает под `/api/v1`. |
 
-В git из корня попадают только `backend/`, `frontend/`, `openapi/`, `README.md` и `Taskfile.yml`
+PostgreSQL разработки описан в `backend/compose.yml` (порт `POSTGRES_PORT`); роли `migrator`, `service` и
+базу `pstu` создаёт `backend/dev/initdb` при первом запуске. Вне Docker их надо создать так же заранее.
+
+В git из корня попадают только `backend/`, `frontend/`, `openapi/`, `.env`, `README.md` и `Taskfile.yml`
 (см. `.gitignore`). Документы заказчика, выгрузки и заметки можно держать в корне — они останутся
 локальными.

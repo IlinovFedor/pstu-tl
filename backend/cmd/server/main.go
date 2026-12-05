@@ -4,7 +4,9 @@
 //   - DATABASE_DSN - подключение роли service, обязательно;
 //   - MIGRATOR_DSN - подключение роли migrator: если задано, при запуске катятся миграции;
 //   - STORAGE_DIR - каталог байтов загруженных файлов, обязательно;
-//   - HTTP_ADDR - адрес HTTP-сервера, по умолчанию :9774
+//   - HTTP_PORT - порт HTTP-сервера, обязательно.
+//
+// Для разработки их задаёт .env в корне репозитория (task backend:dev)
 package main
 
 import (
@@ -16,6 +18,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -34,7 +37,7 @@ type config struct {
 	databaseDSN string
 	migratorDSN string
 	storageDir  string
-	httpAddr    string
+	httpPort    string
 }
 
 func loadConfig() (config, error) {
@@ -42,10 +45,7 @@ func loadConfig() (config, error) {
 		databaseDSN: os.Getenv("DATABASE_DSN"),
 		migratorDSN: os.Getenv("MIGRATOR_DSN"),
 		storageDir:  os.Getenv("STORAGE_DIR"),
-		httpAddr:    os.Getenv("HTTP_ADDR"),
-	}
-	if c.httpAddr == "" {
-		c.httpAddr = ":9774"
+		httpPort:    os.Getenv("HTTP_PORT"),
 	}
 	var errs []error
 	if c.databaseDSN == "" {
@@ -53,6 +53,11 @@ func loadConfig() (config, error) {
 	}
 	if c.storageDir == "" {
 		errs = append(errs, errors.New("STORAGE_DIR is required"))
+	}
+	if c.httpPort == "" {
+		errs = append(errs, errors.New("HTTP_PORT is required"))
+	} else if _, err := strconv.ParseUint(c.httpPort, 10, 16); err != nil {
+		errs = append(errs, fmt.Errorf("HTTP_PORT %q is not a port", c.httpPort))
 	}
 	return c, errors.Join(errs...)
 }
@@ -107,14 +112,14 @@ func run(log *slog.Logger) error {
 	mux := http.NewServeMux()
 	mux.Handle(httptransport.PathPrefix+"/", api)
 	srv := &http.Server{
-		Addr:              cfg.httpAddr,
+		Addr:              ":" + cfg.httpPort,
 		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	errc := make(chan error, 1)
 	go func() {
-		log.Info("listening", slog.String("addr", cfg.httpAddr))
+		log.Info("listening", slog.String("port", cfg.httpPort))
 		errc <- srv.ListenAndServe()
 	}()
 	select {
