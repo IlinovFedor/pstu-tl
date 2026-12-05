@@ -164,7 +164,8 @@ task backend:db:reset     # удалить PostgreSQL разработки вм�
 task --list               # все задачи
 ```
 
-Для локального запуска достаточно `task backend:dev` и `task frontend:dev` в соседнем терминале.
+Для локального запуска достаточно `task backend:dev` и `task frontend:dev` в соседнем терминале (или
+`task dev` в `backend/` и `frontend/`: `.env` из корня подхватывается и так).
 База стартует пустой (только системный пользователь): данные заводятся через UI или импортом шахматки.
 
 sqlc и ogen закреплены в `backend/tools.mod` и запускаются как `go tool -modfile=tools.mod <tool>`.

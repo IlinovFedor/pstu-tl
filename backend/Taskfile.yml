@@ -28,25 +28,30 @@ tasks:
     cmds:
       - go tool -modfile=tools.mod ogen --config ogen.yml --target internal/transport/http/api --package api --clean ../openapi/openapi.yaml
 
+  # .env из корня репозитория: задачи работают и из backend/ (task dev), и из корня (task backend:dev)
   db:
     desc: PostgreSQL для разработки в Docker (compose.yml), ждёт готовности
+    dotenv: &devenv ['{{.TASKFILE_DIR}}/../.env.local', '{{.TASKFILE_DIR}}/../.env']
     cmds:
       - docker compose up -d --wait
 
   db:down:
     desc: Остановить PostgreSQL разработки; данные остаются в volume
+    dotenv: *devenv
     cmds:
       - docker compose down
 
   db:reset:
     desc: Удалить PostgreSQL разработки вместе с данными
     prompt: Удалить базу разработки со всеми данными?
+    dotenv: *devenv
     cmds:
       - docker compose down -v
 
   dev:
     desc: Бэкенд на PostgreSQL из Docker с миграциями при старте; настройки из .env в корне
     deps: [gen, db]
+    dotenv: *devenv
     cmds:
       - go run ./cmd/server
 
