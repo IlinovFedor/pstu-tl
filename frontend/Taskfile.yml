@@ -1,0 +1,53 @@
+version: '3'
+
+tasks:
+  install:
+    desc: Установить зависимости
+    sources:
+      - package.json
+      - pnpm-lock.yaml
+    generates:
+      - node_modules/.modules.yaml
+    cmds:
+      - pnpm install --frozen-lockfile
+
+  gen:
+    desc: Сгенерировать типы API, дерево маршрутов и service worker моков
+    deps: [install]
+    sources:
+      - ../openapi/**/*.yaml
+      - src/routes/**/*
+      - package.json
+    generates:
+      - src/api/schema.d.ts
+      - src/routeTree.gen.ts
+      - public/mockServiceWorker.js
+    cmds:
+      - pnpm gen:api
+      - pnpm gen:routes
+      - pnpm gen:msw
+
+  dev:
+    desc: Dev-сервер с прокси на бэкенд (localhost:9774)
+    deps: [gen]
+    cmds:
+      - pnpm dev
+
+  dev:mock:
+    desc: Dev-сервер на моках MSW, без бэкенда
+    deps: [gen]
+    cmds:
+      - pnpm dev:mock
+
+  build:
+    desc: Собрать фронтенд
+    deps: [gen]
+    cmds:
+      - pnpm build
+
+  lint:
+    desc: Проверка типов и eslint
+    deps: [gen]
+    cmds:
+      - pnpm typecheck
+      - pnpm lint

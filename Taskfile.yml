@@ -1,0 +1,30 @@
+version: '3'
+
+includes:
+  backend:
+    taskfile: backend/Taskfile.yml
+    dir: backend
+  frontend:
+    taskfile: frontend/Taskfile.yml
+    dir: frontend
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  gen:
+    desc: Весь кодген
+    deps: [backend:gen, frontend:gen]
+
+  build:
+    desc: Собрать бэкенд и фронтенд
+    deps: [backend:build, frontend:build]
+
+  test:
+    desc: Тесты
+    deps: [backend:test]
+
+  lint:
+    desc: Линтеры бэкенда и фронтенда
+    deps: [backend:lint, frontend:lint]

@@ -8,6 +8,7 @@
     "dev:mock": "VITE_MOCK=1 vite",
     "gen:api": "openapi-typescript ../openapi/openapi.yaml -o src/api/schema.d.ts",
     "gen:routes": "tsr generate",
+    "gen:msw": "msw init public --no-save",
     "typecheck": "tsr generate && tsc -p tsconfig.json",
     "lint": "tsr generate && eslint . --max-warnings 0",
     "build": "vite build",
