@@ -5,6 +5,7 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { Button } from './Button';
 import { DialogBody, DialogFooter, ModalDialog } from './Dialog';
+import { returnFocusToGrid } from './focus';
 
 export type ConfirmOptions = {
   title: string;
@@ -37,6 +38,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     ref.current?.resolve(ok);
     ref.current = null;
     setPending(null);
+    // диалог возвращает фокус туда, откуда открыт; если того элемента уже нет (пункт меню) — в таблицу
+    returnFocusToGrid();
   };
 
   return (

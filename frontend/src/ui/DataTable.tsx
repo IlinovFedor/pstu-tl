@@ -180,12 +180,10 @@ export function DataTable<T>({
         else if (onEscape) onEscape();
         else return;
         break;
-      case 'a':
-        if (!(e.ctrlKey || e.metaKey) || !selectable) return;
-        onSelectedChange?.(new Set(ids));
-        break;
       default:
-        return;
+        // Ctrl+A по физической клавише: в русской раскладке e.key — «ф»
+        if (e.code !== 'KeyA' || !(e.ctrlKey || e.metaKey) || !selectable) return;
+        onSelectedChange?.(new Set(ids));
     }
     e.preventDefault();
     e.stopPropagation();

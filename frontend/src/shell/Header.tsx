@@ -1,12 +1,16 @@
 // Шапка 40px: название, переключатель года, вкладки года, бургер, меню пользователя.
+import { useState } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { LogOut, Menu as MenuIcon, Moon, Sun, User } from 'lucide-react';
+import { useHotkeys } from 'react-hotkeys-hook';
 import { useLogout, useMe, useYears } from '@/api/queries/common';
 import { formatYearName } from '@/lib/format';
 import { cx } from '@/lib/cx';
 import { Icon } from '@/ui/Icon';
 import { MenuButton } from '@/ui/Menu';
 import { Select } from '@/ui/fields';
+import { globalHotkey } from '@/ui/hotkeys';
+import { HotkeysHelp } from './HotkeysHelp';
 import { setTheme, useTheme } from './theme';
 import { lastYear, useCurrentYearId } from './year';
 
@@ -27,6 +31,8 @@ export function Header() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const section = pathname.match(/^\/years\/[^/]+\/([^/]+)/)?.[1];
+  const [help, setHelp] = useState(false);
+  useHotkeys('shift+slash', () => setHelp(true), globalHotkey);
 
   const switchYear = (id: string) => {
     lastYear.set(id);
@@ -36,7 +42,7 @@ export function Header() {
   };
 
   return (
-    <header className="flex h-10 shrink-0 items-stretch gap-4 border-b border-border bg-bg px-3">
+    <header data-app-header className="flex h-10 shrink-0 items-stretch gap-4 border-b border-border bg-bg px-3">
       <Link to="/" className="flex items-center text-md font-bold whitespace-nowrap hover:text-hover">
         Нагрузка кафедры
       </Link>
@@ -87,6 +93,17 @@ export function Header() {
             { id: 'catalog', label: 'Справочники', onAction: () => void navigate({ to: '/catalog' }) },
             { id: 'users', label: 'Пользователи', onAction: () => void navigate({ to: '/users' }) },
             { id: 'catalog-log', label: 'Журнал справочников', onAction: () => void navigate({ to: '/catalog-log' }) },
+            'separator',
+            {
+              id: 'hotkeys',
+              label: (
+                <>
+                  Горячие клавиши<span className="ml-auto pl-4 text-muted">?</span>
+                </>
+              ),
+              textValue: 'Горячие клавиши',
+              onAction: () => setHelp(true),
+            },
           ]}
         />
         <MenuButton
@@ -120,6 +137,7 @@ export function Header() {
           ]}
         />
       </div>
+      <HotkeysHelp isOpen={help} onClose={() => setHelp(false)} />
     </header>
   );
 }

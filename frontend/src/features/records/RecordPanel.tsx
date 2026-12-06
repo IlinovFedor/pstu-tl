@@ -35,7 +35,7 @@ export const RecordPanel = forwardRef<
     onClose: () => void;
     /** «Править план» */
     onEditPlan: () => void;
-    /** Назначен новый преподаватель: фокус уходит в таблицу, чтобы с клавиатуры перейти к следующей записи */
+    /** Выбран преподаватель (новый или вместо прежнего): фокус уходит в таблицу, чтобы с клавиатуры перейти к следующей записи */
     onAssigned?: () => void;
   }
 >(function RecordPanel({ yearId, record: r, collapsed, onToggleCollapsed, onClose, onEditPlan, onAssigned }, ref) {
@@ -75,10 +75,18 @@ export const RecordPanel = forwardRef<
     if (!id) return;
     setAdding(false);
     // новый преподаватель сразу получает остаток часов записи
-    commit((x) => ({ ...x, teachers: [...x.teachers, { teacherId: id, hours: Math.max(0, x.hours - sum(x.teachers)), isExtra: false }] })).then(
-      () => onAssigned?.(),
+    // фокус в таблицу сразу, не дожидаясь сервера: комбобокс исчезнет, а следующая ↓ не должна пропасть.
+    // Ошибку сохранения покажет индикатор панели
+    onAssigned?.();
+    commit((x) => ({ ...x, teachers: [...x.teachers, { teacherId: id, hours: Math.max(0, x.hours - sum(x.teachers)), isExtra: false }] })).catch(
       () => {},
     );
+  };
+
+  // строка назначения пересоздаётся с новым преподавателем, поэтому фокус сразу уходит в таблицу
+  const replaceTeacher = (i: number, id: string) => {
+    onAssigned?.();
+    setTeacher(i, { teacherId: id }).catch(() => {});
   };
 
   const remove = async () => {
@@ -134,7 +142,7 @@ export const RecordPanel = forwardRef<
                   items={teacherItems}
                   exclude={assigned}
                   value={t.teacherId}
-                  onChange={(id) => id && id !== t.teacherId && void setTeacher(i, { teacherId: id }).catch(() => {})}
+                  onChange={(id) => id && id !== t.teacherId && replaceTeacher(i, id)}
                 />
                 <AutoNumberField label="Часы" className="w-16" value={t.hours} onCommit={(v) => setTeacher(i, { hours: v ?? 0 })} />
                 <span className="text-sm text-muted">ч</span>

@@ -36,9 +36,11 @@ export const DisciplineDetail = forwardRef<
     onTogglePanel: () => void;
     /** Новая запись создана в другой дисциплине */
     onGoToDiscipline: (disciplineId: string, recordId: string) => void;
+    /** Esc в таблице без открытой записи и без выбора: к списку дисциплин */
+    onLeave: () => void;
   }
 >(function DisciplineDetail(
-  { yearId, disciplineId, showDeleted, recordId, onRecordChange, filter, onFilterChange, panelCollapsed, onTogglePanel, onGoToDiscipline },
+  { yearId, disciplineId, showDeleted, recordId, onRecordChange, filter, onFilterChange, panelCollapsed, onTogglePanel, onGoToDiscipline, onLeave },
   ref,
 ) {
   const q = useDisciplineRecords(yearId, disciplineId, showDeleted);
@@ -130,7 +132,7 @@ export const DisciplineDetail = forwardRef<
           activeId={recordId ?? null}
           onActiveChange={onRecordChange}
           onOpen={() => panelRef.current?.focus()}
-          onEscape={() => onRecordChange(undefined)}
+          onEscape={() => (recordId ? onRecordChange(undefined) : onLeave())}
           selected={selected}
           onSelectedChange={setSelected}
           empty={all?.length ? 'Нет записей по фильтру' : 'У дисциплины нет записей'}
