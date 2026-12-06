@@ -73,6 +73,9 @@ func (r *FileImportRepository) GetFileImportsByYear(ctx context.Context, yearID 
 	if err != nil {
 		return nil, err
 	}
+	if err := ensureYearIfEmpty(ctx, r.db, yearID, rows); err != nil {
+		return nil, err
+	}
 	return mapSlice(rows, toFileImport)
 }
 

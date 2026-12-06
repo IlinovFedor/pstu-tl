@@ -77,12 +77,10 @@ func newServices(db *repository.DB, parse usecases.ChessParser, storage usecases
 		faculties:   usecases.NewFacultyService(db, repos.Faculties),
 		departments: usecases.NewDepartmentService(db, repos.Departments),
 		years:       usecases.NewYearService(db, repos.Years),
-		users:       usecases.NewUserService(db, repos.Users, repos.Departments, repos.Records, plainHasher{}),
-		records: usecases.NewRecordService(db, repos.Years, repos.Records, repos.Users, usecases.RecordRefs{
-			Disciplines: repos.Disciplines, Groups: repos.Groups, Classrooms: repos.Classrooms,
-		}),
-		logSets: logSets,
-		imports: usecases.NewFileImportService(db, repos, logSets, storage, parse),
+		users:       usecases.NewUserService(db, repos.Users, repos.Records, plainHasher{}),
+		records:     usecases.NewRecordService(db, repos.Records, repos.Users),
+		logSets:     logSets,
+		imports:     usecases.NewFileImportService(db, repos, logSets, storage, parse),
 	}
 }
 

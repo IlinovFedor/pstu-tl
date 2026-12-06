@@ -214,6 +214,9 @@ func (r *RecordsRepository) GetRecordsByYear(ctx context.Context, yearID uuid.UU
 	if err != nil {
 		return nil, err
 	}
+	if err := ensureYearIfEmpty(ctx, r.db, yearID, rows); err != nil {
+		return nil, err
+	}
 	return withLinks(ctx, r, rows, toRecord)
 }
 

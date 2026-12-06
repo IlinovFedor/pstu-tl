@@ -24,11 +24,14 @@ type Transactor interface {
 	WithLogSet(ctx context.Context, logSet *models.LogSet, fn func(ctx context.Context) error) (*models.LogSet, error)
 }
 
-// LogStore общая часть репозиториев доменов с историей. D - Data домена. Логи пишут триггеры БД
+// LogStore общая часть репозиториев доменов с историей. D - Data домена. Логи пишут триггеры БД.
+// Запись со ссылкой на сущность, которой нет (удалённая есть), возвращает models.ErrUnknown* этой
+// сущности: ссылки проверяют внешние ключи БД, сервисы их заранее не проверяют. Так же LogSet года, которого
+// нет, - models.ErrUnknownYear
 type LogStore[D any] interface {
 	// GetLogsByLogSet логи домена в одном LogSet по возрастанию id, по одному на сущность
 	GetLogsByLogSet(ctx context.Context, logSetID uuid.UUID) ([]models.Log[D], error)
-	// GetEntityLogs история сущности по порядку LogSet
+	// GetEntityLogs история сущности по порядку LogSet; у существующей сущности есть хотя бы лог создания
 	GetEntityLogs(ctx context.Context, entityID uuid.UUID) ([]models.LogEntry[D], error)
 	// GetStates текущее состояние сущностей, удалённых тоже. Несуществующих в результате нет
 	GetStates(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]D, error)
@@ -167,6 +170,7 @@ type FileImportRepository interface {
 	GetFileImport(ctx context.Context, id uuid.UUID) (*models.FileImport, error)
 	// GetLiveFileImport живая шахматка года; models.ErrFileNotFound, если её нет
 	GetLiveFileImport(ctx context.Context, yearID uuid.UUID) (*models.FileImport, error)
+	// GetFileImportsByYear файлы года; года нет - models.ErrUnknownYear
 	GetFileImportsByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileImport, error)
 	// GetFileImportIDs id всех файлов импорта всех лет, удалённых тоже: их байты есть в FileStorage
 	GetFileImportIDs(ctx context.Context) ([]uuid.UUID, error)
@@ -183,6 +187,7 @@ type FileReportRepository interface {
 // RecordsRepository интерфейс для работы с записями (строками шахматки). Правки идут через SetStates
 type RecordsRepository interface {
 	LogStore[models.RecordData]
+	// GetRecordsByYear записи года; года нет - models.ErrUnknownYear
 	GetRecordsByYear(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.Record, error)
 	// GetRecord возвращает models.ErrUnknownRecord, если записи нет; удалённые записи возвращаются
 	GetRecord(ctx context.Context, id uuid.UUID) (*models.Record, error)

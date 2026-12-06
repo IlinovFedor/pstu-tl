@@ -12,7 +12,7 @@ import (
 )
 
 func (e *testEnv) users() *UserService {
-	return NewUserService(e.f.tx, e.f.users, e.f.departments, e.f.records, fakeHasher{})
+	return NewUserService(e.f.tx, e.f.users, e.f.records, fakeHasher{})
 }
 
 // teacherData ассистент; пустой login - сгенерировать

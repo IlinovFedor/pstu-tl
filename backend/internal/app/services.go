@@ -44,16 +44,14 @@ func NewServices(db *repository.DB, storage usecases.FileStorage, hasher usecase
 		Faculties:       usecases.NewFacultyService(db, repos.Faculties),
 		Departments:     usecases.NewDepartmentService(db, repos.Departments),
 		Buildings:       usecases.NewBuildingService(db, repos.Buildings),
-		Classrooms:      usecases.NewClassroomService(db, repos.Classrooms, repos.Buildings),
+		Classrooms:      usecases.NewClassroomService(db, repos.Classrooms),
 		Specializations: usecases.NewSpecializationService(db, repos.Specializations),
 		Disciplines:     usecases.NewDisciplineService(db, repos.Disciplines),
-		Groups:          usecases.NewGroupService(db, repos.Groups, repos.Faculties, repos.Specializations, repos.Departments),
-		Users:           usecases.NewUserService(db, repos.Users, repos.Departments, repos.Records, hasher),
+		Groups:          usecases.NewGroupService(db, repos.Groups),
+		Users:           usecases.NewUserService(db, repos.Users, repos.Records, hasher),
 		Years:           usecases.NewYearService(db, repos.Years),
-		Records: usecases.NewRecordService(db, repos.Years, repos.Records, repos.Users, usecases.RecordRefs{
-			Disciplines: repos.Disciplines, Groups: repos.Groups, Classrooms: repos.Classrooms,
-		}),
-		Imports: usecases.NewFileImportService(db, repos, logSets, storage, nil),
-		LogSets: logSets,
+		Records:         usecases.NewRecordService(db, repos.Records, repos.Users),
+		Imports:         usecases.NewFileImportService(db, repos, logSets, storage, nil),
+		LogSets:         logSets,
 	}
 }

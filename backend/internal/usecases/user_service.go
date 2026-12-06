@@ -28,15 +28,14 @@ type IssuedPassword struct {
 // не меняет никак - models.ErrBadRequest, см. checkNotSystem. Несуществующая кафедра - models.ErrUnknownDepartment;
 // удалённая кафедра подходит
 type UserService struct {
-	transactor     Transactor
-	repo           UserRepository
-	departmentRepo DepartmentRepository
-	recordsRepo    RecordsRepository
-	hasher         PasswordHasher
+	transactor  Transactor
+	repo        UserRepository
+	recordsRepo RecordsRepository
+	hasher      PasswordHasher
 }
 
-func NewUserService(transactor Transactor, repo UserRepository, departmentRepo DepartmentRepository, recordsRepo RecordsRepository, hasher PasswordHasher) *UserService {
-	return &UserService{transactor: transactor, repo: repo, departmentRepo: departmentRepo, recordsRepo: recordsRepo, hasher: hasher}
+func NewUserService(transactor Transactor, repo UserRepository, recordsRepo RecordsRepository, hasher PasswordHasher) *UserService {
+	return &UserService{transactor: transactor, repo: repo, recordsRepo: recordsRepo, hasher: hasher}
 }
 
 // GetUsers пользователи по фильтру; служебные (admin, system) только с filter.WithService
@@ -267,17 +266,9 @@ func (s *UserService) setPasswordHashes(ctx context.Context, hashes map[uuid.UUI
 	return err
 }
 
-// validate данные пользователя и существование кафедры
+// validate данные пользователя; кафедру проверяет внешний ключ (models.ErrUnknownDepartment из репозитория)
 func (s *UserService) validate(ctx context.Context, data models.UserData) error {
-	if err := data.Validate(); err != nil {
-		return err
-	}
-	if dep := data.DepartmentID(); dep != nil {
-		if _, err := s.departmentRepo.GetDepartment(ctx, *dep); err != nil {
-			return err
-		}
-	}
-	return nil
+	return data.Validate()
 }
 
 // hash пустой пароль - пустой хеш (пароля нет)

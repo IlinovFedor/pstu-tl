@@ -21,41 +21,18 @@ func inLogSet(ctx context.Context, tx Transactor, kind models.LogSetKind, yearID
 	return tx.WithLogSet(ctx, models.NewLogSet(uuid.NewV7(), uuid.Nil(), kind, yearID, nil), fn)
 }
 
-// ensureExists notFound, если сущности id нет в store; удалённая сущность есть
-func ensureExists[D any](ctx context.Context, store LogStore[D], id uuid.UUID, notFound error) error {
-	states, err := store.GetStates(ctx, []uuid.UUID{id})
-	if err != nil {
-		return err
-	}
-	if _, ok := states[id]; !ok {
-		return fmt.Errorf("%w: %v", notFound, id)
-	}
-	return nil
-}
-
-// entityHistory история сущности id по порядку LogSet; сущности нет - notFound (удалённая есть)
+// entityHistory история сущности id по порядку LogSet; сущности нет - notFound (удалённая есть).
+// Создание сущности пишет лог, поэтому пустая история значит, что сущности нет. Исключение -
+// системный пользователь из миграции, у него истории нет: 404 на неё допустим, он скрыт из списков
 func entityHistory[D any](ctx context.Context, store LogStore[D], id uuid.UUID, notFound error) ([]models.LogEntry[D], error) {
-	if err := ensureExists(ctx, store, id, notFound); err != nil {
+	logs, err := store.GetEntityLogs(ctx, id)
+	if err != nil {
 		return nil, err
 	}
-	return store.GetEntityLogs(ctx, id)
-}
-
-// ensureAllExist notFound с первым id, которого нет в store; удалённые сущности есть
-func ensureAllExist[D any](ctx context.Context, store LogStore[D], ids []uuid.UUID, notFound error) error {
-	if len(ids) == 0 {
-		return nil
+	if len(logs) == 0 {
+		return nil, fmt.Errorf("%w: %v", notFound, id)
 	}
-	states, err := store.GetStates(ctx, ids)
-	if err != nil {
-		return err
-	}
-	for _, id := range ids {
-		if _, ok := states[id]; !ok {
-			return fmt.Errorf("%w: %v", notFound, id)
-		}
-	}
-	return nil
+	return logs, nil
 }
 
 // changeState меняет одну сущность в отдельном LogSet и возвращает её новое состояние.

@@ -412,9 +412,6 @@ func (f *FileImportService) applyImportPlan(ctx context.Context, plan importPlan
 
 // GetFiles файлы года; года нет - models.ErrUnknownYear
 func (f *FileImportService) GetFiles(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileImport, error) {
-	if _, err := f.repos.Years.GetYear(ctx, yearID); err != nil {
-		return nil, err
-	}
 	return f.repos.Files.GetFileImportsByYear(ctx, yearID, showDeleted)
 }
 

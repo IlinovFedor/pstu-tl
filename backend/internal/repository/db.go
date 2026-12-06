@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -82,7 +83,7 @@ func (d *DB) WithLogSet(ctx context.Context, logSet *models.LogSet, fn func(ctx 
 			YearID:          stored.YearID(),
 			RevertsLogSetID: stored.RevertsLogSetID(),
 		}); err != nil {
-			return fmt.Errorf("insert log set: %w", err)
+			return fmt.Errorf("insert log set: %w", mapErr(err))
 		}
 		prev := st.logSetID
 		if err := setLogSetID(ctx, st, stored.ID().String()); err != nil {
@@ -162,12 +163,40 @@ func (d *DB) inTx(ctx context.Context, fn func(ctx context.Context, st *txState)
 	return nil
 }
 
-// mapErr переводит нарушение уникальности в ошибку домена: login пользователя - ErrDuplicateLogin, вторая
-// живая шахматка года - ErrLiveFileExists, остальные уникальные ключи - ErrDuplicateName.
+// fkErrors ошибки домена на нарушение внешних ключей, которые ссылаются на сущности из запроса.
+// Внешних ключей, которые ставит сам сервер (актор и откат LogSet, связки записи с ней самой), здесь нет:
+// их нарушение - внутренняя ошибка
+var fkErrors = map[string]error{
+	"log_set_year_id_fkey":           models.ErrUnknownYear,
+	"record_year_id_fkey":            models.ErrUnknownYear,
+	"file_import_year_id_fkey":       models.ErrUnknownYear,
+	"classroom_building_id_fkey":     models.ErrUnknownBuilding,
+	"group_specialization_id_fkey":   models.ErrUnknownSpecialization,
+	"group_faculty_id_fkey":          models.ErrUnknownFaculty,
+	"group_department_id_fkey":       models.ErrUnknownDepartment,
+	"users_department_id_fkey":       models.ErrUnknownDepartment,
+	"record_discipline_id_fkey":      models.ErrUnknownDiscipline,
+	"record_classroom_id_fkey":       models.ErrUnknownClassroom,
+	"record_group_group_id_fkey":     models.ErrUnknownGroup,
+	"record_teacher_teacher_id_fkey": models.ErrTeacherNotFound,
+}
+
+// mapErr переводит нарушения ограничений в ошибки домена. Уникальность: login пользователя -
+// ErrDuplicateLogin, вторая живая шахматка года - ErrLiveFileExists, остальные уникальные ключи -
+// ErrDuplicateName. Внешний ключ - ошибка из fkErrors (ссылка на сущность, которой нет; удалённая есть).
 // Прочие ошибки возвращаются как есть
 func mapErr(err error) error {
 	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
+	if !errors.As(err, &pgErr) {
+		return err
+	}
+	if pgErr.Code == "23503" {
+		if domainErr, ok := fkErrors[pgErr.ConstraintName]; ok {
+			return fmt.Errorf("%w: %s", domainErr, pgErr.Detail)
+		}
+		return err
+	}
+	if pgErr.Code != "23505" {
 		return err
 	}
 	switch pgErr.ConstraintName {
@@ -177,6 +206,22 @@ func mapErr(err error) error {
 		return fmt.Errorf("%w: %s", models.ErrLiveFileExists, pgErr.Detail)
 	}
 	return fmt.Errorf("%w: %s: %s", models.ErrDuplicateName, pgErr.TableName, pgErr.Detail)
+}
+
+// ensureYearIfEmpty выборка года пуста: года нет - models.ErrUnknownYear. Пустой год - не ошибка, поэтому
+// год проверяется отдельным запросом и только тогда, когда выборка ничего не вернула
+func ensureYearIfEmpty[T any](ctx context.Context, d *DB, yearID uuid.UUID, rows []T) error {
+	if len(rows) > 0 {
+		return nil
+	}
+	exists, err := d.q(ctx).YearExists(ctx, yearID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return fmt.Errorf("%w: %v", models.ErrUnknownYear, yearID)
+	}
+	return nil
 }
 
 // notFound переводит pgx.ErrNoRows в ошибку домена

@@ -10,13 +10,12 @@ import (
 // ClassroomService CRUD аудиторий. Каждый вызов, который пишет, - один LogSet без года; откат через LogSetService.
 // Несуществующий корпус - models.ErrUnknownBuilding; удалённый корпус подходит
 type ClassroomService struct {
-	transactor   Transactor
-	repo         ClassroomRepository
-	buildingRepo BuildingRepository
+	transactor Transactor
+	repo       ClassroomRepository
 }
 
-func NewClassroomService(transactor Transactor, repo ClassroomRepository, buildingRepo BuildingRepository) *ClassroomService {
-	return &ClassroomService{transactor: transactor, repo: repo, buildingRepo: buildingRepo}
+func NewClassroomService(transactor Transactor, repo ClassroomRepository) *ClassroomService {
+	return &ClassroomService{transactor: transactor, repo: repo}
 }
 
 func (s *ClassroomService) GetClassrooms(ctx context.Context, showDeleted bool) ([]models.Classroom, error) {
@@ -30,9 +29,6 @@ func (s *ClassroomService) GetClassroom(ctx context.Context, id uuid.UUID) (*mod
 func (s *ClassroomService) CreateClassroom(ctx context.Context, name string, buildingID uuid.UUID) (*models.Classroom, error) {
 	item := models.NewClassroom(uuid.NewV7(), models.NewClassroomData(name, buildingID, nil))
 	_, err := inLogSet(ctx, s.transactor, models.LogSetKindCreate, nil, func(ctx context.Context) error {
-		if _, err := s.buildingRepo.GetBuilding(ctx, buildingID); err != nil {
-			return err
-		}
 		return s.repo.InsertClassroom(ctx, item)
 	})
 	if err != nil {
@@ -43,9 +39,6 @@ func (s *ClassroomService) CreateClassroom(ctx context.Context, name string, bui
 
 // UpdateClassroom меняет имя и корпус; удалённая аудитория остаётся удалённой
 func (s *ClassroomService) UpdateClassroom(ctx context.Context, id uuid.UUID, name string, buildingID uuid.UUID) (*models.Classroom, error) {
-	if _, err := s.buildingRepo.GetBuilding(ctx, buildingID); err != nil {
-		return nil, err
-	}
 	data, err := changeState(ctx, s.transactor, s.repo, models.LogSetKindUpdate, nil, id, models.ErrUnknownClassroom,
 		func(d models.ClassroomData) (models.ClassroomData, error) {
 			d.SetName(name)
