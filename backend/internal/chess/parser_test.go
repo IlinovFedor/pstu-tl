@@ -76,9 +76,6 @@ func TestParse_Catalogs(t *testing.T) {
 	file, err := newBook(t).parse(Options{})
 	must(t, err)
 
-	if file.Department != "ТЕСТ" {
-		t.Fatalf("department: %q", file.Department)
-	}
 	buildings := []Building{
 		{Name: "гл.", Classrooms: []string{"101", "102"}},
 		{Name: "к.А (ЭТФ)", Classrooms: []string{"05", "317-б"}},
@@ -86,20 +83,14 @@ func TestParse_Catalogs(t *testing.T) {
 	if !reflect.DeepEqual(file.Buildings, buildings) {
 		t.Fatalf("buildings: %+v", file.Buildings)
 	}
-	// все кафедры, декан тоже, без вакансий
+	// преподаватели из заголовков обоих листов, вакансии пропущены, один преподаватель на двух листах - один
 	teachers := []Teacher{
-		{"АТ", "Иванов И. И.", models.UserRoleAssistant},
-		{"АТ", "Петров П. П.", models.UserRoleDean},
-		{"ТЕСТ", "Сидоров С. С.", models.UserRoleAssociateProfessor},
-		{"ТЕСТ", "Кузнецов К. К.", models.UserRoleDepartmentHead},
-		{"ТЕСТ", "Смирнов А. Б.", models.UserRoleSeniorLecturer},
+		{"Сидоров С. С.", models.UserRoleAssociateProfessor},
+		{"Кузнецов К. К.", models.UserRoleDepartmentHead},
+		{"Смирнов А. Б.", models.UserRoleSeniorLecturer},
 	}
 	if !reflect.DeepEqual(file.Teachers, teachers) {
 		t.Fatalf("teachers: %+v", file.Teachers)
-	}
-	// кафедра с одними вакансиями тоже
-	if want := []string{"АТ", "ТЕСТ", "ПУСТ"}; !reflect.DeepEqual(file.Departments, want) {
-		t.Fatalf("departments: %+v", file.Departments)
 	}
 
 	// справочники строк в порядке появления, без повторов
@@ -124,16 +115,14 @@ func TestParse_Catalogs(t *testing.T) {
 }
 
 // TestParse_CatalogSpelling имена в написании файла: точные повторы убираются, варианты регистра остаются
-// для БД, ссылки строк берут написание листов-справочников
+// для БД, ссылки строк берут написание КорпусMap
 func TestParse_CatalogSpelling(t *testing.T) {
 	b := newBook(t)
-	// повторы в справочниках: та же строка корпуса, тот же преподаватель, та же кафедра
+	// повтор в справочнике: та же строка корпуса
 	b.Row(sheetBuildings, 3, "A", "гл.", "Корпус1", "102", "103")
-	b.Row(sheetDepartments, 4, "A", "ТЕСТ", "Кафедра2", "Доц. Сидоров С. С.")
-	// ссылки строки в другом регистре, кафедра файла тоже
+	// ссылки строки в другом регистре
 	b.Set(autumn, "I12", "ГЛ.")
 	b.Set(autumn, "J12", "103")
-	b.Set(spring, "A3", `Кафедра: Кафедра "Тестовая" (тест)`)
 	// та же дисциплина в другом регистре и с лишними пробелами
 	b.Set(spring, "A12", "  информатика ")
 	b.Set(spring, "B12", "этф   РИС -21-1бз")
@@ -143,14 +132,8 @@ func TestParse_CatalogSpelling(t *testing.T) {
 	if want := []string{"101", "102", "103"}; len(file.Buildings) != 2 || !reflect.DeepEqual(file.Buildings[0].Classrooms, want) {
 		t.Fatalf("buildings: %+v", file.Buildings)
 	}
-	if len(file.Teachers) != 5 {
+	if len(file.Teachers) != 3 {
 		t.Fatalf("teachers: %+v", file.Teachers)
-	}
-	if want := []string{"АТ", "ТЕСТ", "ПУСТ"}; !reflect.DeepEqual(file.Departments, want) {
-		t.Fatalf("departments: %+v", file.Departments)
-	}
-	if file.Department != "ТЕСТ" {
-		t.Fatalf("department: %q", file.Department)
 	}
 	if r := file.Rows[0]; r.Building != "гл." || r.Classroom != "103" {
 		t.Fatalf("classroom: %q %q", r.Building, r.Classroom)
@@ -185,10 +168,10 @@ func TestParse_TeacherHours(t *testing.T) {
 		}
 	}
 
-	// без флага колонки преподавателей не читаются вовсе: мусор в них не ошибка
+	// без флага часы не читаются: мусор в них не ошибка
 	b := withHours(t)
 	b.Set(autumn, "R14", "мусор")
-	b.Set(autumn, "W1", "Доц. Незнакомов Н. Н.")
+	b.Set(autumn, "W14", "мусор")
 	off, err := b.parse(Options{})
 	must(t, err)
 	for _, r := range off.Rows {
@@ -225,12 +208,14 @@ func TestParse_CellErrors(t *testing.T) {
 		{"classroom of other building", Options{}, func(b *book) { b.Set(autumn, "J12", "05") }, ErrUnknownClassroom, autumn, "J12"},
 		{"building without classroom", Options{}, func(b *book) { b.Set(autumn, "J12", "") }, ErrIncompleteClassroom, autumn, "J12"},
 		{"classroom without building", Options{}, func(b *book) { b.Set(autumn, "I12", "") }, ErrIncompleteClassroom, autumn, "I12"},
-		{"unexpected job", Options{}, func(b *book) { b.Set(sheetDepartments, "D1", "Лаборант Х. Х.") }, ErrUnexpectedJob, sheetDepartments, "D1"},
-		{"unknown department", Options{}, func(b *book) { b.Set(spring, "A3", "Кафедра: (ЧУЖАЯ)") }, ErrUnknownDepartment, spring, "A3"},
+		{"unknown job prefix", Options{}, func(b *book) { b.Set(autumn, "U1", "Лаборант Х. Х.") }, ErrUnexpectedJob, autumn, "U1"},
+		{"job without name", Options{}, func(b *book) { b.Set(spring, "U1", "Доц.") }, ErrUnexpectedJob, spring, "U1"},
+		{"name without job", Options{}, func(b *book) { b.Set(spring, "U1", "Смирнов А. Б.") }, ErrUnexpectedJob, spring, "U1"},
+		{"conflicting job", Options{}, func(b *book) { b.Set(spring, "U1", "Доц. Смирнов А. Б.") }, ErrConflictingJob, spring, "U1"},
+		{"conflicting job, other case", Options{}, func(b *book) { b.Set(spring, "R1", "Проф. СИДОРОВ С. С.") }, ErrConflictingJob, spring, "R1"},
 		{"missing column", Options{}, func(b *book) { b.Set(spring, "L6", "") }, ErrMissingColumn, spring, "A6"},
-		{"unknown teacher", Options{TeacherHours: true}, func(b *book) { b.Set(autumn, "U1", "Доц. Незнакомов Н. Н.") }, ErrUnknownTeacher, autumn, "U1"},
-		{"teacher of other department", Options{TeacherHours: true}, func(b *book) { b.Set(autumn, "U1", "Асс. Иванов И. И.") }, ErrUnknownTeacher, autumn, "U1"},
-		{"duplicate teacher", Options{TeacherHours: true}, func(b *book) { b.Set(autumn, "W1", "Доц. Сидоров С. С.") }, ErrDuplicateTeacherColumn, autumn, "W1"},
+		{"duplicate teacher", Options{}, func(b *book) { b.Set(autumn, "W1", "Доц. Сидоров С. С.") }, ErrDuplicateTeacherColumn, autumn, "W1"},
+		{"duplicate teacher, other case", Options{}, func(b *book) { b.Set(autumn, "W1", "Доц. сидоров с. с.") }, ErrDuplicateTeacherColumn, autumn, "W1"},
 		{"hours without teacher", Options{TeacherHours: true}, func(b *book) { b.Set(autumn, "W14", 4) }, ErrUnknownTeacher, autumn, "W14"},
 		{"fractional teacher hours", Options{TeacherHours: true}, func(b *book) { b.Set(autumn, "R14", 0.5) }, ErrUnparsableNumber, autumn, "R14"},
 	}
@@ -310,7 +295,7 @@ func TestParse_Hash(t *testing.T) {
 	// справочники в хеш не входят
 	catalogs := newBook(t)
 	catalogs.Row(sheetBuildings, 3, "A", "нов.", "Корпус3", "1")
-	catalogs.Row(sheetDepartments, 4, "A", "НОВ", "Кафедра4", "Асс. Новиков Н. Н.")
+	catalogs.Row(chesstest.SheetDepartments, 4, "A", "НОВ", "Кафедра4", "Асс. Новиков Н. Н.")
 	got, err = catalogs.parse(Options{})
 	must(t, err)
 	if got.Hash != base.Hash {
@@ -342,8 +327,8 @@ func TestParse_RealFiles(t *testing.T) {
 		}
 		file, err := Parse(data, Options{TeacherHours: true})
 		must(t, err)
-		if file.Department != "ИТАС" || len(file.Buildings) != 17 || len(file.Rows) != 2327 {
-			t.Fatalf("%s: department %q, buildings %d, rows %d", tc.path, file.Department, len(file.Buildings), len(file.Rows))
+		if len(file.Buildings) != 17 || len(file.Rows) != 2327 {
+			t.Fatalf("%s: buildings %d, rows %d", tc.path, len(file.Buildings), len(file.Rows))
 		}
 		hours := 0
 		for _, r := range file.Rows {
@@ -353,6 +338,63 @@ func TestParse_RealFiles(t *testing.T) {
 		}
 		if (hours > 0) != tc.withHours {
 			t.Fatalf("%s: teacher hours %d", tc.path, hours)
+		}
+	}
+}
+
+// TestParse_TeachersFromHeaders заголовки читаются без Options.TeacherHours, имена сравниваются без учёта
+// регистра и ё/е, одинаковое имя на двух листах - один преподаватель
+func TestParse_TeachersFromHeaders(t *testing.T) {
+	b := newBook(t)
+	b.Row(autumn, 1, "W", "Асс. Фёдоров Ф. Ф.", "Декан Петров  П. П.", "Проф. Орлов О. О.")
+	b.Row(spring, 1, "R", "доц. СИДОРОВ С. С.", "", "", "", "", "Асс. Федоров Ф. Ф.")
+	b.Set(spring, "X1", "Декан Петров П. П.")
+	file, err := b.parse(Options{})
+	must(t, err)
+	want := []Teacher{
+		{"Сидоров С. С.", models.UserRoleAssociateProfessor},
+		{"Кузнецов К. К.", models.UserRoleDepartmentHead},
+		{"Смирнов А. Б.", models.UserRoleSeniorLecturer},
+		{"Фёдоров Ф. Ф.", models.UserRoleAssistant},
+		{"Петров П. П.", models.UserRoleDean},
+		{"Орлов О. О.", models.UserRoleProfessor},
+	}
+	if !reflect.DeepEqual(file.Teachers, want) {
+		t.Fatalf("teachers: %+v", file.Teachers)
+	}
+}
+
+// TestParse_VacancyColumns вакансии не попадают в File.Teachers; пустой заголовок без формулы вакансий
+// остаётся колонкой без имени
+func TestParse_VacancyColumns(t *testing.T) {
+	b := newBook(t)
+	b.Set(autumn, "W1", "Вакансия 7")
+	file, err := b.parse(Options{TeacherHours: true})
+	must(t, err)
+	if len(file.Teachers) != 3 {
+		t.Fatalf("teachers: %+v", file.Teachers)
+	}
+
+	b = newBook(t)
+	b.Set(autumn, "X14", 3) // X1 пуст и без формулы
+	if _, err := b.parse(Options{TeacherHours: true}); !errors.Is(err, ErrUnknownTeacher) {
+		t.Fatalf("hours in nameless column: %v", err)
+	}
+	b = newBook(t)
+	b.Set(autumn, "V14", 3) // V1 - формула на лист «Вакансии»
+	if _, err := b.parse(Options{TeacherHours: true}); err != nil {
+		t.Fatalf("hours in vacancy column: %v", err)
+	}
+}
+
+// TestParse_HashValues хеш книги chesstest зафиксирован: он не должен меняться при правках разбора
+func TestParse_HashValues(t *testing.T) {
+	const want = "0d13891950e201bd2b4c7860c1fadfd21ccaf8a686684a860aa52a770d724659"
+	for _, opts := range []Options{{}, {TeacherHours: true}} {
+		file, err := newBook(t).parse(opts)
+		must(t, err)
+		if file.Hash != want {
+			t.Fatalf("hash %+v: %s", opts, file.Hash)
 		}
 	}
 }

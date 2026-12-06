@@ -18,10 +18,9 @@ import (
 )
 
 const (
-	sheetBuildings   = "КорпусMap"
-	sheetDepartments = "КафедраMap"
-	vacancyPrefix    = "вакансия"
-	vacancySheetRef  = "вакансии!"
+	sheetBuildings  = "КорпусMap"
+	vacancyPrefix   = "вакансия"
+	vacancySheetRef = "вакансии!"
 )
 
 // termSheets листы семестров
@@ -36,8 +35,6 @@ var termSheets = []struct {
 var (
 	// regexGroup группа `ЭТФ   РИС -21-1,2бз`: факультет, специальность, год, номера, тип
 	regexGroup = regexp.MustCompile(`^([А-ЯЁа-яё]+)\s+([А-ЯЁа-яё\d]+)\s*-(\d\d)-(\d+(?:,\d+)*)([А-ЯЁа-яё]+)$`)
-	// regexDepartment короткое имя кафедры в скобках в конце строки `Кафедра: ... (ИТАС)`
-	regexDepartment = regexp.MustCompile(`\(([^()]+)\)\s*$`)
 )
 
 // recordTypes вид занятий по тексту колонки «Виды занятий» в нижнем регистре
@@ -141,7 +138,7 @@ func cell(rows [][]string, r, c int) string {
 	return rows[r][c]
 }
 
-// teacherColumn колонка преподавателя кафедры файла. Пустое name - колонка без имени в шапке: ненулевые
+// teacherColumn колонка преподавателя. Пустое name - колонка без имени в шапке: ненулевые
 // часы в ней ошибка
 type teacherColumn struct {
 	col  int
@@ -167,10 +164,9 @@ type parser struct {
 	opts Options
 	errs *ParseError
 
-	buildings   map[string]map[string]classroomRef // norm корпуса - norm аудитории - написание КорпусMap
-	departments map[string]string                  // norm кафедры - первое написание КафедраMap
-	teachers    map[string]map[string]string       // norm кафедры - norm заголовка «Доц. Архипов А. В.» - Teacher.Name
-	file        File
+	buildings map[string]map[string]classroomRef // norm корпуса - norm аудитории - написание КорпусMap
+	teachers  map[string]int                     // norm имени преподавателя - индекс в file.Teachers
+	file      File
 }
 
 // Parse разбирает шахматку (.xlsm/.xlsx). Ошибки ячеек копятся в *ParseError; отсутствие листа или шапки
@@ -182,7 +178,7 @@ func Parse(data []byte, opts Options) (*File, error) {
 	}
 	defer f.Close()
 
-	p := &parser{f: f, opts: opts, errs: NewParseError(nil)}
+	p := &parser{f: f, opts: opts, errs: NewParseError(nil), teachers: map[string]int{}}
 	if err := p.parse(); err != nil {
 		return nil, err
 	}
@@ -215,9 +211,6 @@ func (p *parser) rows(sheet string) ([][]string, error) {
 
 func (p *parser) parse() error {
 	if err := p.parseBuildings(); err != nil {
-		return err
-	}
-	if err := p.parseDepartments(); err != nil {
 		return err
 	}
 	for _, s := range termSheets {
@@ -270,49 +263,9 @@ func (p *parser) parseBuildings() error {
 	return nil
 }
 
-// parseDepartments КафедраMap: A - кафедра, B - имя диапазона Excel, дальше «Должность Фамилия И. О.».
-// Кафедры берутся все, и с одними вакансиями тоже; точные повторы кафедр и преподавателей убираются
-func (p *parser) parseDepartments() error {
-	rows, err := p.rows(sheetDepartments)
-	if err != nil {
-		return err
-	}
-	p.departments = map[string]string{}
-	p.teachers = map[string]map[string]string{}
-	seenDepartments := map[string]bool{}
-	seenTeachers := map[[2]string]bool{}
-	for r := range rows {
-		dep := collapse(cell(rows, r, 0))
-		if dep == "" {
-			continue
-		}
-		p.file.Departments = appendNew(p.file.Departments, seenDepartments, dep)
-		if _, ok := p.departments[norm(dep)]; !ok {
-			p.departments[norm(dep)] = dep
-		}
-		byHeader := p.teachers[norm(dep)]
-		if byHeader == nil {
-			byHeader = map[string]string{}
-			p.teachers[norm(dep)] = byHeader
-		}
-		for c := 2; c < len(rows[r]); c++ {
-			value := collapse(rows[r][c])
-			if value == "" || strings.HasPrefix(norm(value), vacancyPrefix) {
-				continue
-			}
-			name, job, ok := parseTeacher(value)
-			if !ok {
-				p.fail(ErrUnexpectedJob, sheetDepartments, r, c, value)
-				continue
-			}
-			byHeader[norm(value)] = name
-			if key := [2]string{dep, name}; !seenTeachers[key] {
-				seenTeachers[key] = true
-				p.file.Teachers = append(p.file.Teachers, Teacher{Department: dep, Name: name, Job: job})
-			}
-		}
-	}
-	return nil
+// teacherKey ключ сравнения имён преподавателей: без учёта регистра, пробелов и ё/е
+func teacherKey(name string) string {
+	return strings.ReplaceAll(norm(name), "ё", "е")
 }
 
 // parseTeacher «Доц. Архипов А. В.» - «Архипов А. В.», доцент
@@ -346,7 +299,7 @@ func (p *parser) parseTermSheet(sheet string, term models.Term) error {
 	return nil
 }
 
-// parseLayout шапка листа, кафедра файла и колонки преподавателей. false - шапки нет
+// parseLayout шапка листа и колонки преподавателей. false - шапки нет
 func (p *parser) parseLayout(sheet string, rows [][]string) (sheetLayout, bool) {
 	l := sheetLayout{header: -1, cols: map[string]int{}}
 	for r := range rows {
@@ -389,47 +342,20 @@ func (p *parser) parseLayout(sheet string, rows [][]string) (sheetLayout, bool) 
 		return l, true // без колонок строки не разобрать; ошибки уже есть
 	}
 
-	p.parseDepartment(sheet, rows, l.header)
-	if p.opts.TeacherHours {
-		l.teachers = p.teacherColumns(sheet, rows, last+1)
+	if cols := p.teacherColumns(sheet, rows, last+1); p.opts.TeacherHours {
+		l.teachers = cols
 	}
 	return l, true
 }
 
-// parseDepartment кафедра файла из строки `Кафедра: Кафедра "..." (ИТАС)` над шапкой; на всех листах одна.
-// Написание берётся из КафедраMap
-func (p *parser) parseDepartment(sheet string, rows [][]string, header int) {
-	for r := 0; r < header; r++ {
-		value := collapse(cell(rows, r, 0))
-		if !strings.HasPrefix(norm(value), "кафедра:") {
-			continue
-		}
-		m := regexDepartment.FindStringSubmatch(value)
-		var dep string
-		if m != nil {
-			dep = p.departments[norm(m[1])]
-		}
-		switch {
-		case dep == "":
-			p.fail(ErrUnknownDepartment, sheet, r, 0, value)
-		case p.file.Department == "":
-			p.file.Department = dep
-		case p.file.Department != dep:
-			p.fail(ErrUnknownDepartment, sheet, r, 0, value)
-		}
-		return
-	}
-	p.fail(ErrUnknownDepartment, sheet, 0, 0, "")
-}
-
-// teacherColumns колонки преподавателей от from: имена в первой строке листа. Вакансии пропускаются,
-// в том числе с пустым заголовком-формулой на лист «Вакансии» без сохранённого значения
+// teacherColumns колонки преподавателей от from: заголовки «Доц. Архипов А. В.» в первой строке листа.
+// Преподаватели попадают в File.Teachers по первому появлению. Вакансии пропускаются, в том числе с пустым
+// заголовком-формулой на лист «Вакансии» без сохранённого значения
 func (p *parser) teacherColumns(sheet string, rows [][]string, from int) []teacherColumn {
 	width := 0
 	for _, row := range rows {
 		width = max(width, len(row))
 	}
-	byHeader := p.teachers[norm(p.file.Department)]
 	var res []teacherColumn
 	seen := map[string]bool{}
 	for c := from; c < width; c++ {
@@ -444,16 +370,28 @@ func (p *parser) teacherColumns(sheet string, rows [][]string, from int) []teach
 		if strings.HasPrefix(norm(value), vacancyPrefix) {
 			continue
 		}
-		name, ok := byHeader[norm(value)]
-		switch {
-		case !ok:
-			p.fail(ErrUnknownTeacher, sheet, 0, c, value)
-		case seen[name]:
-			p.fail(ErrDuplicateTeacherColumn, sheet, 0, c, value)
-		default:
-			seen[name] = true
-			res = append(res, teacherColumn{col: c, name: name})
+		name, job, ok := parseTeacher(value)
+		if !ok {
+			p.fail(ErrUnexpectedJob, sheet, 0, c, value)
+			continue
 		}
+		key := teacherKey(name)
+		idx, known := p.teachers[key]
+		switch {
+		case !known:
+			idx = len(p.file.Teachers)
+			p.teachers[key] = idx
+			p.file.Teachers = append(p.file.Teachers, Teacher{Name: name, Job: job})
+		case p.file.Teachers[idx].Job != job:
+			p.fail(ErrConflictingJob, sheet, 0, c, value)
+			continue
+		}
+		if seen[key] {
+			p.fail(ErrDuplicateTeacherColumn, sheet, 0, c, value)
+			continue
+		}
+		seen[key] = true
+		res = append(res, teacherColumn{col: c, name: p.file.Teachers[idx].Name})
 	}
 	return res
 }
