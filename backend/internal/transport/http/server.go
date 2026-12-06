@@ -41,11 +41,11 @@ func NewServer(s Services) (http.Handler, error) {
 		api.WithPathPrefix(PathPrefix),
 		api.WithErrorHandler(handleError),
 		api.WithNotFound(func(w http.ResponseWriter, r *http.Request) {
-			writeError(w, http.StatusNotFound, api.ErrorCodeCodeBadRequest, "unknown path "+r.URL.Path)
+			writeError(w, http.StatusNotFound, api.ErrorCodeBadRequest, "unknown path "+r.URL.Path)
 		}),
 		api.WithMethodNotAllowed(func(w http.ResponseWriter, r *http.Request, allowed string) {
 			w.Header().Set("Allow", allowed)
-			writeError(w, http.StatusMethodNotAllowed, api.ErrorCodeCodeBadRequest, "method "+r.Method+" is not allowed")
+			writeError(w, http.StatusMethodNotAllowed, api.ErrorCodeBadRequest, "method "+r.Method+" is not allowed")
 		}),
 	)
 	if err != nil {

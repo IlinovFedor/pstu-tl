@@ -1,42 +1,42 @@
 description: |
   Код ошибки. Соответствует ошибкам `models`:
-  - `codeBadRequest` - ErrBadRequest (в том числе повторное удаление, восстановление неудалённого, неверный тип группы);
-  - `codeUnauthorized`, `codeForbidden` - ErrUnauthorized, ErrForbidden;
-  - `codeUnknownYear`, `codeTeacherNotFound`, `codeUnknownGroup`, `codeUnknownDiscipline`, `codeUnknownFaculty`, `codeUnknownSpecialization`, `codeUnknownDepartment`, `codeUnknownBuilding`, `codeUnknownClassroom`, `codeUnknownUser`, `codeFileNotFound`, `codeUnknownRecord`, `codeUnknownLogSet` - сущность не найдена (ErrUnknown*, ErrTeacherNotFound, ErrFileNotFound). `codeTeacherNotFound` - пользователя нет или он не преподаватель (роль не должность);
-  - `codeCannotRevert` - ErrCannotRevert;
-  - `codeDuplicateFileName`, `codeDuplicateFileData` - ErrDuplicateFileName, ErrDuplicateFileData;
-  - `codeInvalidFileData` - ErrInvalidFileData (файл не читается как шахматка, в нём нет строк или есть ошибки ячеек);
-  - `codeLiveFileExists` - ErrLiveFileExists: в году уже есть живая шахматка, новую загружают или старую восстанавливают после её удаления;
-  - `codeDuplicateLogin` - ErrDuplicateLogin (логин занят, в том числе удалённым пользователем);
-  - `codeDuplicateName` - ErrDuplicateName (409): имя или ключ справочника занят, в том числе удалённой сущностью: имя справочника, аудитория в корпусе, ключ группы, пара (кафедра, имя) пользователя;
-  - `codeTeacherHasHours` - ErrTeacherHasHours: у пользователя есть часы в записях (в том числе удалённых), а операция сделала бы его не преподавателем (смена роли, откат);
-  - `codeNotImplemented` - ручка ещё не реализована (501);
-  - `codeInternal` - внутренняя ошибка сервера (500), подробности только в логах сервера
+  - `badRequest` - ErrBadRequest (в том числе повторное удаление, восстановление неудалённого, неверный тип группы);
+  - `unauthorized`, `forbidden` - ErrUnauthorized, ErrForbidden;
+  - `unknownYear`, `teacherNotFound`, `unknownGroup`, `unknownDiscipline`, `unknownFaculty`, `unknownSpecialization`, `unknownDepartment`, `unknownBuilding`, `unknownClassroom`, `unknownUser`, `fileNotFound`, `unknownRecord`, `unknownLogSet` - сущность не найдена (ErrUnknown*, ErrTeacherNotFound, ErrFileNotFound). `teacherNotFound` - пользователя нет или он не преподаватель (роль не должность);
+  - `cannotRevert` - ErrCannotRevert;
+  - `duplicateFileName`, `duplicateFileData` - ErrDuplicateFileName, ErrDuplicateFileData;
+  - `invalidFileData` - ErrInvalidFileData (файл не читается как шахматка, в нём нет строк или есть ошибки ячеек);
+  - `liveFileExists` - ErrLiveFileExists: в году уже есть живая шахматка, новую загружают или старую восстанавливают после её удаления;
+  - `duplicateLogin` - ErrDuplicateLogin (логин занят, в том числе удалённым пользователем);
+  - `duplicateName` - ErrDuplicateName (409): имя или ключ справочника занят, в том числе удалённой сущностью: имя справочника, аудитория в корпусе, ключ группы, пара (кафедра, имя) пользователя;
+  - `teacherHasHours` - ErrTeacherHasHours: у пользователя есть часы в записях (в том числе удалённых), а операция сделала бы его не преподавателем (смена роли, откат);
+  - `notImplemented` - ручка ещё не реализована (501);
+  - `internal` - внутренняя ошибка сервера (500), подробности только в логах сервера
 type: string
 enum:
-  - codeBadRequest
-  - codeUnauthorized
-  - codeForbidden
-  - codeUnknownYear
-  - codeTeacherNotFound
-  - codeUnknownGroup
-  - codeUnknownDiscipline
-  - codeUnknownFaculty
-  - codeUnknownSpecialization
-  - codeUnknownDepartment
-  - codeUnknownBuilding
-  - codeUnknownClassroom
-  - codeUnknownUser
-  - codeFileNotFound
-  - codeUnknownRecord
-  - codeUnknownLogSet
-  - codeCannotRevert
-  - codeDuplicateFileName
-  - codeDuplicateFileData
-  - codeInvalidFileData
-  - codeLiveFileExists
-  - codeDuplicateLogin
-  - codeDuplicateName
-  - codeTeacherHasHours
-  - codeNotImplemented
-  - codeInternal
+  - badRequest
+  - unauthorized
+  - forbidden
+  - unknownYear
+  - teacherNotFound
+  - unknownGroup
+  - unknownDiscipline
+  - unknownFaculty
+  - unknownSpecialization
+  - unknownDepartment
+  - unknownBuilding
+  - unknownClassroom
+  - unknownUser
+  - fileNotFound
+  - unknownRecord
+  - unknownLogSet
+  - cannotRevert
+  - duplicateFileName
+  - duplicateFileData
+  - invalidFileData
+  - liveFileExists
+  - duplicateLogin
+  - duplicateName
+  - teacherHasHours
+  - notImplemented
+  - internal

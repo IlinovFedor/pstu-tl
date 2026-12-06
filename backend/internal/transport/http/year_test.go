@@ -48,7 +48,7 @@ func TestYears(t *testing.T) {
 	if same.ID == created.ID || same.Name != 2025 {
 		t.Fatalf("same name: %+v", same)
 	}
-	c.do(http.MethodPost, "/years", map[string]any{"name": 2026}).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodPost, "/years", map[string]any{"name": 2026}).expectError(t, http.StatusBadRequest, "badRequest")
 
 	var updated year
 	c.do(http.MethodPut, "/years/"+created.ID, map[string]any{
@@ -60,7 +60,7 @@ func TestYears(t *testing.T) {
 	}
 
 	c.do(http.MethodDelete, "/years/"+created.ID, nil).expect(t, http.StatusNoContent, nil)
-	c.do(http.MethodDelete, "/years/"+created.ID, nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodDelete, "/years/"+created.ID, nil).expectError(t, http.StatusBadRequest, "badRequest")
 	var list []year
 	c.do(http.MethodGet, "/years", nil).expect(t, http.StatusOK, &list)
 	if len(list) != 1 || list[0].ID != same.ID {
@@ -103,11 +103,11 @@ func TestYears(t *testing.T) {
 	}
 
 	const unknown = "/years/01900000-0000-7000-8000-000000000000"
-	c.do(http.MethodGet, unknown, nil).expectError(t, http.StatusNotFound, "codeUnknownYear")
+	c.do(http.MethodGet, unknown, nil).expectError(t, http.StatusNotFound, "unknownYear")
 	c.do(http.MethodPut, unknown, map[string]any{
 		"wageNormalHours": 1, "extHourlyWageTier1": 1, "extHourlyWageTier2": 1, "extHourlyWageTier3": 1, "wageTolerance": 1,
-	}).expectError(t, http.StatusNotFound, "codeUnknownYear")
-	c.do(http.MethodDelete, unknown, nil).expectError(t, http.StatusNotFound, "codeUnknownYear")
-	c.do(http.MethodPost, unknown+"/restore", nil).expectError(t, http.StatusNotFound, "codeUnknownYear")
-	c.do(http.MethodGet, unknown+"/history", nil).expectError(t, http.StatusNotFound, "codeUnknownYear")
+	}).expectError(t, http.StatusNotFound, "unknownYear")
+	c.do(http.MethodDelete, unknown, nil).expectError(t, http.StatusNotFound, "unknownYear")
+	c.do(http.MethodPost, unknown+"/restore", nil).expectError(t, http.StatusNotFound, "unknownYear")
+	c.do(http.MethodGet, unknown+"/history", nil).expectError(t, http.StatusNotFound, "unknownYear")
 }

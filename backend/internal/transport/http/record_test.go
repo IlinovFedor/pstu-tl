@@ -257,7 +257,7 @@ func TestRecords(t *testing.T) {
 
 	// удалённая запись с назначениями
 	c.do(http.MethodDelete, "/records/"+created.ID, nil).expect(t, http.StatusNoContent, nil)
-	c.do(http.MethodDelete, "/records/"+created.ID, nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodDelete, "/records/"+created.ID, nil).expectError(t, http.StatusBadRequest, "badRequest")
 	got = getRecord(t, c, created.ID)
 	if got.DeletedAt == nil || !slices.Equal(got.Issues, []string{"deletedTeacher", "deletedRecordWithDistribution"}) {
 		t.Fatalf("deleted record: %+v", got)
@@ -286,7 +286,7 @@ func TestRecords(t *testing.T) {
 	if restored.DeletedAt != nil || !slices.Equal(restored.Issues, []string{"deletedTeacher"}) {
 		t.Fatalf("restored: %+v", restored)
 	}
-	c.do(http.MethodPost, "/records/"+created.ID+"/restore", nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodPost, "/records/"+created.ID+"/restore", nil).expectError(t, http.StatusBadRequest, "badRequest")
 
 	var history []recordLogEntry
 	c.do(http.MethodGet, "/records/"+created.ID+"/history", nil).expect(t, http.StatusOK, &history)
@@ -325,15 +325,15 @@ func TestRecords(t *testing.T) {
 		status int
 		code   string
 	}{
-		"unknown teacher":    {func(b map[string]any) { b["teachers"] = []any{assign(unknownID, 1, false)} }, http.StatusNotFound, "codeTeacherNotFound"},
-		"not a teacher":      {func(b map[string]any) { b["teachers"] = []any{assign(e.dispatcher, 1, false)} }, http.StatusNotFound, "codeTeacherNotFound"},
-		"unknown discipline": {func(b map[string]any) { b["disciplineId"] = unknownID }, http.StatusNotFound, "codeUnknownDiscipline"},
-		"unknown group":      {func(b map[string]any) { b["groups"] = []string{e.group1, unknownID} }, http.StatusNotFound, "codeUnknownGroup"},
-		"unknown classroom":  {func(b map[string]any) { b["classroomId"] = unknownID }, http.StatusNotFound, "codeUnknownClassroom"},
-		"term":               {func(b map[string]any) { b["term"] = 3 }, http.StatusBadRequest, "codeBadRequest"},
-		"record type":        {func(b map[string]any) { b["recordType"] = "seminar" }, http.StatusBadRequest, "codeBadRequest"},
-		"requirement":        {func(b map[string]any) { b["requirements"] = []string{"chalk"} }, http.StatusBadRequest, "codeBadRequest"},
-		"no teachers field":  {func(b map[string]any) { delete(b, "teachers") }, http.StatusBadRequest, "codeBadRequest"},
+		"unknown teacher":    {func(b map[string]any) { b["teachers"] = []any{assign(unknownID, 1, false)} }, http.StatusNotFound, "teacherNotFound"},
+		"not a teacher":      {func(b map[string]any) { b["teachers"] = []any{assign(e.dispatcher, 1, false)} }, http.StatusNotFound, "teacherNotFound"},
+		"unknown discipline": {func(b map[string]any) { b["disciplineId"] = unknownID }, http.StatusNotFound, "unknownDiscipline"},
+		"unknown group":      {func(b map[string]any) { b["groups"] = []string{e.group1, unknownID} }, http.StatusNotFound, "unknownGroup"},
+		"unknown classroom":  {func(b map[string]any) { b["classroomId"] = unknownID }, http.StatusNotFound, "unknownClassroom"},
+		"term":               {func(b map[string]any) { b["term"] = 3 }, http.StatusBadRequest, "badRequest"},
+		"record type":        {func(b map[string]any) { b["recordType"] = "seminar" }, http.StatusBadRequest, "badRequest"},
+		"requirement":        {func(b map[string]any) { b["requirements"] = []string{"chalk"} }, http.StatusBadRequest, "badRequest"},
+		"no teachers field":  {func(b map[string]any) { delete(b, "teachers") }, http.StatusBadRequest, "badRequest"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			body := maps.Clone(e.request(10))
@@ -344,14 +344,14 @@ func TestRecords(t *testing.T) {
 	}
 
 	unknownYear := "/years/" + unknownID + "/records"
-	c.do(http.MethodGet, unknownYear, nil).expectError(t, http.StatusNotFound, "codeUnknownYear")
-	c.do(http.MethodPost, unknownYear, e.request(10)).expectError(t, http.StatusNotFound, "codeUnknownYear")
+	c.do(http.MethodGet, unknownYear, nil).expectError(t, http.StatusNotFound, "unknownYear")
+	c.do(http.MethodPost, unknownYear, e.request(10)).expectError(t, http.StatusNotFound, "unknownYear")
 	unknown := "/records/" + unknownID
-	c.do(http.MethodGet, unknown, nil).expectError(t, http.StatusNotFound, "codeUnknownRecord")
-	c.do(http.MethodPut, unknown, e.request(10)).expectError(t, http.StatusNotFound, "codeUnknownRecord")
-	c.do(http.MethodDelete, unknown, nil).expectError(t, http.StatusNotFound, "codeUnknownRecord")
-	c.do(http.MethodPost, unknown+"/restore", nil).expectError(t, http.StatusNotFound, "codeUnknownRecord")
-	c.do(http.MethodGet, unknown+"/history", nil).expectError(t, http.StatusNotFound, "codeUnknownRecord")
+	c.do(http.MethodGet, unknown, nil).expectError(t, http.StatusNotFound, "unknownRecord")
+	c.do(http.MethodPut, unknown, e.request(10)).expectError(t, http.StatusNotFound, "unknownRecord")
+	c.do(http.MethodDelete, unknown, nil).expectError(t, http.StatusNotFound, "unknownRecord")
+	c.do(http.MethodPost, unknown+"/restore", nil).expectError(t, http.StatusNotFound, "unknownRecord")
+	c.do(http.MethodGet, unknown+"/history", nil).expectError(t, http.StatusNotFound, "unknownRecord")
 }
 
 func batch(t *testing.T, c *client, body map[string]any) *logSet {
@@ -414,16 +414,16 @@ func TestRecordsBatch(t *testing.T) {
 
 	const unknownID = "01900000-0000-7000-8000-000000000000"
 	c.do(http.MethodPut, "/records/batch", map[string]any{"recordIds": ids, "assignTeacherId": e.teacher1, "clearTeachers": true}).
-		expectError(t, http.StatusBadRequest, "codeBadRequest")
-	c.do(http.MethodPut, "/records/batch", map[string]any{"recordIds": ids}).expectError(t, http.StatusBadRequest, "codeBadRequest")
+		expectError(t, http.StatusBadRequest, "badRequest")
+	c.do(http.MethodPut, "/records/batch", map[string]any{"recordIds": ids}).expectError(t, http.StatusBadRequest, "badRequest")
 	c.do(http.MethodPut, "/records/batch", map[string]any{"recordIds": []string{}, "setFlagged": true}).
-		expectError(t, http.StatusBadRequest, "codeBadRequest")
+		expectError(t, http.StatusBadRequest, "badRequest")
 	c.do(http.MethodPut, "/records/batch", map[string]any{"recordIds": []string{r1.ID, other.ID}, "setFlagged": true}).
-		expectError(t, http.StatusBadRequest, "codeBadRequest")
+		expectError(t, http.StatusBadRequest, "badRequest")
 	c.do(http.MethodPut, "/records/batch", map[string]any{"recordIds": ids, "assignTeacherId": unknownID}).
-		expectError(t, http.StatusNotFound, "codeTeacherNotFound")
+		expectError(t, http.StatusNotFound, "teacherNotFound")
 	c.do(http.MethodPut, "/records/batch", map[string]any{"recordIds": ids, "assignTeacherId": e.dispatcher}).
-		expectError(t, http.StatusNotFound, "codeTeacherNotFound")
+		expectError(t, http.StatusNotFound, "teacherNotFound")
 	c.do(http.MethodPut, "/records/batch", map[string]any{"recordIds": []string{r1.ID, unknownID}, "setFlagged": true}).
-		expectError(t, http.StatusNotFound, "codeUnknownRecord")
+		expectError(t, http.StatusNotFound, "unknownRecord")
 }

@@ -37,7 +37,7 @@ const blob = (name: string) =>
     },
   });
 
-const fileNotFound = () => notFound('codeFileNotFound');
+const fileNotFound = () => notFound('fileNotFound');
 
 /** Отчёты не привязаны к году в схеме — мок относит имеющиеся к текущему */
 const reportYear = new Map(db.reports.map((r) => [r.id, SEED.year as string]));
@@ -51,7 +51,7 @@ function reportList(files: S<'FileReportResponse'>[]) {
 function setDeleted<T extends { id: string; deletedAt: string | null }>(list: T[], id: string, deleted: boolean) {
   const f = find(list, id);
   if (!f) return fileNotFound();
-  if (!!f.deletedAt === deleted) return apiError(400, 'codeBadRequest');
+  if (!!f.deletedAt === deleted) return apiError(400, 'badRequest');
   f.deletedAt = deleted ? nowIso() : null;
   return deleted ? noContent() : json(clone(f));
 }
@@ -61,9 +61,9 @@ async function toggleImport(id: string, deleted: boolean) {
   await latency();
   const f = find(db.imports, id);
   if (!f) return fileNotFound();
-  if (!!f.deletedAt === deleted) return apiError(400, 'codeBadRequest');
+  if (!!f.deletedAt === deleted) return apiError(400, 'badRequest');
   if (!deleted && db.imports.some((x) => x.yearId === f.yearId && !x.deletedAt))
-    return apiError(409, 'codeLiveFileExists', 'year already has a live file');
+    return apiError(409, 'liveFileExists', 'year already has a live file');
   const prev = importData(f);
   f.deletedAt = deleted ? nowIso() : null;
   return json(logFile(deleted ? 'fileDelete' : 'fileRestore', f, prev));
@@ -78,22 +78,22 @@ export const handlers = [
   http.post(`${API}/years/:yearId/import`, async ({ params, request }) => {
     await latency();
     const yearId = params.yearId as string;
-    if (!find(db.years, yearId)) return notFound('codeUnknownYear');
+    if (!find(db.years, yearId)) return notFound('unknownYear');
     const form = await request.formData();
     const file = form.get('file') as File;
     if (file.name.includes('error')) {
       const cells: S<'ImportCellError'>[] = [
-        { sheet: 'Осенний семестр', cell: 'M12', value: '18,5,0', code: 'ErrUnparsableNumber' },
-        { sheet: 'Осенний семестр', cell: 'F27', value: 'ЭТФ АСУ -2x-1б', code: 'ErrUnparsableGroupCell' },
-        { sheet: 'Весенний семестр', cell: 'H8', value: 'Семинар', code: 'ErrUnexpectedRecordType' },
-        { sheet: 'Весенний семестр', cell: 'AB44', value: '12', code: 'ErrTeacherNotFound' },
+        { sheet: 'Осенний семестр', cell: 'M12', value: '18,5,0', code: 'unparsableNumber' },
+        { sheet: 'Осенний семестр', cell: 'F27', value: 'ЭТФ АСУ -2x-1б', code: 'unparsableGroupCell' },
+        { sheet: 'Весенний семестр', cell: 'H8', value: 'Семинар', code: 'unexpectedRecordType' },
+        { sheet: 'Весенний семестр', cell: 'AB44', value: '12', code: 'teacherNotFound' },
       ];
-      return apiError(400, 'codeInvalidFileData', 'invalid file data', { cells });
+      return apiError(400, 'invalidFileData', 'invalid file data', { cells });
     }
     // мок: «тот же план» = то же имя файла
     const live = db.imports.find((f) => f.yearId === yearId && !f.deletedAt);
-    if (live && live.name === file.name) return apiError(409, 'codeDuplicateFileData', 'duplicate file data');
-    if (live) return apiError(409, 'codeLiveFileExists', 'year already has a live file');
+    if (live && live.name === file.name) return apiError(409, 'duplicateFileData', 'duplicate file data');
+    if (live) return apiError(409, 'liveFileExists', 'year already has a live file');
     const created: ImportFile = {
       id: newId(),
       yearId,

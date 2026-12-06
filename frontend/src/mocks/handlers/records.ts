@@ -14,13 +14,13 @@ type BatchBody = {
 
 /** Проверка тела записи — только то, что в описаниях схемы ведёт к 404 */
 function checkRecord(body: RecordRequest) {
-  if (!find(db.disciplines, body.disciplineId)) return notFound('codeUnknownDiscipline');
-  for (const g of body.groups) if (!find(db.groups, g)) return notFound('codeUnknownGroup');
+  if (!find(db.disciplines, body.disciplineId)) return notFound('unknownDiscipline');
+  for (const g of body.groups) if (!find(db.groups, g)) return notFound('unknownGroup');
   for (const t of body.teachers) {
     const u = find(db.users, t.teacherId);
-    if (!u || !isTeacher(u)) return notFound('codeTeacherNotFound');
+    if (!u || !isTeacher(u)) return notFound('teacherNotFound');
   }
-  if (body.classroomId && !find(db.classrooms, body.classroomId)) return notFound('codeUnknownClassroom');
+  if (body.classroomId && !find(db.classrooms, body.classroomId)) return notFound('unknownClassroom');
   return null;
 }
 
@@ -37,17 +37,17 @@ export const handlers = [
   http.put(`${API}/records/batch`, async ({ request }) => {
     await latency();
     const b = (await request.json()) as BatchBody;
-    if (!b.recordIds?.length) return apiError(400, 'codeBadRequest', 'recordIds is empty');
+    if (!b.recordIds?.length) return apiError(400, 'badRequest', 'recordIds is empty');
     if (b.assignTeacherId === undefined && !b.clearTeachers && b.setFlagged === undefined)
-      return apiError(400, 'codeBadRequest', 'nothing to do');
-    if (b.assignTeacherId && b.clearTeachers) return apiError(400, 'codeBadRequest', 'assign and clear together');
+      return apiError(400, 'badRequest', 'nothing to do');
+    if (b.assignTeacherId && b.clearTeachers) return apiError(400, 'badRequest', 'assign and clear together');
     if (b.assignTeacherId) {
       const u = find(db.users, b.assignTeacherId);
-      if (!u || !isTeacher(u)) return notFound('codeTeacherNotFound');
+      if (!u || !isTeacher(u)) return notFound('teacherNotFound');
     }
     const recs = [...new Set(b.recordIds)].map((id) => find(db.records, id));
-    if (recs.some((r) => !r)) return notFound('codeUnknownRecord');
-    if (new Set(recs.map((r) => r!.yearId)).size > 1) return apiError(400, 'codeBadRequest', 'records from different years');
+    if (recs.some((r) => !r)) return notFound('unknownRecord');
+    if (new Set(recs.map((r) => r!.yearId)).size > 1) return apiError(400, 'badRequest', 'records from different years');
     const changes = [];
     for (const r of recs as DbRecord[]) {
       const prev = recordData(r);
@@ -70,7 +70,7 @@ export const handlers = [
   http.post(`${API}/years/:yearId/records`, async ({ params, request }) => {
     await latency();
     const yearId = params.yearId as string;
-    if (!find(db.years, yearId)) return notFound('codeUnknownYear');
+    if (!find(db.years, yearId)) return notFound('unknownYear');
     const body = strip((await request.json()) as RecordRequest);
     const bad = checkRecord(body);
     if (bad) return bad;
@@ -83,13 +83,13 @@ export const handlers = [
   http.get(`${API}/records/:recordId`, async ({ params }) => {
     await latency();
     const r = find(db.records, params.recordId as string);
-    return (r ? json(recordResponse(r)) : notFound('codeUnknownRecord'));
+    return (r ? json(recordResponse(r)) : notFound('unknownRecord'));
   }),
 
   http.put(`${API}/records/:recordId`, async ({ params, request }) => {
     await latency();
     const r = find(db.records, params.recordId as string);
-    if (!r) return notFound('codeUnknownRecord');
+    if (!r) return notFound('unknownRecord');
     const body = strip((await request.json()) as RecordRequest);
     const bad = checkRecord(body);
     if (bad) return bad;
@@ -102,8 +102,8 @@ export const handlers = [
   http.delete(`${API}/records/:recordId`, async ({ params }) => {
     await latency();
     const r = find(db.records, params.recordId as string);
-    if (!r) return notFound('codeUnknownRecord');
-    if (r.deletedAt) return apiError(400, 'codeBadRequest', 'already deleted');
+    if (!r) return notFound('unknownRecord');
+    if (r.deletedAt) return apiError(400, 'badRequest', 'already deleted');
     const prev = recordData(r);
     r.deletedAt = nowIso();
     addLogSet('delete', r.yearId, [recordChange(r, prev)]);
@@ -113,8 +113,8 @@ export const handlers = [
   http.post(`${API}/records/:recordId/restore`, async ({ params }) => {
     await latency();
     const r = find(db.records, params.recordId as string);
-    if (!r) return notFound('codeUnknownRecord');
-    if (!r.deletedAt) return apiError(400, 'codeBadRequest', 'not deleted');
+    if (!r) return notFound('unknownRecord');
+    if (!r.deletedAt) return apiError(400, 'badRequest', 'not deleted');
     const prev = recordData(r);
     r.deletedAt = null;
     addLogSet('restore', r.yearId, [recordChange(r, prev)]);
@@ -124,6 +124,6 @@ export const handlers = [
   http.get(`${API}/records/:recordId/history`, async ({ params }) => {
     await latency();
     const r = find(db.records, params.recordId as string);
-    return (r ? json(historyOf(r.id)) : notFound('codeUnknownRecord'));
+    return (r ? json(historyOf(r.id)) : notFound('unknownRecord'));
   }),
 ];

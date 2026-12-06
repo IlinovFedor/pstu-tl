@@ -6,5 +6,5 @@
 // правила (курс группы, мягкие ошибки записи) - из models.
 //
 // Ошибки хендлеры возвращают как есть, errorHandler переводит их в статус и тело Error. Ручки без
-// usecase отвечает api.UnimplementedHandler: 501 codeNotImplemented
+// usecase отвечает api.UnimplementedHandler: 501 notImplemented
 package httptransport

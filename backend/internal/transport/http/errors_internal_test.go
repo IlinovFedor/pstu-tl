@@ -23,11 +23,11 @@ func TestStatusOf(t *testing.T) {
 			t.Errorf("%v: code %q is not in ErrorCode: %v", s.err, code, err)
 		}
 	}
-	if status, code, ok := statusOf(ht.ErrNotImplemented); !ok || status != http.StatusNotImplemented || code != api.ErrorCodeCodeNotImplemented {
+	if status, code, ok := statusOf(ht.ErrNotImplemented); !ok || status != http.StatusNotImplemented || code != api.ErrorCodeNotImplemented {
 		t.Errorf("not implemented: %d %s", status, code)
 	}
 	for _, err := range []error{errors.New("boom"), models.ErrCannotWriteFile} {
-		if status, code, ok := statusOf(err); ok || status != http.StatusInternalServerError || code != api.ErrorCodeCodeInternal {
+		if status, code, ok := statusOf(err); ok || status != http.StatusInternalServerError || code != api.ErrorCodeInternal {
 			t.Errorf("%v: %d %s %v", err, status, code, ok)
 		}
 	}

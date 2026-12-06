@@ -18,9 +18,9 @@ function reverted(c: LogChange): LogChange {
 function revertFile(ls: LogSet) {
   const c = ls.changes.find((x) => x.entityType === 'fileImport');
   const file = c && find(db.imports, c.entity.id);
-  if (!file) return apiError(400, 'codeBadRequest', 'no file in log set');
+  if (!file) return apiError(400, 'badRequest', 'no file in log set');
   const remove = ls.kind !== 'fileDelete';
-  if (!!file.deletedAt === remove) return apiError(400, 'codeBadRequest', 'file is already in this state');
+  if (!!file.deletedAt === remove) return apiError(400, 'badRequest', 'file is already in this state');
   const { id, yearId, ...data } = file;
   const prev: S<'FileImportData'> = clone(data);
   file.deletedAt = remove ? nowIso() : null;
@@ -43,19 +43,19 @@ export const handlers = [
   http.get(`${API}/log-sets/:logSetId`, async ({ params }) => {
     await latency();
     const ls = find(db.logSets, params.logSetId as string);
-    return ls ? json(clone(ls)) : notFound('codeUnknownLogSet');
+    return ls ? json(clone(ls)) : notFound('unknownLogSet');
   }),
 
   http.post(`${API}/log-sets/:logSetId/revert`, async ({ params }) => {
     await latency();
     const ls = find(db.logSets, params.logSetId as string);
-    if (!ls) return notFound('codeUnknownLogSet');
+    if (!ls) return notFound('unknownLogSet');
     if (ls.kind === 'import' || ls.kind === 'fileDelete' || ls.kind === 'fileRestore') return revertFile(ls);
     // чтобы был виден отказ: нельзя удалить созданную операцией группу, по которой есть записи
     const busy = ls.changes.some(
       (c) => c.entityType === 'group' && !c.prev && db.records.some((r) => !r.deletedAt && r.groups.includes(c.entity.id)),
     );
-    if (busy) return apiError(409, 'codeCannotRevert', 'group is used by records');
+    if (busy) return apiError(409, 'cannotRevert', 'group is used by records');
     return json(addLogSet('revert', ls.yearId, ls.changes.map(reverted), ls.id));
   }),
 ];

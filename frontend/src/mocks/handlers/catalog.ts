@@ -8,13 +8,13 @@ import { newId } from '../ids';
 type Row = { id: string; deletedAt: string | null; [key: string]: unknown };
 
 const kinds = {
-  faculties: { entity: 'faculty', unknown: 'codeUnknownFaculty' },
-  departments: { entity: 'department', unknown: 'codeUnknownDepartment' },
-  buildings: { entity: 'building', unknown: 'codeUnknownBuilding' },
-  classrooms: { entity: 'classroom', unknown: 'codeUnknownClassroom' },
-  specializations: { entity: 'specialization', unknown: 'codeUnknownSpecialization' },
-  groups: { entity: 'group', unknown: 'codeUnknownGroup' },
-  disciplines: { entity: 'discipline', unknown: 'codeUnknownDiscipline' },
+  faculties: { entity: 'faculty', unknown: 'unknownFaculty' },
+  departments: { entity: 'department', unknown: 'unknownDepartment' },
+  buildings: { entity: 'building', unknown: 'unknownBuilding' },
+  classrooms: { entity: 'classroom', unknown: 'unknownClassroom' },
+  specializations: { entity: 'specialization', unknown: 'unknownSpecialization' },
+  groups: { entity: 'group', unknown: 'unknownGroup' },
+  disciplines: { entity: 'discipline', unknown: 'unknownDiscipline' },
 } as const;
 
 type Kind = keyof typeof kinds;
@@ -62,7 +62,7 @@ export const handlers = (Object.keys(kinds) as Kind[]).flatMap((kind) => {
     http.post(`${API}/${kind}`, async ({ request }) => {
       await latency();
       const body = normalize((await request.json()) as Record<string, unknown>);
-      if (badBuilding(kind, body)) return apiError(404, 'codeUnknownBuilding');
+      if (badBuilding(kind, body)) return apiError(404, 'unknownBuilding');
       const row: Row = { ...body, id: newId(), deletedAt: null };
       rows(kind).push(row);
       log(kind, 'create', row, null);
@@ -74,7 +74,7 @@ export const handlers = (Object.keys(kinds) as Kind[]).flatMap((kind) => {
       const i = list.findIndex((x) => x.id === params.id);
       if (i < 0) return missing();
       const body = normalize((await request.json()) as Record<string, unknown>);
-      if (badBuilding(kind, body)) return apiError(404, 'codeUnknownBuilding');
+      if (badBuilding(kind, body)) return apiError(404, 'unknownBuilding');
       const prev = data(list[i]);
       // тело заменяет состояние целиком: у группы может смениться набор полей
       list[i] = { ...body, id: list[i].id, deletedAt: list[i].deletedAt };

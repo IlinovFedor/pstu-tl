@@ -54,7 +54,7 @@ func TestGroups(t *testing.T) {
 		st.GroupType != "bachelor" || st.YearOfEnrollment != 2021 || st.SequenceNumber != 1 || st.DeletedAt != nil {
 		t.Fatalf("student created: %+v", st)
 	}
-	c.do(http.MethodPost, "/groups", student).expectError(t, http.StatusConflict, "codeDuplicateName")
+	c.do(http.MethodPost, "/groups", student).expectError(t, http.StatusConflict, "duplicateName")
 
 	postgraduate := map[string]any{
 		"specializationId": iis, "departmentId": department, "snr": "2.3.5", "yearOfEnrollment": 2021, "groupType": "postgraduate",
@@ -64,11 +64,11 @@ func TestGroups(t *testing.T) {
 	if pg.ID == "" || pg.DisplayName != "ИИС ИТАС 2.3.5-21" || pg.DepartmentID != department || pg.Snr != "2.3.5" || pg.GroupType != "postgraduate" {
 		t.Fatalf("postgraduate created: %+v", pg)
 	}
-	c.do(http.MethodPost, "/groups", postgraduate).expectError(t, http.StatusConflict, "codeDuplicateName")
+	c.do(http.MethodPost, "/groups", postgraduate).expectError(t, http.StatusConflict, "duplicateName")
 
 	const unknownID = "01900000-0000-7000-8000-000000000000"
 	for field, code := range map[string]string{
-		"facultyId": "codeUnknownFaculty", "specializationId": "codeUnknownSpecialization",
+		"facultyId": "unknownFaculty", "specializationId": "unknownSpecialization",
 	} {
 		bad := maps.Clone(student)
 		bad[field] = unknownID
@@ -77,10 +77,10 @@ func TestGroups(t *testing.T) {
 	}
 	badPG := maps.Clone(postgraduate)
 	badPG["departmentId"] = unknownID
-	c.do(http.MethodPost, "/groups", badPG).expectError(t, http.StatusNotFound, "codeUnknownDepartment")
+	c.do(http.MethodPost, "/groups", badPG).expectError(t, http.StatusNotFound, "unknownDepartment")
 
 	// не хватает полей вида: ogen не выбирает вид и отвечает 400
-	c.do(http.MethodPost, "/groups", map[string]any{"groupType": "bachelor"}).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodPost, "/groups", map[string]any{"groupType": "bachelor"}).expectError(t, http.StatusBadRequest, "badRequest")
 
 	var updated group
 	student["sequenceNumber"] = 2
@@ -149,8 +149,8 @@ func TestGroups(t *testing.T) {
 	}
 
 	unknown := "/groups/" + unknownID
-	c.do(http.MethodGet, unknown, nil).expectError(t, http.StatusNotFound, "codeUnknownGroup")
-	c.do(http.MethodPut, unknown, student).expectError(t, http.StatusNotFound, "codeUnknownGroup")
-	c.do(http.MethodGet, unknown+"/history", nil).expectError(t, http.StatusNotFound, "codeUnknownGroup")
-	c.do(http.MethodPost, unknown+"/restore", nil).expectError(t, http.StatusNotFound, "codeUnknownGroup")
+	c.do(http.MethodGet, unknown, nil).expectError(t, http.StatusNotFound, "unknownGroup")
+	c.do(http.MethodPut, unknown, student).expectError(t, http.StatusNotFound, "unknownGroup")
+	c.do(http.MethodGet, unknown+"/history", nil).expectError(t, http.StatusNotFound, "unknownGroup")
+	c.do(http.MethodPost, unknown+"/restore", nil).expectError(t, http.StatusNotFound, "unknownGroup")
 }

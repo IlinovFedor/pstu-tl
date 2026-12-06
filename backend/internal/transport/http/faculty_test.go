@@ -37,7 +37,7 @@ func TestFaculties(t *testing.T) {
 	if created.Name != "ЭТФ" || created.DeletedAt != nil || created.ID == "" {
 		t.Fatalf("created: %+v", created)
 	}
-	c.do(http.MethodPost, "/faculties", map[string]any{"name": "этф"}).expectError(t, http.StatusConflict, "codeDuplicateName")
+	c.do(http.MethodPost, "/faculties", map[string]any{"name": "этф"}).expectError(t, http.StatusConflict, "duplicateName")
 
 	var updated faculty
 	c.do(http.MethodPut, "/faculties/"+created.ID, map[string]any{"name": "ГНФ"}).expect(t, http.StatusOK, &updated)
@@ -46,7 +46,7 @@ func TestFaculties(t *testing.T) {
 	}
 
 	c.do(http.MethodDelete, "/faculties/"+created.ID, nil).expect(t, http.StatusNoContent, nil)
-	c.do(http.MethodDelete, "/faculties/"+created.ID, nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodDelete, "/faculties/"+created.ID, nil).expectError(t, http.StatusBadRequest, "badRequest")
 	var list []faculty
 	c.do(http.MethodGet, "/faculties", nil).expect(t, http.StatusOK, &list)
 	if len(list) != 0 {
@@ -84,21 +84,21 @@ func TestFaculties(t *testing.T) {
 	}
 
 	const unknown = "/faculties/01900000-0000-7000-8000-000000000000"
-	c.do(http.MethodGet, unknown, nil).expectError(t, http.StatusNotFound, "codeUnknownFaculty")
-	c.do(http.MethodGet, unknown+"/history", nil).expectError(t, http.StatusNotFound, "codeUnknownFaculty")
-	c.do(http.MethodPost, unknown+"/restore", nil).expectError(t, http.StatusNotFound, "codeUnknownFaculty")
+	c.do(http.MethodGet, unknown, nil).expectError(t, http.StatusNotFound, "unknownFaculty")
+	c.do(http.MethodGet, unknown+"/history", nil).expectError(t, http.StatusNotFound, "unknownFaculty")
+	c.do(http.MethodPost, unknown+"/restore", nil).expectError(t, http.StatusNotFound, "unknownFaculty")
 }
 
 // TestRequestErrors ошибки, которые даёт ogen до хендлера, и ручки без usecase
 func TestRequestErrors(t *testing.T) {
 	c := newClient(t)
-	c.request(http.MethodGet, "/faculties", nil, false).expectError(t, http.StatusUnauthorized, "codeUnauthorized")
-	c.do(http.MethodPost, "/faculties", map[string]any{}).expectError(t, http.StatusBadRequest, "codeBadRequest")
-	c.do(http.MethodPost, "/faculties", []byte("{")).expectError(t, http.StatusBadRequest, "codeBadRequest")
-	c.do(http.MethodGet, "/faculties/not-a-uuid", nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
-	c.do(http.MethodGet, "/faculties?showDeleted=maybe", nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
-	c.do(http.MethodPut, "/records/batch", map[string]any{"recordIds": []string{}}).expectError(t, http.StatusBadRequest, "codeBadRequest")
-	c.do(http.MethodGet, "/auth/me", nil).expectError(t, http.StatusNotImplemented, "codeNotImplemented")
+	c.request(http.MethodGet, "/faculties", nil, false).expectError(t, http.StatusUnauthorized, "unauthorized")
+	c.do(http.MethodPost, "/faculties", map[string]any{}).expectError(t, http.StatusBadRequest, "badRequest")
+	c.do(http.MethodPost, "/faculties", []byte("{")).expectError(t, http.StatusBadRequest, "badRequest")
+	c.do(http.MethodGet, "/faculties/not-a-uuid", nil).expectError(t, http.StatusBadRequest, "badRequest")
+	c.do(http.MethodGet, "/faculties?showDeleted=maybe", nil).expectError(t, http.StatusBadRequest, "badRequest")
+	c.do(http.MethodPut, "/records/batch", map[string]any{"recordIds": []string{}}).expectError(t, http.StatusBadRequest, "badRequest")
+	c.do(http.MethodGet, "/auth/me", nil).expectError(t, http.StatusNotImplemented, "notImplemented")
 	c.do(http.MethodGet, "/no-such-path", nil).expect(t, http.StatusNotFound, nil)
 	c.do(http.MethodPatch, "/faculties", nil).expect(t, http.StatusMethodNotAllowed, nil)
 }

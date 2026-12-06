@@ -78,7 +78,7 @@ function SaveError({ state }: { state: SaveState }) {
     <div role="alert" className="flex flex-wrap items-center gap-2">
       <WarnTag>Не сохранено</WarnTag>
       {/* отказы по логину и роли объяснены у самого поля */}
-      {!isApiError(state.error, 'codeDuplicateLogin') && !isApiError(state.error, 'codeTeacherHasHours') && (
+      {!isApiError(state.error, 'duplicateLogin') && !isApiError(state.error, 'teacherHasHours') && (
         <span title={describeError(state.error).detail ?? undefined}>{describeError(state.error).text}</span>
       )}
       {state.retry && (

@@ -45,7 +45,7 @@ func withAccessLog(next http.Handler) http.Handler {
 	})
 }
 
-// withRecover паника хендлера - 500 codeInternal и стек в лог
+// withRecover паника хендлера - 500 internal и стек в лог
 func withRecover(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {

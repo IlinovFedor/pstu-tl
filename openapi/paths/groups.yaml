@@ -25,7 +25,7 @@ get:
 post:
   summary: Создать группу
   operationId: CreateGroup
-  description: Одна операция `create` без года. Специальность, факультет (у студентов) и кафедра (у аспирантов) должны существовать, удалённые допустимы; иначе 404 `codeUnknownSpecialization`, `codeUnknownFaculty`, `codeUnknownDepartment`. Занятый ключ группы - 409 `codeDuplicateName`
+  description: Одна операция `create` без года. Специальность, факультет (у студентов) и кафедра (у аспирантов) должны существовать, удалённые допустимы; иначе 404 `unknownSpecialization`, `unknownFaculty`, `unknownDepartment`. Занятый ключ группы - 409 `duplicateName`
   tags:
     - Catalog groups
   requestBody:

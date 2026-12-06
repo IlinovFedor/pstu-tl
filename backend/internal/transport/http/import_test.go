@@ -146,10 +146,10 @@ func TestImport(t *testing.T) {
 	}
 
 	// в году одна живая шахматка
-	c.upload(base, "копия.xlsm", data, false).expectError(t, http.StatusConflict, "codeDuplicateFileData")
+	c.upload(base, "копия.xlsm", data, false).expectError(t, http.StatusConflict, "duplicateFileData")
 	changed := chesstest.NewBook(t)
 	changed.Set(chesstest.Autumn, "F14", 9)
-	c.upload(base, "новая.xlsm", changed.Bytes(), false).expectError(t, http.StatusConflict, "codeLiveFileExists")
+	c.upload(base, "новая.xlsm", changed.Bytes(), false).expectError(t, http.StatusConflict, "liveFileExists")
 
 	var files []fileImport
 	c.do(http.MethodGet, base, nil).expect(t, http.StatusOK, &files)
@@ -205,7 +205,7 @@ func TestImport(t *testing.T) {
 			t.Errorf("deleted record keeps distribution: %+v", r)
 		}
 	}
-	c.do(http.MethodDelete, item, nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodDelete, item, nil).expectError(t, http.StatusBadRequest, "badRequest")
 	c.do(http.MethodGet, base, nil).expect(t, http.StatusOK, &files)
 	if len(files) != 0 {
 		t.Fatalf("deleted file listed: %+v", files)
@@ -223,7 +223,7 @@ func TestImport(t *testing.T) {
 	if records := liveRecords(t, c, yearID); len(records) != 3 {
 		t.Fatalf("records after restore: %+v", records)
 	}
-	c.do(http.MethodPost, item+"/restore", nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodPost, item+"/restore", nil).expectError(t, http.StatusBadRequest, "badRequest")
 
 	var history []fileImportLogEntry
 	c.do(http.MethodGet, item+"/history", nil).expect(t, http.StatusOK, &history)
@@ -243,14 +243,14 @@ func TestImport(t *testing.T) {
 	// файл ищется по id, без года
 	const unknownID = "01900000-0000-7000-8000-000000000000"
 	unknownFile := "/import/" + unknownID
-	c.do(http.MethodGet, unknownFile, nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
-	c.do(http.MethodGet, unknownFile+"/download", nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
-	c.do(http.MethodGet, unknownFile+"/history", nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
-	c.do(http.MethodDelete, unknownFile, nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
-	c.do(http.MethodPost, unknownFile+"/restore", nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
+	c.do(http.MethodGet, unknownFile, nil).expectError(t, http.StatusNotFound, "fileNotFound")
+	c.do(http.MethodGet, unknownFile+"/download", nil).expectError(t, http.StatusNotFound, "fileNotFound")
+	c.do(http.MethodGet, unknownFile+"/history", nil).expectError(t, http.StatusNotFound, "fileNotFound")
+	c.do(http.MethodDelete, unknownFile, nil).expectError(t, http.StatusNotFound, "fileNotFound")
+	c.do(http.MethodPost, unknownFile+"/restore", nil).expectError(t, http.StatusNotFound, "fileNotFound")
 	unknownYear := "/years/" + unknownID + "/import"
-	c.upload(unknownYear, name, data, false).expectError(t, http.StatusNotFound, "codeUnknownYear")
-	c.do(http.MethodGet, unknownYear, nil).expectError(t, http.StatusNotFound, "codeUnknownYear")
+	c.upload(unknownYear, name, data, false).expectError(t, http.StatusNotFound, "unknownYear")
+	c.do(http.MethodGet, unknownYear, nil).expectError(t, http.StatusNotFound, "unknownYear")
 }
 
 func TestImport_InvalidFile(t *testing.T) {
@@ -259,7 +259,7 @@ func TestImport_InvalidFile(t *testing.T) {
 
 	var e importError
 	c.upload(base, "мусор.xlsm", []byte("not a workbook"), false).expect(t, http.StatusBadRequest, &e)
-	if e.Code != "codeInvalidFileData" || e.Message == "" || len(e.Cells) != 0 {
+	if e.Code != "invalidFileData" || e.Message == "" || len(e.Cells) != 0 {
 		t.Fatalf("garbage: %+v", e)
 	}
 
@@ -268,15 +268,15 @@ func TestImport_InvalidFile(t *testing.T) {
 	book.Set(chesstest.Spring, "F12", 1.5)
 	c.upload(base, "ошибки.xlsm", book.Bytes(), false).expect(t, http.StatusBadRequest, &e)
 	want := []importCellError{
-		{chesstest.Autumn, "E12", "Семинар", "ErrUnexpectedRecordType"},
-		{chesstest.Spring, "F12", "1.5", "ErrUnparsableNumber"},
+		{chesstest.Autumn, "E12", "Семинар", "unexpectedRecordType"},
+		{chesstest.Spring, "F12", "1.5", "unparsableNumber"},
 	}
-	if e.Code != "codeInvalidFileData" || !slices.Equal(e.Cells, want) {
+	if e.Code != "invalidFileData" || !slices.Equal(e.Cells, want) {
 		t.Fatalf("cell errors: %+v", e)
 	}
 
 	// файл больше 20 МиБ не разбирается
-	c.upload(base, "большой.xlsm", make([]byte, 20<<20+1), false).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.upload(base, "большой.xlsm", make([]byte, 20<<20+1), false).expectError(t, http.StatusBadRequest, "badRequest")
 
 	var files []fileImport
 	c.do(http.MethodGet, base+"?showDeleted=true", nil).expect(t, http.StatusOK, &files)
@@ -296,8 +296,8 @@ func TestImport_TeacherNotFound(t *testing.T) {
 	book.Row(chesstest.Autumn, 12, "R", 20)
 	var e importError
 	c.upload(base, "шахматка.xlsm", book.Bytes(), true).expect(t, http.StatusBadRequest, &e)
-	want := []importCellError{{chesstest.Autumn, "R12", "20", "ErrTeacherNotFound"}}
-	if e.Code != "codeInvalidFileData" || !slices.Equal(e.Cells, want) {
+	want := []importCellError{{chesstest.Autumn, "R12", "20", "teacherNotFound"}}
+	if e.Code != "invalidFileData" || !slices.Equal(e.Cells, want) {
 		t.Fatalf("teacher not found: %+v", e)
 	}
 	// без часов преподавателей пользователь с другой ролью не мешает

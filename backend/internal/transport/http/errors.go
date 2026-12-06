@@ -22,36 +22,36 @@ type errorStatus struct {
 	code   api.ErrorCode
 }
 
-// errorStatuses ошибки models по порядку проверки errors.Is. Ошибки без строки здесь - 500 codeInternal
+// errorStatuses ошибки models по порядку проверки errors.Is. Ошибки без строки здесь - 500 internal
 var errorStatuses = []errorStatus{
-	{models.ErrUnauthorized, http.StatusUnauthorized, api.ErrorCodeCodeUnauthorized},
-	{models.ErrForbidden, http.StatusForbidden, api.ErrorCodeCodeForbidden},
+	{models.ErrUnauthorized, http.StatusUnauthorized, api.ErrorCodeUnauthorized},
+	{models.ErrForbidden, http.StatusForbidden, api.ErrorCodeForbidden},
 
-	{models.ErrUnknownYear, http.StatusNotFound, api.ErrorCodeCodeUnknownYear},
-	{models.ErrTeacherNotFound, http.StatusNotFound, api.ErrorCodeCodeTeacherNotFound},
-	{models.ErrUnknownGroup, http.StatusNotFound, api.ErrorCodeCodeUnknownGroup},
-	{models.ErrUnknownDiscipline, http.StatusNotFound, api.ErrorCodeCodeUnknownDiscipline},
-	{models.ErrUnknownFaculty, http.StatusNotFound, api.ErrorCodeCodeUnknownFaculty},
-	{models.ErrUnknownSpecialization, http.StatusNotFound, api.ErrorCodeCodeUnknownSpecialization},
-	{models.ErrUnknownDepartment, http.StatusNotFound, api.ErrorCodeCodeUnknownDepartment},
-	{models.ErrUnknownBuilding, http.StatusNotFound, api.ErrorCodeCodeUnknownBuilding},
-	{models.ErrUnknownClassroom, http.StatusNotFound, api.ErrorCodeCodeUnknownClassroom},
-	{models.ErrUnknownUser, http.StatusNotFound, api.ErrorCodeCodeUnknownUser},
-	{models.ErrFileNotFound, http.StatusNotFound, api.ErrorCodeCodeFileNotFound},
-	{models.ErrUnknownRecord, http.StatusNotFound, api.ErrorCodeCodeUnknownRecord},
-	{models.ErrUnknownLogSet, http.StatusNotFound, api.ErrorCodeCodeUnknownLogSet},
+	{models.ErrUnknownYear, http.StatusNotFound, api.ErrorCodeUnknownYear},
+	{models.ErrTeacherNotFound, http.StatusNotFound, api.ErrorCodeTeacherNotFound},
+	{models.ErrUnknownGroup, http.StatusNotFound, api.ErrorCodeUnknownGroup},
+	{models.ErrUnknownDiscipline, http.StatusNotFound, api.ErrorCodeUnknownDiscipline},
+	{models.ErrUnknownFaculty, http.StatusNotFound, api.ErrorCodeUnknownFaculty},
+	{models.ErrUnknownSpecialization, http.StatusNotFound, api.ErrorCodeUnknownSpecialization},
+	{models.ErrUnknownDepartment, http.StatusNotFound, api.ErrorCodeUnknownDepartment},
+	{models.ErrUnknownBuilding, http.StatusNotFound, api.ErrorCodeUnknownBuilding},
+	{models.ErrUnknownClassroom, http.StatusNotFound, api.ErrorCodeUnknownClassroom},
+	{models.ErrUnknownUser, http.StatusNotFound, api.ErrorCodeUnknownUser},
+	{models.ErrFileNotFound, http.StatusNotFound, api.ErrorCodeFileNotFound},
+	{models.ErrUnknownRecord, http.StatusNotFound, api.ErrorCodeUnknownRecord},
+	{models.ErrUnknownLogSet, http.StatusNotFound, api.ErrorCodeUnknownLogSet},
 
-	{models.ErrCannotRevert, http.StatusConflict, api.ErrorCodeCodeCannotRevert},
-	{models.ErrDuplicateFileName, http.StatusConflict, api.ErrorCodeCodeDuplicateFileName},
-	{models.ErrDuplicateFileData, http.StatusConflict, api.ErrorCodeCodeDuplicateFileData},
-	{models.ErrLiveFileExists, http.StatusConflict, api.ErrorCodeCodeLiveFileExists},
-	{models.ErrDuplicateLogin, http.StatusConflict, api.ErrorCodeCodeDuplicateLogin},
-	{models.ErrDuplicateName, http.StatusConflict, api.ErrorCodeCodeDuplicateName},
-	{models.ErrTeacherHasHours, http.StatusConflict, api.ErrorCodeCodeTeacherHasHours},
+	{models.ErrCannotRevert, http.StatusConflict, api.ErrorCodeCannotRevert},
+	{models.ErrDuplicateFileName, http.StatusConflict, api.ErrorCodeDuplicateFileName},
+	{models.ErrDuplicateFileData, http.StatusConflict, api.ErrorCodeDuplicateFileData},
+	{models.ErrLiveFileExists, http.StatusConflict, api.ErrorCodeLiveFileExists},
+	{models.ErrDuplicateLogin, http.StatusConflict, api.ErrorCodeDuplicateLogin},
+	{models.ErrDuplicateName, http.StatusConflict, api.ErrorCodeDuplicateName},
+	{models.ErrTeacherHasHours, http.StatusConflict, api.ErrorCodeTeacherHasHours},
 
-	{models.ErrInvalidFileData, http.StatusBadRequest, api.ErrorCodeCodeInvalidFileData},
-	{models.ErrUnexpectedGroupType, http.StatusBadRequest, api.ErrorCodeCodeBadRequest},
-	{models.ErrBadRequest, http.StatusBadRequest, api.ErrorCodeCodeBadRequest},
+	{models.ErrInvalidFileData, http.StatusBadRequest, api.ErrorCodeInvalidFileData},
+	{models.ErrUnexpectedGroupType, http.StatusBadRequest, api.ErrorCodeBadRequest},
+	{models.ErrBadRequest, http.StatusBadRequest, api.ErrorCodeBadRequest},
 }
 
 // statusOf статус и код ответа на err; ok false - внутренняя ошибка
@@ -62,22 +62,22 @@ func statusOf(err error) (status int, code api.ErrorCode, ok bool) {
 	)
 	switch {
 	case errors.Is(err, ht.ErrNotImplemented):
-		return http.StatusNotImplemented, api.ErrorCodeCodeNotImplemented, true
+		return http.StatusNotImplemented, api.ErrorCodeNotImplemented, true
 	case errors.As(err, &ctErr):
-		return http.StatusUnsupportedMediaType, api.ErrorCodeCodeBadRequest, true
+		return http.StatusUnsupportedMediaType, api.ErrorCodeBadRequest, true
 	case errors.As(err, &ogenErr):
 		// разбор и проверка запроса по схеме (400), нет куки сессии (401)
 		if ogenErr.Code() == http.StatusUnauthorized {
-			return http.StatusUnauthorized, api.ErrorCodeCodeUnauthorized, true
+			return http.StatusUnauthorized, api.ErrorCodeUnauthorized, true
 		}
-		return ogenErr.Code(), api.ErrorCodeCodeBadRequest, true
+		return ogenErr.Code(), api.ErrorCodeBadRequest, true
 	}
 	for _, s := range errorStatuses {
 		if errors.Is(err, s.err) {
 			return s.status, s.code, true
 		}
 	}
-	return http.StatusInternalServerError, api.ErrorCodeCodeInternal, false
+	return http.StatusInternalServerError, api.ErrorCodeInternal, false
 }
 
 // handleError ответ на ошибку хендлера или ogen: Error с кодом. Текст внутренней ошибки только в лог
@@ -92,7 +92,7 @@ func handleError(ctx context.Context, w http.ResponseWriter, r *http.Request, er
 }
 
 func writeInternal(w http.ResponseWriter) {
-	writeError(w, http.StatusInternalServerError, api.ErrorCodeCodeInternal, "internal server error")
+	writeError(w, http.StatusInternalServerError, api.ErrorCodeInternal, "internal server error")
 }
 
 func writeError(w http.ResponseWriter, status int, code api.ErrorCode, message string) {

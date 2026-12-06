@@ -77,23 +77,23 @@ func TestUsers(t *testing.T) {
 		t.Fatalf("second teacher created: %+v", t2)
 	}
 
-	c.do(http.MethodPost, "/users", teacher).expectError(t, http.StatusConflict, "codeDuplicateName")
+	c.do(http.MethodPost, "/users", teacher).expectError(t, http.StatusConflict, "duplicateName")
 	c.do(http.MethodPost, "/users", map[string]any{
 		"name": "Иванов И. И.", "role": "dispatcher", "departmentId": vm, "wage": nil, "login": "disp",
-	}).expectError(t, http.StatusConflict, "codeDuplicateLogin")
+	}).expectError(t, http.StatusConflict, "duplicateLogin")
 	const unknownID = "01900000-0000-7000-8000-000000000000"
 	c.do(http.MethodPost, "/users", map[string]any{
 		"name": "Иванов И. И.", "role": "dispatcher", "departmentId": unknownID, "wage": nil,
-	}).expectError(t, http.StatusNotFound, "codeUnknownDepartment")
+	}).expectError(t, http.StatusNotFound, "unknownDepartment")
 	for _, role := range []string{"admin", "system"} {
 		c.do(http.MethodPost, "/users", map[string]any{
 			"name": "Иванов И. И.", "role": role, "departmentId": nil, "wage": nil,
-		}).expectError(t, http.StatusBadRequest, "codeBadRequest")
+		}).expectError(t, http.StatusBadRequest, "badRequest")
 	}
 	// сочетание полей по роли: у преподавателя есть ставка
 	c.do(http.MethodPost, "/users", map[string]any{
 		"name": "Иванов И. И.", "role": "dean", "departmentId": vm, "wage": nil,
-	}).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	}).expectError(t, http.StatusBadRequest, "badRequest")
 
 	var updated user
 	c.do(http.MethodPut, "/users/"+t1.ID, map[string]any{
@@ -104,13 +104,13 @@ func TestUsers(t *testing.T) {
 	}
 	c.do(http.MethodPut, "/users/"+t1.ID, map[string]any{
 		"name": "Архипов А. В.", "role": "admin", "departmentId": nil, "wage": nil, "login": "arkhipov",
-	}).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	}).expectError(t, http.StatusBadRequest, "badRequest")
 	c.do(http.MethodPut, "/users/"+t1.ID, map[string]any{
 		"name": "Архипов А. В.", "role": "professor", "departmentId": itas, "wage": 1, "login": "disp",
-	}).expectError(t, http.StatusConflict, "codeDuplicateLogin")
+	}).expectError(t, http.StatusConflict, "duplicateLogin")
 	c.do(http.MethodPut, "/users/"+t1.ID, map[string]any{
 		"name": "Петрова П. П.", "role": "professor", "departmentId": itas, "wage": 1, "login": "arkhipov",
-	}).expectError(t, http.StatusConflict, "codeDuplicateName")
+	}).expectError(t, http.StatusConflict, "duplicateName")
 	// преподаватель с часами в записи не становится dispatcher
 	env := recordEnv{
 		discipline: createRef(t, c, "/disciplines", "Математика"),
@@ -125,7 +125,7 @@ func TestUsers(t *testing.T) {
 	createRecord(t, c, yearID, env.request(10, assign(t1.ID, 4, false)))
 	c.do(http.MethodPut, "/users/"+t1.ID, map[string]any{
 		"name": "Архипов А. В.", "role": "dispatcher", "departmentId": itas, "wage": nil, "login": "arkhipov",
-	}).expectError(t, http.StatusConflict, "codeTeacherHasHours")
+	}).expectError(t, http.StatusConflict, "teacherHasHours")
 
 	var list []user
 	c.do(http.MethodGet, "/users?teachersOnly=true", nil).expect(t, http.StatusOK, &list)
@@ -146,7 +146,7 @@ func TestUsers(t *testing.T) {
 	if !changed.HasPassword || changed.ID != t1.ID {
 		t.Fatalf("change-password: %+v", changed)
 	}
-	c.do(http.MethodPost, "/users/"+t1.ID+"/change-password", map[string]any{"newPassword": ""}).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodPost, "/users/"+t1.ID+"/change-password", map[string]any{"newPassword": ""}).expectError(t, http.StatusBadRequest, "badRequest")
 	c.do(http.MethodGet, "/users?hasPassword=false&teachersOnly=true", nil).expect(t, http.StatusOK, &list)
 	if ids := userIDs(list); len(ids) != 1 || ids[0] != t2.ID {
 		t.Fatalf("hasPassword=false after change-password: %+v", list)
@@ -166,9 +166,9 @@ func TestUsers(t *testing.T) {
 	if bytes.Contains(resp.body, []byte("hash")) {
 		t.Errorf("password hash exposed: %s", resp.body)
 	}
-	c.do(http.MethodPost, "/users/reset-passwords", map[string]any{"userIds": []string{}}).expectError(t, http.StatusBadRequest, "codeBadRequest")
-	c.do(http.MethodPost, "/users/reset-passwords", map[string]any{"userIds": []string{systemUserID}}).expectError(t, http.StatusBadRequest, "codeBadRequest")
-	c.do(http.MethodPost, "/users/reset-passwords", map[string]any{"userIds": []string{t1.ID, unknownID}}).expectError(t, http.StatusNotFound, "codeUnknownUser")
+	c.do(http.MethodPost, "/users/reset-passwords", map[string]any{"userIds": []string{}}).expectError(t, http.StatusBadRequest, "badRequest")
+	c.do(http.MethodPost, "/users/reset-passwords", map[string]any{"userIds": []string{systemUserID}}).expectError(t, http.StatusBadRequest, "badRequest")
+	c.do(http.MethodPost, "/users/reset-passwords", map[string]any{"userIds": []string{t1.ID, unknownID}}).expectError(t, http.StatusNotFound, "unknownUser")
 
 	c.do(http.MethodDelete, "/users/"+t1.ID, nil).expect(t, http.StatusNoContent, nil)
 	c.do(http.MethodGet, "/users?teachersOnly=true", nil).expect(t, http.StatusOK, &list)
@@ -179,7 +179,7 @@ func TestUsers(t *testing.T) {
 	if len(list) != 2 {
 		t.Fatalf("showDeleted: %+v", list)
 	}
-	c.do(http.MethodPost, "/users/reset-passwords", map[string]any{"userIds": []string{t1.ID}}).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodPost, "/users/reset-passwords", map[string]any{"userIds": []string{t1.ID}}).expectError(t, http.StatusBadRequest, "badRequest")
 
 	var restored user
 	c.do(http.MethodPost, "/users/"+t1.ID+"/restore", nil).expect(t, http.StatusOK, &restored)
@@ -223,16 +223,16 @@ func TestUsers(t *testing.T) {
 	}
 	c.do(http.MethodPut, "/users/"+systemUserID, map[string]any{
 		"name": "Система", "role": "system", "departmentId": nil, "wage": nil, "login": "system",
-	}).expectError(t, http.StatusBadRequest, "codeBadRequest")
-	c.do(http.MethodDelete, "/users/"+systemUserID, nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	}).expectError(t, http.StatusBadRequest, "badRequest")
+	c.do(http.MethodDelete, "/users/"+systemUserID, nil).expectError(t, http.StatusBadRequest, "badRequest")
 
 	unknown := "/users/" + unknownID
-	c.do(http.MethodGet, unknown, nil).expectError(t, http.StatusNotFound, "codeUnknownUser")
-	c.do(http.MethodPut, unknown, teacher).expectError(t, http.StatusBadRequest, "codeBadRequest") // нет login - ошибка схемы
+	c.do(http.MethodGet, unknown, nil).expectError(t, http.StatusNotFound, "unknownUser")
+	c.do(http.MethodPut, unknown, teacher).expectError(t, http.StatusBadRequest, "badRequest") // нет login - ошибка схемы
 	teacher["login"] = "nobody"
-	c.do(http.MethodPut, unknown, teacher).expectError(t, http.StatusNotFound, "codeUnknownUser")
-	c.do(http.MethodDelete, unknown, nil).expectError(t, http.StatusNotFound, "codeUnknownUser")
-	c.do(http.MethodPost, unknown+"/restore", nil).expectError(t, http.StatusNotFound, "codeUnknownUser")
-	c.do(http.MethodGet, unknown+"/history", nil).expectError(t, http.StatusNotFound, "codeUnknownUser")
-	c.do(http.MethodPost, unknown+"/change-password", map[string]any{"newPassword": "x"}).expectError(t, http.StatusNotFound, "codeUnknownUser")
+	c.do(http.MethodPut, unknown, teacher).expectError(t, http.StatusNotFound, "unknownUser")
+	c.do(http.MethodDelete, unknown, nil).expectError(t, http.StatusNotFound, "unknownUser")
+	c.do(http.MethodPost, unknown+"/restore", nil).expectError(t, http.StatusNotFound, "unknownUser")
+	c.do(http.MethodGet, unknown+"/history", nil).expectError(t, http.StatusNotFound, "unknownUser")
+	c.do(http.MethodPost, unknown+"/change-password", map[string]any{"newPassword": "x"}).expectError(t, http.StatusNotFound, "unknownUser")
 }

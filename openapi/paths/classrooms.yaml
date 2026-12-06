@@ -24,7 +24,7 @@ get:
       $ref: ../components/responses/InternalServerError.yaml
 post:
   summary: Создать аудиторию
-  description: Корпус, которого нет, - 404 `codeUnknownBuilding`; удалённый корпус допустим
+  description: Корпус, которого нет, - 404 `unknownBuilding`; удалённый корпус допустим
   operationId: CreateClassroom
   tags:
     - Catalog classrooms

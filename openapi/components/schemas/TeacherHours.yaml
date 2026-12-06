@@ -6,7 +6,7 @@ required:
   - isExtra
 properties:
   teacherId:
-    description: Id пользователя-преподавателя. Пользователь, которого нет или который не преподаватель, - 404 `codeTeacherNotFound`; удалённый преподаватель допустим
+    description: Id пользователя-преподавателя. Пользователь, которого нет или который не преподаватель, - 404 `teacherNotFound`; удалённый преподаватель допустим
     type: string
     format: uuid
   teacher:

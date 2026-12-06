@@ -43,7 +43,7 @@ func TestClassrooms(t *testing.T) {
 		t.Fatalf("created: %+v", created)
 	}
 	// то же имя в том же корпусе занято, в другом - нет
-	c.do(http.MethodPost, "/classrooms", map[string]any{"name": "101", "buildingId": b1.ID}).expectError(t, http.StatusConflict, "codeDuplicateName")
+	c.do(http.MethodPost, "/classrooms", map[string]any{"name": "101", "buildingId": b1.ID}).expectError(t, http.StatusConflict, "duplicateName")
 	var other classroom
 	c.do(http.MethodPost, "/classrooms", map[string]any{"name": "101", "buildingId": b2.ID}).expect(t, http.StatusCreated, &other)
 	if other.Building.ID != b2.ID {
@@ -51,8 +51,8 @@ func TestClassrooms(t *testing.T) {
 	}
 
 	const unknownID = "01900000-0000-7000-8000-000000000000"
-	c.do(http.MethodPost, "/classrooms", map[string]any{"name": "102", "buildingId": unknownID}).expectError(t, http.StatusNotFound, "codeUnknownBuilding")
-	c.do(http.MethodPut, "/classrooms/"+created.ID, map[string]any{"name": "102", "buildingId": unknownID}).expectError(t, http.StatusNotFound, "codeUnknownBuilding")
+	c.do(http.MethodPost, "/classrooms", map[string]any{"name": "102", "buildingId": unknownID}).expectError(t, http.StatusNotFound, "unknownBuilding")
+	c.do(http.MethodPut, "/classrooms/"+created.ID, map[string]any{"name": "102", "buildingId": unknownID}).expectError(t, http.StatusNotFound, "unknownBuilding")
 
 	var updated classroom
 	c.do(http.MethodPut, "/classrooms/"+created.ID, map[string]any{"name": "102", "buildingId": b2.ID}).expect(t, http.StatusOK, &updated)
@@ -99,7 +99,7 @@ func TestClassrooms(t *testing.T) {
 	}
 
 	unknown := "/classrooms/" + unknownID
-	c.do(http.MethodGet, unknown, nil).expectError(t, http.StatusNotFound, "codeUnknownClassroom")
-	c.do(http.MethodGet, unknown+"/history", nil).expectError(t, http.StatusNotFound, "codeUnknownClassroom")
-	c.do(http.MethodPost, unknown+"/restore", nil).expectError(t, http.StatusNotFound, "codeUnknownClassroom")
+	c.do(http.MethodGet, unknown, nil).expectError(t, http.StatusNotFound, "unknownClassroom")
+	c.do(http.MethodGet, unknown+"/history", nil).expectError(t, http.StatusNotFound, "unknownClassroom")
+	c.do(http.MethodPost, unknown+"/restore", nil).expectError(t, http.StatusNotFound, "unknownClassroom")
 }

@@ -7,7 +7,7 @@ export const handlers = [
   http.get(`${API}/years/:yearId/disciplines`, async ({ params }) => {
     await latency();
     const yearId = params.yearId as string;
-    if (!find(db.years, yearId)) return notFound('codeUnknownYear');
+    if (!find(db.years, yearId)) return notFound('unknownYear');
     const ids = new Set(visibleRecords(yearId, () => true).map((r) => r.disciplineId));
     const out = db.disciplines
       .filter((d) => ids.has(d.id))
@@ -33,8 +33,8 @@ export const handlers = [
     await latency();
     const yearId = params.yearId as string;
     const d = find(db.disciplines, params.disciplineId as string);
-    if (!find(db.years, yearId)) return notFound('codeUnknownYear');
-    if (!d) return notFound('codeUnknownDiscipline');
+    if (!find(db.years, yearId)) return notFound('unknownYear');
+    if (!d) return notFound('unknownDiscipline');
     const records = visibleRecords(yearId, (r) => r.disciplineId === d.id).map(recordResponse);
     const planHours: PlanHours = {};
     const distributedHours: PlanHours = {};

@@ -130,9 +130,9 @@ func TestYearLoad(t *testing.T) {
 		t.Fatalf("by teacher: %+v", byTeacher)
 	}
 	sameCalc(t, "by teacher", byTeacher.Calculations, t2Calc)
-	c.do(http.MethodGet, "/years/"+e.year+"/teachers/"+e.dispatcher, nil).expectError(t, http.StatusNotFound, "codeTeacherNotFound")
-	c.do(http.MethodGet, "/years/"+e.year+"/teachers/"+unknownID, nil).expectError(t, http.StatusNotFound, "codeTeacherNotFound")
-	c.do(http.MethodGet, "/years/"+unknownID+"/teachers", nil).expectError(t, http.StatusNotFound, "codeUnknownYear")
+	c.do(http.MethodGet, "/years/"+e.year+"/teachers/"+e.dispatcher, nil).expectError(t, http.StatusNotFound, "teacherNotFound")
+	c.do(http.MethodGet, "/years/"+e.year+"/teachers/"+unknownID, nil).expectError(t, http.StatusNotFound, "teacherNotFound")
+	c.do(http.MethodGet, "/years/"+unknownID+"/teachers", nil).expectError(t, http.StatusNotFound, "unknownYear")
 
 	var disciplines []yearDiscipline
 	c.do(http.MethodGet, "/years/"+e.year+"/disciplines", nil).expect(t, http.StatusOK, &disciplines)
@@ -161,7 +161,7 @@ func TestYearLoad(t *testing.T) {
 		len(byDiscipline.DistributedHours) != 2 || byDiscipline.DistributedHours["lecture"] != 36 || byDiscipline.DistributedHours["lab"] != 10 {
 		t.Fatalf("by discipline: %+v", byDiscipline)
 	}
-	c.do(http.MethodGet, "/years/"+e.year+"/disciplines/"+unknownID, nil).expectError(t, http.StatusNotFound, "codeUnknownDiscipline")
+	c.do(http.MethodGet, "/years/"+e.year+"/disciplines/"+unknownID, nil).expectError(t, http.StatusNotFound, "unknownDiscipline")
 	var other struct {
 		PlanHours map[string]int `json:"planHours"`
 		Records   []record       `json:"records"`

@@ -29,7 +29,7 @@ get:
       $ref: ../components/responses/InternalServerError.yaml
 put:
   summary: Изменить данные аудитории
-  description: Меняет имя и корпус; удалённая аудитория остаётся удалённой. Корпус, которого нет, - 404 `codeUnknownBuilding`; удалённый корпус допустим
+  description: Меняет имя и корпус; удалённая аудитория остаётся удалённой. Корпус, которого нет, - 404 `unknownBuilding`; удалённый корпус допустим
   operationId: UpdateClassroom
   tags:
     - Catalog classrooms

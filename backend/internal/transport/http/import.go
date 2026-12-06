@@ -20,22 +20,22 @@ var cellErrorCodes = []struct {
 	err  error
 	code api.ImportCellErrorCode
 }{
-	{chess.ErrMissingColumn, api.ImportCellErrorCodeErrMissingColumn},
-	{chess.ErrUnknownDepartment, api.ImportCellErrorCodeErrUnknownDepartment},
-	{chess.ErrUnexpectedJob, api.ImportCellErrorCodeErrUnexpectedJob},
-	{chess.ErrUnknownTeacher, api.ImportCellErrorCodeErrUnknownTeacher},
-	{chess.ErrEmptyDiscipline, api.ImportCellErrorCodeErrEmptyDiscipline},
-	{chess.ErrUnparsableGroupCell, api.ImportCellErrorCodeErrUnparsableGroupCell},
-	{chess.ErrUnexpectedGroupType, api.ImportCellErrorCodeErrUnexpectedGroupType},
-	{chess.ErrUnexpectedSubgroup, api.ImportCellErrorCodeErrUnexpectedSubgroup},
-	{chess.ErrUnexpectedRecordType, api.ImportCellErrorCodeErrUnexpectedRecordType},
-	{chess.ErrUnparsableNumber, api.ImportCellErrorCodeErrUnparsableNumber},
-	{chess.ErrUnexpectedRequirement, api.ImportCellErrorCodeErrUnexpectedRequirement},
-	{chess.ErrUnknownBuilding, api.ImportCellErrorCodeErrUnknownBuilding},
-	{chess.ErrUnknownClassroom, api.ImportCellErrorCodeErrUnknownClassroom},
-	{chess.ErrIncompleteClassroom, api.ImportCellErrorCodeErrIncompleteClassroom},
-	{chess.ErrDuplicateTeacherColumn, api.ImportCellErrorCodeErrDuplicateTeacherColumn},
-	{models.ErrTeacherNotFound, api.ImportCellErrorCodeErrTeacherNotFound},
+	{chess.ErrMissingColumn, api.ImportCellErrorCodeMissingColumn},
+	{chess.ErrUnknownDepartment, api.ImportCellErrorCodeUnknownDepartment},
+	{chess.ErrUnexpectedJob, api.ImportCellErrorCodeUnexpectedJob},
+	{chess.ErrUnknownTeacher, api.ImportCellErrorCodeUnknownTeacher},
+	{chess.ErrEmptyDiscipline, api.ImportCellErrorCodeEmptyDiscipline},
+	{chess.ErrUnparsableGroupCell, api.ImportCellErrorCodeUnparsableGroupCell},
+	{chess.ErrUnexpectedGroupType, api.ImportCellErrorCodeUnexpectedGroupType},
+	{chess.ErrUnexpectedSubgroup, api.ImportCellErrorCodeUnexpectedSubgroup},
+	{chess.ErrUnexpectedRecordType, api.ImportCellErrorCodeUnexpectedRecordType},
+	{chess.ErrUnparsableNumber, api.ImportCellErrorCodeUnparsableNumber},
+	{chess.ErrUnexpectedRequirement, api.ImportCellErrorCodeUnexpectedRequirement},
+	{chess.ErrUnknownBuilding, api.ImportCellErrorCodeUnknownBuilding},
+	{chess.ErrUnknownClassroom, api.ImportCellErrorCodeUnknownClassroom},
+	{chess.ErrIncompleteClassroom, api.ImportCellErrorCodeIncompleteClassroom},
+	{chess.ErrDuplicateTeacherColumn, api.ImportCellErrorCodeDuplicateTeacherColumn},
+	{models.ErrTeacherNotFound, api.ImportCellErrorCodeTeacherNotFound},
 }
 
 func importCellError(c chess.CellError) (api.ImportCellError, error) {
@@ -49,7 +49,7 @@ func importCellError(c chess.CellError) (api.ImportCellError, error) {
 
 // importError ответ 400 на models.ErrInvalidFileData: ошибки ячеек из *chess.ParseError в cells
 func importError(err error) (*api.ImportError, error) {
-	res := &api.ImportError{Code: api.ErrorCodeCodeInvalidFileData, Message: api.NewOptString(err.Error())}
+	res := &api.ImportError{Code: api.ErrorCodeInvalidFileData, Message: api.NewOptString(err.Error())}
 	var parseErr *chess.ParseError
 	if errors.As(err, &parseErr) {
 		cells, err := mapSlice(parseErr.Cells(), importCellError)
@@ -84,7 +84,7 @@ func fileImportResponse(f *models.FileImport) *api.FileImportResponse {
 	}
 }
 
-// ImportFile загружает шахматку в год; файл больше maxImportFileSize - 400 codeBadRequest,
+// ImportFile загружает шахматку в год; файл больше maxImportFileSize - 400 badRequest,
 // ошибки файла - ImportError
 func (h *Handler) ImportFile(ctx context.Context, req *api.ImportFileReq, params api.ImportFileParams) (api.ImportFileRes, error) {
 	data, err := io.ReadAll(io.LimitReader(req.File.File, maxImportFileSize+1))

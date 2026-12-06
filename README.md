@@ -16,7 +16,7 @@
 | `frontend/` | React + TypeScript: TanStack Router/Query/Table, react-aria-components, Tailwind. Типы API генерируются из `openapi/`. Режим моков (MSW) работает без бэкенда. |
 
 Ручки без сервисов (вход, экспорт, отчёты, автоматизации, сравнение годов) отвечают 501
-`codeNotImplemented`. Вход не сделан: сервер требует куку `session`,
+`notImplemented`. Вход не сделан: сервер требует куку `session`,
 но не проверяет её, операции пишутся на системного пользователя. Разбор РНК (`internal/rnk`, читает
 `.xls` через `internal/xls`) выключен build-тегом и к сервисам не подключён.
 

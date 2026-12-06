@@ -48,7 +48,7 @@ post:
           schema:
             $ref: ../components/schemas/FileImportResult.yaml
     '400':
-      description: Файл не читается как шахматка, в нём нет строк или есть ошибки ячеек - `codeInvalidFileData`, ошибки ячеек перечислены в `cells`.
+      description: Файл не читается как шахматка, в нём нет строк или есть ошибки ячеек - `invalidFileData`, ошибки ячеек перечислены в `cells`.
       content:
         application/json:
           schema:
@@ -64,7 +64,7 @@ post:
           schema:
             $ref: ../components/schemas/Error.yaml
     '409':
-      description: В году уже есть живая шахматка. С тем же планом (`hash`, без часов преподавателей) - `codeDuplicateFileData`, с другим - `codeLiveFileExists`. Удалённые файлы не мешают, в том числе с тем же планом.
+      description: В году уже есть живая шахматка. С тем же планом (`hash`, без часов преподавателей) - `duplicateFileData`, с другим - `liveFileExists`. Удалённые файлы не мешают, в том числе с тем же планом.
       content:
         application/json:
           schema:

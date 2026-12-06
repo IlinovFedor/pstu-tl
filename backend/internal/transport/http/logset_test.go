@@ -168,7 +168,7 @@ func TestLogSets_Feed(t *testing.T) {
 	if items := feed(t, c, unknownID); len(items) != 0 {
 		t.Fatalf("unknown year feed: %+v", items)
 	}
-	c.do(http.MethodGet, "/log-sets?yearId=2024", nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodGet, "/log-sets?yearId=2024", nil).expectError(t, http.StatusBadRequest, "badRequest")
 }
 
 func TestLogSets_GetAndRevert(t *testing.T) {
@@ -273,9 +273,9 @@ func TestLogSets_GetAndRevert(t *testing.T) {
 	}
 
 	const unknownID = "01900000-0000-7000-8000-000000000000"
-	c.do(http.MethodGet, "/log-sets/"+unknownID, nil).expectError(t, http.StatusNotFound, "codeUnknownLogSet")
-	c.do(http.MethodPost, "/log-sets/"+unknownID+"/revert", nil).expectError(t, http.StatusNotFound, "codeUnknownLogSet")
-	c.do(http.MethodGet, "/log-sets/1", nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodGet, "/log-sets/"+unknownID, nil).expectError(t, http.StatusNotFound, "unknownLogSet")
+	c.do(http.MethodPost, "/log-sets/"+unknownID+"/revert", nil).expectError(t, http.StatusNotFound, "unknownLogSet")
+	c.do(http.MethodGet, "/log-sets/1", nil).expectError(t, http.StatusBadRequest, "badRequest")
 }
 
 func TestLogSets_RevertConflicts(t *testing.T) {
@@ -286,7 +286,7 @@ func TestLogSets_RevertConflicts(t *testing.T) {
 	c.do(http.MethodPost, "/users/"+e.teacher1+"/change-password", map[string]any{"newPassword": "p4ss"}).expect(t, http.StatusOK, nil)
 	pw := lastLogSet(t, c, "", "passwordChange")
 	singleChange(t, getLogSet(t, c, pw.ID), "user", entityRef{e.teacher1, "Архипов А. В."})
-	c.do(http.MethodPost, "/log-sets/"+pw.ID+"/revert", nil).expectError(t, http.StatusConflict, "codeCannotRevert")
+	c.do(http.MethodPost, "/log-sets/"+pw.ID+"/revert", nil).expectError(t, http.StatusConflict, "cannotRevert")
 	if !getUser(t, c, e.teacher1).HasPassword || lastLogSet(t, c, "", "passwordChange").ID != pw.ID {
 		t.Fatal("password change reverted")
 	}
@@ -297,7 +297,7 @@ func TestLogSets_RevertConflicts(t *testing.T) {
 	putUser(c, dispatcher, "assistant", &wage).expect(t, http.StatusOK, nil)
 	roleChange := lastLogSet(t, c, "", "update")
 	r := createRecord(t, c, e.year, e.request(10, assign(e.dispatcher, 4, false)))
-	c.do(http.MethodPost, "/log-sets/"+roleChange.ID+"/revert", nil).expectError(t, http.StatusConflict, "codeTeacherHasHours")
+	c.do(http.MethodPost, "/log-sets/"+roleChange.ID+"/revert", nil).expectError(t, http.StatusConflict, "teacherHasHours")
 	if u := getUser(t, c, e.dispatcher); u.Role != "assistant" {
 		t.Fatalf("role after failed revert: %+v", u)
 	}

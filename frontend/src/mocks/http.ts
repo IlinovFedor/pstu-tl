@@ -20,14 +20,14 @@ export function apiError(status: number, code: ErrorCode, message?: string, extr
   return HttpResponse.json({ code, message, ...extra }, { status });
 }
 
-export const notFound = (code: ErrorCode = 'codeBadRequest', message = 'not found') => apiError(404, code, message);
+export const notFound = (code: ErrorCode = 'badRequest', message = 'not found') => apiError(404, code, message);
 
 export const boolParam = (url: URL, name: string): boolean | undefined => {
   const v = url.searchParams.get(name);
   return v === null ? undefined : v === 'true';
 };
 
-/** 404 codeUnknownYear, если года нет */
+/** 404 unknownYear, если года нет */
 export function yearOr404(yearId: string) {
   return find(db.years, yearId) ?? null;
 }

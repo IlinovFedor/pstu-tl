@@ -9,7 +9,7 @@ import (
 type namedCatalog struct {
 	path        string // /departments
 	entityType  string // department
-	unknownCode string // codeUnknownDepartment
+	unknownCode string // unknownDepartment
 }
 
 // testNamedCatalog сценарий CRUD, мягкого удаления, восстановления и истории справочника
@@ -21,7 +21,7 @@ func testNamedCatalog(t *testing.T, cat namedCatalog) {
 	if created.Name != "Альфа" || created.DeletedAt != nil || created.ID == "" {
 		t.Fatalf("created: %+v", created)
 	}
-	c.do(http.MethodPost, cat.path, map[string]any{"name": "альфа"}).expectError(t, http.StatusConflict, "codeDuplicateName")
+	c.do(http.MethodPost, cat.path, map[string]any{"name": "альфа"}).expectError(t, http.StatusConflict, "duplicateName")
 
 	var updated faculty
 	c.do(http.MethodPut, cat.path+"/"+created.ID, map[string]any{"name": "Бета"}).expect(t, http.StatusOK, &updated)
