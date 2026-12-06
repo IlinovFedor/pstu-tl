@@ -16,8 +16,8 @@ var (
 	// Ошибки ячеек: копятся в ParseError
 
 	ErrMissingColumn          = errors.New("missing chess column")
-	ErrUnknownDepartment      = errors.New("unknown department")
 	ErrUnexpectedJob          = errors.New("unexpected teacher job")
+	ErrConflictingJob         = errors.New("teacher has conflicting jobs")
 	ErrUnknownTeacher         = errors.New("unknown teacher")
 	ErrEmptyDiscipline        = errors.New("empty discipline")
 	ErrUnparsableGroupCell    = errors.New("cannot parse group cell")
