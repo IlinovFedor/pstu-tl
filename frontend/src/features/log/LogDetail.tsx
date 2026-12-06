@@ -133,7 +133,7 @@ export function LogDetail({
         ref={bodyRef}
         tabIndex={0}
         aria-label="Изменения"
-        className="scroll-y h-full outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+        className="scroll-y h-full"
         onKeyDown={(e) => {
           if (e.key !== 'Escape') return;
           e.preventDefault();

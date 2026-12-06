@@ -19,8 +19,8 @@ import { globalHotkey } from './hotkeys';
 import { Icon } from './Icon';
 
 export const inputClass =
-  'h-8 min-w-0 rounded-sm border border-border bg-surface px-2 text-base text-text outline-none ' +
-  'focus:outline-2 focus:outline-focus data-[invalid]:border-warn disabled:opacity-40';
+  'h-8 min-w-0 rounded-sm border border-border bg-surface px-2 text-base text-text ' +
+  'data-[invalid]:border-warn disabled:opacity-40';
 
 /** Подпись поля: сверху (формы) или слева (плотные панели) */
 export function Field({
@@ -278,7 +278,7 @@ export function Select<K extends Key>({
       placeholder={placeholder}
       className={cx('min-w-0', className)}
     >
-      <RacButton className={cx(inputClass, 'flex w-full items-center gap-1 text-left data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus')}>
+      <RacButton className={cx(inputClass, 'flex w-full items-center gap-1 text-left')}>
         <SelectValue className="min-w-0 flex-1 truncate data-[placeholder]:text-muted">
           {({ selectedText, isPlaceholder, defaultChildren }) => (isPlaceholder ? defaultChildren : selectedText)}
         </SelectValue>

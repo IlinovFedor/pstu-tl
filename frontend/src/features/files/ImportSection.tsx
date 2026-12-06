@@ -129,7 +129,7 @@ export function ImportSection({
             const item = e.items.find((i) => i.kind === 'file');
             if (item?.kind === 'file') void item.getFile().then(pick);
           }}
-          className="flex h-12 items-center gap-3 rounded-sm border border-dashed border-border px-2 outline-none data-[drop-target]:border-accent data-[drop-target]:bg-selected data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus"
+          className="flex h-12 items-center gap-3 rounded-sm border border-dashed border-border px-2 data-[drop-target]:border-accent data-[drop-target]:bg-selected"
         >
           <FileTrigger acceptedFileTypes={['.xlsm', '.xlsx']} onSelect={(l) => l?.[0] && pick(l[0])}>
             <Button icon={<Icon as={FileUp} />}>Выбрать файл</Button>

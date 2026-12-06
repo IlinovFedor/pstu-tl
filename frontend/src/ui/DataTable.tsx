@@ -218,7 +218,7 @@ export function DataTable<T>({
       aria-activedescendant={activeIndex >= 0 ? `${domId}-r${activeIndex}` : undefined}
       tabIndex={0}
       onKeyDown={onKeyDown}
-      className={cx('scroll-y relative h-full min-h-0 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2', className)}
+      className={cx('scroll-y relative h-full min-h-0', className)}
     >
       <table className="w-full table-fixed text-base">
         <colgroup>
@@ -296,6 +296,7 @@ export function DataTable<T>({
                   id={`${domId}-r${vi.index}`}
                   role="row"
                   aria-selected={selectable ? isSel : isActive}
+                  data-active={isActive || undefined}
                   style={{ height: rowHeight }}
                   onClick={() => {
                     onActiveChange?.(row.id);
