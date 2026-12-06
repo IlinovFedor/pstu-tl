@@ -3,7 +3,9 @@
 const NBSP = ' ';
 const num = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 const money = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
-const wage = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const wage = (digits: number) => new Intl.NumberFormat('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const wage2 = wage(2);
+const wage3 = wage(3);
 
 /** 12 400 */
 export function formatNumber(n: number): string {
@@ -15,9 +17,14 @@ export function formatHours(n: number): string {
   return `${num.format(n)}${NBSP}ч`;
 }
 
+/** «0,75»; с `digits` 3 — «0,520». Без единицы — где она в шапке колонки */
+export function formatWageValue(n: number, digits: 2 | 3 = 2): string {
+  return (digits === 3 ? wage3 : wage2).format(n);
+}
+
 /** «0,75 ст.» */
 export function formatWage(n: number): string {
-  return `${wage.format(n)}${NBSP}ст.`;
+  return `${formatWageValue(n)}${NBSP}ст.`;
 }
 
 /** «12 400 ₽» */
