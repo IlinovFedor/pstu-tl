@@ -29,7 +29,7 @@ func TestEnumMapsCoverSpec(t *testing.T) {
 	coversAPI(t, logSetKinds, api.LogSetKind("").AllValues())
 	coversAPI(t, studentGroupTypes, api.StudentGroupType("").AllValues())
 	coversAPI(t, userRoles, api.UserRole("").AllValues())
-	coversAPI(t, teacherWages, api.TeacherWage(0).AllValues())
+	coversAPI(t, jobs, api.Job("").AllValues())
 	coversAPI(t, terms, api.Term(0).AllValues())
 	coversAPI(t, recordTypes, api.RecordType("").AllValues())
 	coversAPI(t, subgroups, api.Subgroup(0).AllValues())

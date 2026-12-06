@@ -145,6 +145,20 @@ func TestImport(t *testing.T) {
 		t.Fatalf("group names: %v", groupNames)
 	}
 
+	// состав года из заголовков колонок преподавателей
+	staffPath := "/years/" + yearID + "/users"
+	wantStaff := map[string]string{"Сидоров С. С.": "associateProfessor", "Кузнецов К. К.": "departmentHead", "Смирнов А. Б.": "seniorLecturer"}
+	var staff []yearTeacher
+	c.do(http.MethodGet, staffPath, nil).expect(t, http.StatusOK, &staff)
+	if len(staff) != len(wantStaff) {
+		t.Fatalf("staff: %+v", staff)
+	}
+	for _, row := range staff {
+		if wantStaff[row.User.Name] != row.Job || row.Wage == nil || *row.Wage != 1 {
+			t.Errorf("staff row: %+v", row)
+		}
+	}
+
 	// в году одна живая шахматка
 	c.upload(base, "копия.xlsm", data, false).expectError(t, http.StatusConflict, "duplicateFileData")
 	changed := chesstest.NewBook(t)
@@ -178,11 +192,11 @@ func TestImport(t *testing.T) {
 		t.Fatalf("Content-Disposition %q: %v %v", disposition, params, err)
 	}
 
-	// удаление откатывает импорт: созданные записи удаляются вместе с распределением
+	// удаление откатывает импорт: созданные записи удаляются вместе с распределением, состав года - тоже
 	var deleted logSet
 	c.do(http.MethodDelete, item, nil).expect(t, http.StatusOK, &deleted)
 	if deleted.Kind != "fileDelete" || deleted.RevertsLogSetID == nil || *deleted.RevertsLogSetID != res.LogSetID ||
-		deleted.YearID == nil || *deleted.YearID != yearID || len(deleted.Changes) != 4 {
+		deleted.YearID == nil || *deleted.YearID != yearID || len(deleted.Changes) != 7 {
 		t.Fatalf("delete: %+v", deleted)
 	}
 	entityTypes := map[string]int{}
@@ -192,8 +206,12 @@ func TestImport(t *testing.T) {
 			t.Errorf("file change: %+v", ch)
 		}
 	}
-	if entityTypes["record"] != 3 || entityTypes["fileImport"] != 1 {
+	if entityTypes["record"] != 3 || entityTypes["fileImport"] != 1 || entityTypes["yearTeacher"] != 3 {
 		t.Fatalf("delete changes: %v", entityTypes)
+	}
+	c.do(http.MethodGet, staffPath, nil).expect(t, http.StatusOK, &staff)
+	if len(staff) != 0 {
+		t.Fatalf("staff after delete: %+v", staff)
 	}
 	if records := liveRecords(t, c, yearID); len(records) != 0 {
 		t.Fatalf("records after delete: %+v", records)
@@ -217,11 +235,15 @@ func TestImport(t *testing.T) {
 
 	var restored logSet
 	c.do(http.MethodPost, item+"/restore", nil).expect(t, http.StatusOK, &restored)
-	if restored.Kind != "fileRestore" || restored.RevertsLogSetID == nil || *restored.RevertsLogSetID != deleted.ID || len(restored.Changes) != 4 {
+	if restored.Kind != "fileRestore" || restored.RevertsLogSetID == nil || *restored.RevertsLogSetID != deleted.ID || len(restored.Changes) != 7 {
 		t.Fatalf("restore: %+v", restored)
 	}
 	if records := liveRecords(t, c, yearID); len(records) != 3 {
 		t.Fatalf("records after restore: %+v", records)
+	}
+	c.do(http.MethodGet, staffPath, nil).expect(t, http.StatusOK, &staff)
+	if len(staff) != len(wantStaff) {
+		t.Fatalf("staff after restore: %+v", staff)
 	}
 	c.do(http.MethodPost, item+"/restore", nil).expectError(t, http.StatusBadRequest, "badRequest")
 
@@ -285,21 +307,52 @@ func TestImport_InvalidFile(t *testing.T) {
 	}
 }
 
-// TestImport_TeacherNotFound часы в колонке пользователя, который в системе не преподаватель: ошибка ячейки
-func TestImport_TeacherNotFound(t *testing.T) {
+// TestImport_Staff состав года из заголовков: найденные пользователи и строки, ставки по умолчанию, должности
+// в заголовках
+func TestImport_Staff(t *testing.T) {
 	c := newClient(t)
-	base := "/years/" + createYear(t, c, 2024) + "/import"
-	department := createRef(t, c, "/departments", "ТЕСТ")
-	createWith(t, c, "/users", map[string]any{"name": "Сидоров С. С.", "role": "dispatcher", "departmentId": department, "wage": nil})
+	prevYear := createYear(t, c, 2023)
+	yearID := createYear(t, c, 2024)
+	base := "/years/" + yearID + "/import"
+	sidorov := createUser(t, c, "Сидоров С. С.")
+	addStaff(t, c, prevYear, sidorov, "professor", 0.5)
+	kuznetsov := createUser(t, c, "Кузнецов К. К.")
+	dispatcherRow := addStaff(t, c, yearID, kuznetsov, "dispatcher", nil)
 
-	book := chesstest.NewBook(t)
-	book.Row(chesstest.Autumn, 12, "R", 20)
+	// один человек с разными должностями на листах семестров
+	conflicting := chesstest.NewBook(t)
+	conflicting.Set(chesstest.Spring, "R1", "Проф. Сидоров С. С.")
 	var e importError
-	c.upload(base, "шахматка.xlsm", book.Bytes(), true).expect(t, http.StatusBadRequest, &e)
-	want := []importCellError{{chesstest.Autumn, "R12", "20", "teacherNotFound"}}
+	c.upload(base, "шахматка.xlsm", conflicting.Bytes(), false).expect(t, http.StatusBadRequest, &e)
+	want := []importCellError{{chesstest.Spring, "R1", "Проф. Сидоров С. С.", "conflictingJob"}}
 	if e.Code != "invalidFileData" || !slices.Equal(e.Cells, want) {
-		t.Fatalf("teacher not found: %+v", e)
+		t.Fatalf("conflicting job: %+v", e)
 	}
-	// без часов преподавателей пользователь с другой ролью не мешает
-	c.upload(base, "шахматка.xlsm", book.Bytes(), false).expect(t, http.StatusCreated, nil)
+
+	// состав загружается и без часов преподавателей
+	c.upload(base, "шахматка.xlsm", chesstest.NewBook(t).Bytes(), false).expect(t, http.StatusCreated, nil)
+	var staff []yearTeacher
+	c.do(http.MethodGet, "/years/"+yearID+"/users", nil).expect(t, http.StatusOK, &staff)
+	rows := map[string]yearTeacher{}
+	for _, row := range staff {
+		rows[row.User.Name] = row
+	}
+	// ставка - из строки другого года; у бывшего диспетчера и нового человека - 1
+	if s := rows["Сидоров С. С."]; len(rows) != 3 || s.UserID != sidorov || s.Job != "associateProfessor" || s.Wage == nil || *s.Wage != 0.5 {
+		t.Fatalf("staff: %+v", staff)
+	}
+	if k := rows["Кузнецов К. К."]; k.ID != dispatcherRow.ID || k.Job != "departmentHead" || k.Wage == nil || *k.Wage != 1 {
+		t.Fatalf("former dispatcher: %+v", k)
+	}
+	smirnov := rows["Смирнов А. Б."]
+	if smirnov.Job != "seniorLecturer" || smirnov.Wage == nil || *smirnov.Wage != 1 {
+		t.Fatalf("new person: %+v", smirnov)
+	}
+	if u := getUser(t, c, smirnov.UserID); u.Role != "user" || u.Login != "smirnov.ab" || u.HasPassword {
+		t.Fatalf("new user: %+v", u)
+	}
+	// строка другого года не меняется
+	if got := getYearUser(t, c, prevYear, sidorov); got.Job != "professor" || *got.Wage != 0.5 {
+		t.Fatalf("other year row: %+v", got)
+	}
 }

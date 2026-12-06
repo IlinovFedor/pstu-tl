@@ -22,9 +22,7 @@ type calculations struct {
 }
 
 type teacherRow struct {
-	ID        string  `json:"id"`
-	Name      string  `json:"name"`
-	DeletedAt *string `json:"deletedAt"`
+	yearTeacher
 	calculations
 }
 
@@ -62,12 +60,12 @@ func TestYearLoad(t *testing.T) {
 	partTime := createWith(t, c, "/groups", map[string]any{
 		"facultyId": faculty, "specializationId": specialization, "yearOfEnrollment": 2022, "sequenceNumber": 1, "groupType": "bachelorPartTime",
 	})
-	var t1 struct {
-		DepartmentID string `json:"departmentId"`
-	}
-	c.do(http.MethodGet, "/users/"+e.teacher1, nil).expect(t, http.StatusOK, &t1)
-	teacher3 := createWith(t, c, "/users", map[string]any{"name": "Васильев В. В.", "role": "associateProfessor", "departmentId": t1.DepartmentID, "wage": 1})
-	idle := createWith(t, c, "/users", map[string]any{"name": "Григорьев Г. Г.", "role": "assistant", "departmentId": t1.DepartmentID, "wage": 1})
+	teacher3 := createUser(t, c, "Васильев В. В.")
+	addStaff(t, c, e.year, teacher3, "associateProfessor", 1)
+	idle := createUser(t, c, "Григорьев Г. Г.")
+	addStaff(t, c, e.year, idle, "assistant", 1)
+	removed := createUser(t, c, "Дмитриев Д. Д.")
+	addStaff(t, c, e.year, removed, "assistant", 1)
 	physics := createRef(t, c, "/disciplines", "Физика")
 	chemistry := createRef(t, c, "/disciplines", "Химия")
 
@@ -96,7 +94,11 @@ func TestYearLoad(t *testing.T) {
 	createRecord(t, c, e.year, lecture)
 	c.do(http.MethodDelete, "/users/"+teacher3, nil).expect(t, http.StatusNoContent, nil)
 	c.do(http.MethodDelete, "/users/"+idle, nil).expect(t, http.StatusNoContent, nil)
-	// в другом году часы не считаются
+	// убранные из состава года: с часами в живых записях остаются в ведомости, без часов - нет
+	c.do(http.MethodDelete, "/years/"+e.year+"/users/"+e.teacher2, nil).expect(t, http.StatusNoContent, nil)
+	c.do(http.MethodDelete, "/years/"+e.year+"/users/"+removed, nil).expect(t, http.StatusNoContent, nil)
+	// в другом году часы не считаются; там у того же человека своя должность и ставка
+	addStaff(t, c, e.otherYear, e.teacher1, "assistant", 0.5)
 	createRecord(t, c, e.otherYear, e.request(100, assign(e.teacher1, 100, false)))
 
 	t1Calc := calculations{FullTimeHoursTerm1: 30, PartTimeHoursTerm2: 10, CalculatedWage: 30.0 / 900, PartTimeCostYearly: 30, WageDiffHours: 30 - 900}
@@ -114,9 +116,13 @@ func TestYearLoad(t *testing.T) {
 	c.do(http.MethodGet, "/years/"+e.year+"/teachers", nil).expect(t, http.StatusOK, &teachers)
 	rows := map[string]teacherRow{}
 	for _, r := range teachers.SummaryTeachers {
-		rows[r.ID] = r
+		rows[r.UserID] = r
 	}
-	if len(rows) != 3 || rows[idle].ID != "" || rows[e.dispatcher].ID != "" || rows[teacher3].DeletedAt == nil {
+	if len(rows) != 3 || rows[idle].ID != "" || rows[removed].ID != "" || rows[e.dispatcher].ID != "" ||
+		rows[teacher3].User.DeletedAt == nil || rows[teacher3].DeletedAt != nil ||
+		rows[e.teacher2].DeletedAt == nil || rows[e.teacher2].User.DeletedAt != nil ||
+		rows[e.teacher1].Job != "professor" || rows[e.teacher1].Wage == nil || *rows[e.teacher1].Wage != 1 ||
+		rows[e.teacher1].User.Name != "Архипов А. В." || rows[e.teacher1].YearID != e.year {
 		t.Fatalf("teachers: %+v", teachers.SummaryTeachers)
 	}
 	sameCalc(t, "teacher1", rows[e.teacher1].calculations, t1Calc)
@@ -138,12 +144,25 @@ func TestYearLoad(t *testing.T) {
 		Records      []record     `json:"records"`
 	}
 	c.do(http.MethodGet, "/years/"+e.year+"/teachers/"+e.teacher2, nil).expect(t, http.StatusOK, &byTeacher)
-	if byTeacher.Teacher.ID != e.teacher2 || len(byTeacher.Records) != 2 || len(byTeacher.Records[0].Teachers) != 2 {
+	if byTeacher.Teacher.UserID != e.teacher2 || byTeacher.Teacher.ID != rows[e.teacher2].ID || byTeacher.Teacher.DeletedAt == nil ||
+		len(byTeacher.Records) != 2 || len(byTeacher.Records[0].Teachers) != 2 {
 		t.Fatalf("by teacher: %+v", byTeacher)
 	}
 	sameCalc(t, "by teacher", byTeacher.Calculations, t2Calc)
 	c.do(http.MethodGet, "/years/"+e.year+"/teachers/"+e.dispatcher, nil).expectError(t, http.StatusNotFound, "teacherNotFound")
 	c.do(http.MethodGet, "/years/"+e.year+"/teachers/"+unknownID, nil).expectError(t, http.StatusNotFound, "teacherNotFound")
+	c.do(http.MethodGet, "/years/"+e.otherYear+"/teachers/"+e.teacher2, nil).expectError(t, http.StatusNotFound, "teacherNotFound")
+
+	// тот же человек в другом году: должность и ставка того года, другой уровень стоимости
+	otherCalc := calculations{FullTimeHoursTerm1: 100, CalculatedWage: 100.0 / 900, WageDiffHours: 100 - 450}
+	c.do(http.MethodGet, "/years/"+e.otherYear+"/teachers", nil).expect(t, http.StatusOK, &teachers)
+	if len(teachers.SummaryTeachers) != 1 || teachers.SummaryTeachers[0].UserID != e.teacher1 ||
+		teachers.SummaryTeachers[0].Job != "assistant" || *teachers.SummaryTeachers[0].Wage != 0.5 {
+		t.Fatalf("other year teachers: %+v", teachers.SummaryTeachers)
+	}
+	sameCalc(t, "other year teacher1", teachers.SummaryTeachers[0].calculations, otherCalc)
+	sameCalc(t, "other year tier1", teachers.SummaryTier1, otherCalc)
+	sameCalc(t, "other year tier3", teachers.SummaryTier3, calculations{})
 	c.do(http.MethodGet, "/years/"+unknownID+"/teachers", nil).expectError(t, http.StatusNotFound, "unknownYear")
 
 	var disciplines []yearDiscipline

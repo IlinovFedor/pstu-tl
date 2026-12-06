@@ -59,6 +59,7 @@ var recordIssues = newEnumMap(map[api.RecordIssue]models.RecordIssue{
 	api.RecordIssueDeletedGroup:                  models.RecordIssueDeletedGroup,
 	api.RecordIssueDeletedClassroom:              models.RecordIssueDeletedClassroom,
 	api.RecordIssueDeletedTeacher:                models.RecordIssueDeletedTeacher,
+	api.RecordIssueDeletedYearTeacher:            models.RecordIssueDeletedYearTeacher,
 	api.RecordIssueDeletedRecordWithDistribution: models.RecordIssueDeletedRecordWithDistribution,
 })
 
@@ -199,13 +200,17 @@ func recordData(ctx context.Context, r *refs, d models.RecordData) (api.RecordDa
 	}, nil
 }
 
-// recordIssuesOf мягкие ошибки записи (models.RecordData.Issues) в API
-func recordIssuesOf(ctx context.Context, r *refs, d models.RecordData) ([]api.RecordIssue, error) {
+// recordIssuesOf мягкие ошибки записи года yearID (models.RecordData.Issues) в API
+func recordIssuesOf(ctx context.Context, r *refs, yearID uuid.UUID, d models.RecordData) ([]api.RecordIssue, error) {
 	deleted, err := r.deletedIDs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return mapSlice(d.Issues(deleted), recordIssues.api)
+	removed, err := r.removedIDs(ctx, yearID)
+	if err != nil {
+		return nil, err
+	}
+	return mapSlice(d.Issues(deleted, removed), recordIssues.api)
 }
 
 // recordResponse ответ по записи: связанные сущности с именами, курс групп в году записи, распределённые
@@ -243,7 +248,7 @@ func recordResponse(ctx context.Context, r *refs, rec *models.Record) (api.Recor
 		}
 		classroom = api.NewNilEntityRef(ref)
 	}
-	issues, err := recordIssuesOf(ctx, r, d)
+	issues, err := recordIssuesOf(ctx, r, rec.YearID(), d)
 	if err != nil {
 		return api.RecordResponse{}, err
 	}
