@@ -98,10 +98,11 @@ func writeInternal(w http.ResponseWriter) {
 }
 
 func writeError(w http.ResponseWriter, status int, code api.ErrorCode, message string) {
+	body := &api.Error{Code: code}
+	if message != "" {
+		body.Message = api.NewOptString(message)
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(struct {
-		Code    api.ErrorCode `json:"code"`
-		Message string        `json:"message,omitempty"`
-	}{code, message})
+	_ = json.NewEncoder(w).Encode(body)
 }
