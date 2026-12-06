@@ -33,7 +33,7 @@ func TestYearTeacherDefaults(t *testing.T) {
 			t.Errorf("%s: got %v %v %v", name, j, w, err)
 		}
 	}
-	if _, _, err := YearTeacherDefaults(nil, nil, nil); !errors.Is(err, ErrBadRequest) {
+	if _, _, err := YearTeacherDefaults(nil, nil, nil); !errors.Is(err, ErrJobRequired) {
 		t.Errorf("no job and no rows: %v", err)
 	}
 }

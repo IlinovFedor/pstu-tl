@@ -52,6 +52,7 @@ var errorStatuses = []errorStatus{
 	{models.ErrAlreadyInYear, http.StatusConflict, api.ErrorCodeAlreadyInYear},
 
 	{models.ErrInvalidFileData, http.StatusBadRequest, api.ErrorCodeInvalidFileData},
+	{models.ErrJobRequired, http.StatusBadRequest, api.ErrorCodeJobRequired},
 	{models.ErrUnexpectedGroupType, http.StatusBadRequest, api.ErrorCodeBadRequest},
 	{models.ErrBadRequest, http.StatusBadRequest, api.ErrorCodeBadRequest},
 }

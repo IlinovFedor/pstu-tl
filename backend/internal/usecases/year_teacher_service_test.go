@@ -29,7 +29,7 @@ func TestYearTeacher_CreateDefaults(t *testing.T) {
 	fresh := e.f.users.seed(models.UserRoleUser)
 
 	// строк нет: должность обязательна, ставка по умолчанию
-	if _, err := ys.CreateYearTeacher(ctx, e.yearID, fresh, nil, nil); !errors.Is(err, models.ErrBadRequest) {
+	if _, err := ys.CreateYearTeacher(ctx, e.yearID, fresh, nil, nil); !errors.Is(err, models.ErrJobRequired) {
 		t.Fatalf("no job for a person without rows: %v", err)
 	}
 	got, err := ys.CreateYearTeacher(ctx, e.yearID, fresh, ptrTo(models.JobAssistant), nil)

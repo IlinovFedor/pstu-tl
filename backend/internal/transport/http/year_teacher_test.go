@@ -57,7 +57,7 @@ func TestYearStaff(t *testing.T) {
 	rowPath := staffPath + "/" + person
 
 	// строк в других годах нет: должность обязательна
-	c.do(http.MethodPost, "/years/"+e.otherYear+"/users", map[string]any{"userId": person}).expectError(t, http.StatusBadRequest, "badRequest")
+	c.do(http.MethodPost, "/years/"+e.otherYear+"/users", map[string]any{"userId": person}).expectError(t, http.StatusBadRequest, "jobRequired")
 	prev := addStaff(t, c, e.otherYear, person, "associateProfessor", 0.75)
 	if prev.Job != "associateProfessor" || prev.Wage == nil || *prev.Wage != 0.75 || prev.YearID != e.otherYear {
 		t.Fatalf("other year row: %+v", prev)

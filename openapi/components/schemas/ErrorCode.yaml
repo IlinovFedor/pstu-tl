@@ -5,6 +5,7 @@ description: |
   - `unknownYear`, `teacherNotFound`, `unknownYearTeacher`, `unknownGroup`, `unknownDiscipline`, `unknownFaculty`, `unknownSpecialization`, `unknownDepartment`, `unknownBuilding`, `unknownClassroom`, `unknownUser`, `fileNotFound`, `unknownRecord`, `unknownLogSet` - сущность не найдена (404; ErrUnknown*, ErrTeacherNotFound, ErrFileNotFound). `teacherNotFound` - человека нет в составе года записи (удалённая строка состава считается) или он там диспетчер; `unknownYearTeacher` - ErrUnknownYearTeacher: человека нет в составе года, к строке которого обращается запрос;
   - `cannotRevert` - ErrCannotRevert;
   - `duplicateFileName`, `duplicateFileData` - ErrDuplicateFileName, ErrDuplicateFileData;
+  - `jobRequired` - ErrJobRequired (400): добавление в состав года без `job` человека, у которого нет строк состава в других годах;
   - `invalidFileData` - ErrInvalidFileData (файл не читается как шахматка, в нём нет строк или есть ошибки ячеек);
   - `liveFileExists` - ErrLiveFileExists: в году уже есть живая шахматка, новую загружают или старую восстанавливают после её удаления;
   - `duplicateLogin` - ErrDuplicateLogin (логин занят, в том числе удалённым пользователем);
@@ -36,6 +37,7 @@ enum:
   - duplicateFileName
   - duplicateFileData
   - invalidFileData
+  - jobRequired
   - liveFileExists
   - duplicateLogin
   - duplicateName

@@ -37,7 +37,8 @@ func (s *YearTeacherService) GetYearTeacher(ctx context.Context, yearID, userID 
 }
 
 // CreateYearTeacher добавляет пользователя в состав года. Не заданные должность и ставка берутся из последней
-// строки человека в других годах (models.YearTeacherDefaults). Строка в году уже есть, в том числе
+// строки человека в других годах (models.YearTeacherDefaults; строк нет и должность не задана -
+// models.ErrJobRequired). Строка в году уже есть, в том числе
 // удалённая, - models.ErrAlreadyInYear
 func (s *YearTeacherService) CreateYearTeacher(ctx context.Context, yearID, userID uuid.UUID, job *models.Job, wage *models.TeacherWage) (*models.YearTeacher, error) {
 	var res *models.YearTeacher

@@ -56,7 +56,7 @@ export function CreateForm({
   const dispatcher = job !== LATEST && !isTeacherJob(job);
   const conflict = isApiError(create.error, 'alreadyInYear');
   // 400 без должности: строк человека в других годах нет, взять её неоткуда
-  const needsJob = isApiError(create.error, 'badRequest') && job === LATEST;
+  const needsJob = isApiError(create.error, 'jobRequired');
 
   const reset = () => create.reset();
 

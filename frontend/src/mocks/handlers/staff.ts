@@ -8,7 +8,6 @@ import {
   find,
   hasHoursIn,
   historyOf,
-  isService,
   nowIso,
   staffRow,
   yearTeacherData,
@@ -61,11 +60,10 @@ export const handlers = [
     const body = (await request.json()) as S<'YearTeacherCreateRequest'>;
     const user = find(db.users, body.userId);
     if (!user) return notFound('unknownUser');
-    if (isService(user)) return apiError(400, 'badRequest', 'service user cannot be in the year staff');
     if (staffRow(yearId, user.id)) return apiError(409, 'alreadyInYear', 'person is already in the year staff');
     const latest = latestRow(yearId, user.id);
     const job = body.job ?? latest?.job;
-    if (!job) return apiError(400, 'badRequest', 'job is required: the person has no rows in other years');
+    if (!job) return apiError(400, 'jobRequired', 'job is required: the person has no rows in other years');
     if (!isTeacherJob(job) && body.wage !== undefined) return apiError(400, 'badRequest', 'dispatcher has no wage');
     const wage = isTeacherJob(job) ? (body.wage ?? latest?.wage ?? 1) : null;
     if (wage !== null && wage < 0) return apiError(400, 'badRequest', 'wage must be >= 0');

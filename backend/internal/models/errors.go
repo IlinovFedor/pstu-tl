@@ -38,6 +38,9 @@ var (
 	// его в этом году не преподавателем: смена должности на диспетчера, откат LogSet
 	ErrTeacherHasHours = errors.New("teacher has hours")
 
+	// ErrJobRequired у человека нет строк состава в других годах, а должность новой строки не задана
+	ErrJobRequired = errors.New("job is required")
+
 	// ErrAlreadyInYear человек уже есть в составе года, в том числе удалённой строкой: её восстанавливают
 	ErrAlreadyInYear = errors.New("user is already in the year staff")
 

@@ -132,7 +132,7 @@ func (y *YearTeacher) SetData(data YearTeacherData) {
 
 // YearTeacherDefaults должность и ставка новой строки состава года. Не заданное берётся из latest - последней
 // строки человека в других годах (по году начала, затем по id), удалённой тоже; ставки нет и там (нет строк,
-// или последняя - диспетчер) - DefaultWage. Должность обязательна, если строк нет. У диспетчера ставки нет,
+// или последняя - диспетчер) - DefaultWage. Должность обязательна, если строк нет (ErrJobRequired). У диспетчера ставки нет,
 // заданная ставка диспетчеру - ErrBadRequest (из Validate)
 func YearTeacherDefaults(job *Job, wage *TeacherWage, latest *YearTeacherData) (Job, *TeacherWage, error) {
 	var j Job
@@ -142,7 +142,7 @@ func YearTeacherDefaults(job *Job, wage *TeacherWage, latest *YearTeacherData) (
 	case latest != nil:
 		j = latest.job
 	default:
-		return 0, nil, fmt.Errorf("%w: job is required for a person with no year rows", ErrBadRequest)
+		return 0, nil, fmt.Errorf("%w: the person has no rows in other years", ErrJobRequired)
 	}
 	if !j.IsTeacher() {
 		return j, copyPtr(wage), nil
