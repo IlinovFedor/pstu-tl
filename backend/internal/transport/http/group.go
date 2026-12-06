@@ -8,27 +8,18 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/transport/http/api"
 )
 
-var studentGroupTypes = map[api.StudentGroupType]models.GroupType{
-	api.StudentGroupTypeBachelor: models.GroupTypeBachelor,
-	api.StudentGroupTypeBachelorPartTime: models.GroupTypeBachelorPartTime,
+// studentGroupTypes типы студенческих групп; тип аспирантов сюда не попадает
+var studentGroupTypes = newEnumMap(map[api.StudentGroupType]models.GroupType{
+	api.StudentGroupTypeBachelor:                    models.GroupTypeBachelor,
+	api.StudentGroupTypeBachelorPartTime:            models.GroupTypeBachelorPartTime,
 	api.StudentGroupTypeBachelorPartTimeAccelerated: models.GroupTypeBachelorPartTimeAccelerated,
-	api.StudentGroupTypeBachelorEvening: models.GroupTypeBachelorEvening,
-	api.StudentGroupTypeBachelorEveningAccelerated: models.GroupTypeBachelorEveningAccelerated,
-	api.StudentGroupTypeSpecialist: models.GroupTypeSpecialist,
-	api.StudentGroupTypeMaster: models.GroupTypeMaster,
-	api.StudentGroupTypeMasterPartTime: models.GroupTypeMasterPartTime,
-	api.StudentGroupTypeMasterEvening: models.GroupTypeMasterEvening,
-}
-
-// apiStudentGroupType тип студенческой группы в API; тип аспирантов сюда не попадает
-func apiStudentGroupType(t models.GroupType) (api.StudentGroupType, error) {
-	for apiType, modelType := range studentGroupTypes {
-		if modelType == t {
-			return apiType, nil
-		}
-	}
-	return "", fmt.Errorf("unexpected student group type %d", t)
-}
+	api.StudentGroupTypeBachelorEvening:             models.GroupTypeBachelorEvening,
+	api.StudentGroupTypeBachelorEveningAccelerated:  models.GroupTypeBachelorEveningAccelerated,
+	api.StudentGroupTypeSpecialist:                  models.GroupTypeSpecialist,
+	api.StudentGroupTypeMaster:                      models.GroupTypeMaster,
+	api.StudentGroupTypeMasterPartTime:              models.GroupTypeMasterPartTime,
+	api.StudentGroupTypeMasterEvening:               models.GroupTypeMasterEvening,
+})
 
 // groupParts состояние группы в API: заполнено ровно одно из student и postgraduate
 type groupParts struct {
@@ -52,7 +43,7 @@ func newGroupParts(d models.GroupData) (groupParts, error) {
 	if !ok {
 		return groupParts{}, fmt.Errorf("group data has neither student nor postgraduate fields")
 	}
-	groupType, err := apiStudentGroupType(d.GroupType())
+	groupType, err := studentGroupTypes.api(d.GroupType())
 	if err != nil {
 		return groupParts{}, err
 	}
@@ -152,16 +143,16 @@ func (h *Handler) CreateGroup(ctx context.Context, req api.GroupRequest) (api.Cr
 	switch req.Type {
 	case api.StudentGroupBaseGroupRequest:
 		b := req.StudentGroupBase
-		groupType, ok := studentGroupTypes[b.GroupType]
-		if !ok {
-			return nil, fmt.Errorf("unexpected group type %q", b.GroupType)
+		groupType, typeErr := studentGroupTypes.model(b.GroupType)
+		if typeErr != nil {
+			return nil, typeErr
 		}
 		item, err = h.s.Groups.CreateStudentGroup(ctx, b.FacultyId, b.SpecializationId, b.YearOfEnrollment, b.SequenceNumber, groupType)
 	case api.PostgraduateGroupBaseGroupRequest:
 		b := req.PostgraduateGroupBase
 		item, err = h.s.Groups.CreatePostgraduateGroup(ctx, b.SpecializationId, b.DepartmentId, b.Snr, b.YearOfEnrollment)
 	default:
-		return nil, fmt.Errorf("unexpected group request type %q", req.Type)
+		return nil, unexpectedEnum(req.Type)
 	}
 	if err != nil {
 		return nil, err
@@ -177,16 +168,16 @@ func (h *Handler) UpdateGroup(ctx context.Context, req api.GroupRequest, params 
 	switch req.Type {
 	case api.StudentGroupBaseGroupRequest:
 		b := req.StudentGroupBase
-		groupType, ok := studentGroupTypes[b.GroupType]
-		if !ok {
-			return nil, fmt.Errorf("unexpected group type %q", b.GroupType)
+		groupType, typeErr := studentGroupTypes.model(b.GroupType)
+		if typeErr != nil {
+			return nil, typeErr
 		}
 		item, err = h.s.Groups.UpdateStudentGroup(ctx, params.GroupId, b.FacultyId, b.SpecializationId, b.YearOfEnrollment, b.SequenceNumber, groupType)
 	case api.PostgraduateGroupBaseGroupRequest:
 		b := req.PostgraduateGroupBase
 		item, err = h.s.Groups.UpdatePostgraduateGroup(ctx, params.GroupId, b.SpecializationId, b.DepartmentId, b.Snr, b.YearOfEnrollment)
 	default:
-		return nil, fmt.Errorf("unexpected group request type %q", req.Type)
+		return nil, unexpectedEnum(req.Type)
 	}
 	if err != nil {
 		return nil, err

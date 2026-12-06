@@ -33,12 +33,7 @@ properties:
       type: string
       format: uuid
   subgroup:
-    description: Колонка «Подгруппа», одна на все группы записи - 0 обе подгруппы, 1 первая, 2 вторая
-    type: integer
-    enum:
-      - 0
-      - 1
-      - 2
+    $ref: ./Subgroup.yaml
   students:
     description: Колонка «Кол. студ.»
     type: integer

@@ -2,7 +2,6 @@ package httptransport
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 	"github.com/IlinovFedor/pstu-tl/internal/transport/http/api"
@@ -10,7 +9,7 @@ import (
 )
 
 // userRoles роли в API и models. admin и system в запросах разбираются: отказ даёт usecase (400)
-var userRoles = map[api.UserRole]models.UserRole{
+var userRoles = newEnumMap(map[api.UserRole]models.UserRole{
 	api.UserRoleAdmin:              models.UserRoleAdmin,
 	api.UserRoleDispatcher:         models.UserRoleDispatcher,
 	api.UserRoleAssistant:          models.UserRoleAssistant,
@@ -20,47 +19,37 @@ var userRoles = map[api.UserRole]models.UserRole{
 	api.UserRoleSeniorLecturer:     models.UserRoleSeniorLecturer,
 	api.UserRoleDean:               models.UserRoleDean,
 	api.UserRoleSystem:             models.UserRoleSystem,
-}
-
-func apiUserRole(r models.UserRole) (api.UserRole, error) {
-	for apiRole, modelRole := range userRoles {
-		if modelRole == r {
-			return apiRole, nil
-		}
-	}
-	return "", fmt.Errorf("unexpected user role %d", r)
-}
+})
 
 // teacherWages ставки в API и models
-var teacherWages = map[api.TeacherWage]models.TeacherWage{
+var teacherWages = newEnumMap(map[api.TeacherWage]models.TeacherWage{
 	api.TeacherWage025: models.WageQuarter,
 	api.TeacherWage05:  models.WageHalf,
 	api.TeacherWage1:   models.WageFull,
-}
+})
 
 func apiTeacherWage(w *models.TeacherWage) (api.NilTeacherWage, error) {
 	if w == nil {
 		return api.NilTeacherWage{Null: true}, nil
 	}
-	for apiWage, modelWage := range teacherWages {
-		if modelWage == *w {
-			return api.NewNilTeacherWage(apiWage), nil
-		}
+	v, err := teacherWages.api(*w)
+	if err != nil {
+		return api.NilTeacherWage{}, err
 	}
-	return api.NilTeacherWage{}, fmt.Errorf("unexpected teacher wage %v", *w)
+	return api.NewNilTeacherWage(v), nil
 }
 
 // newUserData данные пользователя из полей запроса; login пустой - сгенерировать (только при создании)
 func newUserData(login, name string, role api.UserRole, departmentID api.NilUUID, wage api.NilTeacherWage) (models.UserData, error) {
-	modelRole, ok := userRoles[role]
-	if !ok {
-		return models.UserData{}, fmt.Errorf("unexpected role %q", role)
+	modelRole, err := userRoles.model(role)
+	if err != nil {
+		return models.UserData{}, err
 	}
 	var modelWage *models.TeacherWage
 	if w, ok := wage.Get(); ok {
-		v, ok := teacherWages[w]
-		if !ok {
-			return models.UserData{}, fmt.Errorf("unexpected wage %v", w)
+		v, err := teacherWages.model(w)
+		if err != nil {
+			return models.UserData{}, err
 		}
 		modelWage = &v
 	}
@@ -68,7 +57,7 @@ func newUserData(login, name string, role api.UserRole, departmentID api.NilUUID
 }
 
 func userData(d models.UserData) (api.UserData, error) {
-	role, err := apiUserRole(d.Role())
+	role, err := userRoles.api(d.Role())
 	if err != nil {
 		return api.UserData{}, err
 	}

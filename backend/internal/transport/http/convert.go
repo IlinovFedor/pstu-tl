@@ -2,37 +2,29 @@ package httptransport
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 	"github.com/IlinovFedor/pstu-tl/internal/transport/http/api"
 )
 
-var logSetKinds = map[models.LogSetKind]api.LogSetKind{
-	models.LogSetKindCreate:         api.LogSetKindCreate,
-	models.LogSetKindUpdate:         api.LogSetKindUpdate,
-	models.LogSetKindDelete:         api.LogSetKindDelete,
-	models.LogSetKindRestore:        api.LogSetKindRestore,
-	models.LogSetKindBatchEdit:      api.LogSetKindBatchEdit,
-	models.LogSetKindImport:         api.LogSetKindImport,
-	models.LogSetKindFileDelete:     api.LogSetKindFileDelete,
-	models.LogSetKindFileRestore:    api.LogSetKindFileRestore,
-	models.LogSetKindRevert:         api.LogSetKindRevert,
-	models.LogSetKindAutofill:       api.LogSetKindAutofill,
-	models.LogSetKindAutoremove:     api.LogSetKindAutoremove,
-	models.LogSetKindPasswordChange: api.LogSetKindPasswordChange,
-}
-
-func logSetKind(k models.LogSetKind) (api.LogSetKind, error) {
-	if v, ok := logSetKinds[k]; ok {
-		return v, nil
-	}
-	return "", fmt.Errorf("unexpected log set kind %d", k)
-}
+var logSetKinds = newEnumMap(map[api.LogSetKind]models.LogSetKind{
+	api.LogSetKindCreate:         models.LogSetKindCreate,
+	api.LogSetKindUpdate:         models.LogSetKindUpdate,
+	api.LogSetKindDelete:         models.LogSetKindDelete,
+	api.LogSetKindRestore:        models.LogSetKindRestore,
+	api.LogSetKindBatchEdit:      models.LogSetKindBatchEdit,
+	api.LogSetKindImport:         models.LogSetKindImport,
+	api.LogSetKindFileDelete:     models.LogSetKindFileDelete,
+	api.LogSetKindFileRestore:    models.LogSetKindFileRestore,
+	api.LogSetKindRevert:         models.LogSetKindRevert,
+	api.LogSetKindAutofill:       models.LogSetKindAutofill,
+	api.LogSetKindAutoremove:     models.LogSetKindAutoremove,
+	api.LogSetKindPasswordChange: models.LogSetKindPasswordChange,
+})
 
 // logSetSummary операция для истории и ленты: автор с именем
 func logSetSummary(ctx context.Context, r *refs, ls models.LogSet) (api.LogSetSummary, error) {
-	kind, err := logSetKind(ls.Kind())
+	kind, err := logSetKinds.api(ls.Kind())
 	if err != nil {
 		return api.LogSetSummary{}, err
 	}

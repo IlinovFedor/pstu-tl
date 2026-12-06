@@ -88,7 +88,7 @@ const DISCIPLINES = [
 type RecTpl = {
   type: S<'RecordType'>;
   groups: string[];
-  subgroup?: S<'RecordData'>['subgroup'];
+  subgroup?: S<'Subgroup'>;
   students: number;
   hours: number;
   term: S<'Term'>;

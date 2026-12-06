@@ -8,6 +8,7 @@ import type {
   RecordIssue,
   RecordType,
   StudyForm,
+  Subgroup,
   UserRole,
 } from '@/api/types';
 
@@ -149,7 +150,7 @@ export const recordIssueText: Record<RecordIssue, string> = {
     'Запись удалена, а назначения преподавателей у неё есть. Эти часы не считаются в нагрузке, пока запись не восстановят или назначения не снимут.',
 };
 
-export const subgroupLabel: Record<0 | 1 | 2, string> = {
+export const subgroupLabel: Record<Subgroup, string> = {
   0: 'обе подгруппы',
   1: 'подгр. 1',
   2: 'подгр. 2',

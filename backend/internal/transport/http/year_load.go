@@ -3,7 +3,6 @@ package httptransport
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"slices"
 	"uuid"
 
@@ -168,7 +167,7 @@ func planHours(byType map[models.RecordType]int) (api.PlanHours, error) {
 	for t, hours := range byType {
 		f, ok := fields[t]
 		if !ok {
-			return api.PlanHours{}, fmt.Errorf("unexpected record type %d", t)
+			return api.PlanHours{}, unexpectedEnum(t)
 		}
 		if hours != 0 {
 			*f = api.NewOptInt(hours)

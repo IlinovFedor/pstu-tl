@@ -12,12 +12,12 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/usecases"
 )
 
-var terms = map[api.Term]models.Term{
+var terms = newEnumMap(map[api.Term]models.Term{
 	api.Term1: models.TermFirst,
 	api.Term2: models.TermSecond,
-}
+})
 
-var recordTypes = map[api.RecordType]models.RecordType{
+var recordTypes = newEnumMap(map[api.RecordType]models.RecordType{
 	api.RecordTypeLecture:             models.RecordTypeLecture,
 	api.RecordTypePractice:            models.RecordTypePractice,
 	api.RecordTypeKsr:                 models.RecordTypeKsr,
@@ -35,14 +35,13 @@ var recordTypes = map[api.RecordType]models.RecordType{
 	api.RecordTypeGek:                 models.RecordTypeGek,
 	api.RecordTypeStateExam:           models.RecordTypeStateExam,
 	api.RecordTypeThesisReview:        models.RecordTypeThesisReview,
-}
+})
 
-// subgroups подгруппа в API (0, 1, 2; у запроса, ответа и состояния свои типы-числа) и models
-var subgroups = map[int]models.SubgroupType{
-	0: models.SubgroupTypeBoth,
-	1: models.SubgroupTypeFirst,
-	2: models.SubgroupTypeSecond,
-}
+var subgroups = newEnumMap(map[api.Subgroup]models.SubgroupType{
+	api.Subgroup0: models.SubgroupTypeBoth,
+	api.Subgroup1: models.SubgroupTypeFirst,
+	api.Subgroup2: models.SubgroupTypeSecond,
+})
 
 // classroomRequirements требования к аудитории: значение API и бит маски models, в порядке ответа
 var classroomRequirements = []struct {
@@ -54,42 +53,31 @@ var classroomRequirements = []struct {
 	{api.ClassroomRequirementMarkerBoard, models.RequirementMarkerBoard},
 }
 
-var recordIssues = map[models.RecordIssue]api.RecordIssue{
-	models.RecordIssueOverDistributed:               api.RecordIssueOverDistributed,
-	models.RecordIssueDeletedTeacher:                api.RecordIssueDeletedTeacher,
-	models.RecordIssueDeletedRecordWithDistribution: api.RecordIssueDeletedRecordWithDistribution,
-}
-
-// keyOf ключ значения v в m
-func keyOf[K, V comparable](m map[K]V, v V) (K, bool) {
-	for k, mv := range m {
-		if mv == v {
-			return k, true
-		}
-	}
-	var zero K
-	return zero, false
-}
+var recordIssues = newEnumMap(map[api.RecordIssue]models.RecordIssue{
+	api.RecordIssueOverDistributed:               models.RecordIssueOverDistributed,
+	api.RecordIssueDeletedTeacher:                models.RecordIssueDeletedTeacher,
+	api.RecordIssueDeletedRecordWithDistribution: models.RecordIssueDeletedRecordWithDistribution,
+})
 
 // newRecordData данные записи из запроса; deletedAt ставит usecase
 func newRecordData(req *api.RecordRequest) (models.RecordData, error) {
-	term, ok := terms[req.Term]
-	if !ok {
-		return models.RecordData{}, fmt.Errorf("unexpected term %d", req.Term)
+	term, err := terms.model(req.Term)
+	if err != nil {
+		return models.RecordData{}, err
 	}
-	recordType, ok := recordTypes[req.RecordType]
-	if !ok {
-		return models.RecordData{}, fmt.Errorf("unexpected record type %q", req.RecordType)
+	recordType, err := recordTypes.model(req.RecordType)
+	if err != nil {
+		return models.RecordData{}, err
 	}
-	subgroup, ok := subgroups[int(req.Subgroup)]
-	if !ok {
-		return models.RecordData{}, fmt.Errorf("unexpected subgroup %d", req.Subgroup)
+	subgroup, err := subgroups.model(req.Subgroup)
+	if err != nil {
+		return models.RecordData{}, err
 	}
 	var requirements models.ClassroomRequirements
 	for _, v := range req.Requirements {
 		i := indexOfRequirement(v)
 		if i < 0 {
-			return models.RecordData{}, fmt.Errorf("unexpected classroom requirement %q", v)
+			return models.RecordData{}, unexpectedEnum(v)
 		}
 		requirements |= classroomRequirements[i].bit
 	}
@@ -122,23 +110,23 @@ func indexOfRequirement(v api.ClassroomRequirement) int {
 type recordFields struct {
 	term         api.Term
 	recordType   api.RecordType
-	subgroup     int
+	subgroup     api.Subgroup
 	requirements []api.ClassroomRequirement
 	teachers     []api.TeacherHours
 }
 
 func newRecordFields(ctx context.Context, r *refs, d models.RecordData) (recordFields, error) {
-	term, ok := keyOf(terms, d.Term())
-	if !ok {
-		return recordFields{}, fmt.Errorf("unexpected term %d", d.Term())
+	term, err := terms.api(d.Term())
+	if err != nil {
+		return recordFields{}, err
 	}
-	recordType, ok := keyOf(recordTypes, d.RecordType())
-	if !ok {
-		return recordFields{}, fmt.Errorf("unexpected record type %d", d.RecordType())
+	recordType, err := recordTypes.api(d.RecordType())
+	if err != nil {
+		return recordFields{}, err
 	}
-	subgroup, ok := keyOf(subgroups, d.Subgroup())
-	if !ok {
-		return recordFields{}, fmt.Errorf("unexpected subgroup %d", d.Subgroup())
+	subgroup, err := subgroups.api(d.Subgroup())
+	if err != nil {
+		return recordFields{}, err
 	}
 	requirements := make([]api.ClassroomRequirement, 0, len(classroomRequirements))
 	var known models.ClassroomRequirements
@@ -190,7 +178,7 @@ func recordData(ctx context.Context, r *refs, d models.RecordData) (api.RecordDa
 		Term:         f.term,
 		DisciplineId: d.DisciplineID(),
 		Groups:       d.Groups(),
-		Subgroup:     api.RecordDataSubgroup(f.subgroup),
+		Subgroup:     f.subgroup,
 		Students:     d.Students(),
 		RecordType:   f.recordType,
 		Hours:        d.Hours(),
@@ -219,12 +207,7 @@ func recordIssuesOf(ctx context.Context, r *refs, d models.RecordData) ([]api.Re
 		deleted[t.TeacherID()] = v
 	}
 	issues := d.Issues(func(id uuid.UUID) bool { return deleted[id] })
-	return mapSlice(issues, func(issue models.RecordIssue) (api.RecordIssue, error) {
-		if v, ok := recordIssues[issue]; ok {
-			return v, nil
-		}
-		return "", fmt.Errorf("unexpected record issue %d", issue)
-	})
+	return mapSlice(issues, recordIssues.api)
 }
 
 // recordResponse ответ по записи: связанные сущности с именами, курс групп в году записи, распределённые
@@ -272,7 +255,7 @@ func recordResponse(ctx context.Context, r *refs, rec *models.Record) (api.Recor
 		Term:             f.term,
 		Discipline:       discipline,
 		Groups:           groups,
-		Subgroup:         api.RecordResponseSubgroup(f.subgroup),
+		Subgroup:         f.subgroup,
 		Students:         d.Students(),
 		RecordType:       f.recordType,
 		Hours:            d.Hours(),
