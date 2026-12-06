@@ -60,8 +60,6 @@ func TestUnknownRefs(t *testing.T) {
 	mustNoErr(t, err)
 	faculty, err := s.faculties.CreateFaculty(ctx, "ЭТФ")
 	mustNoErr(t, err)
-	dep, err := s.departments.CreateDepartment(ctx, "ИТАС")
-	mustNoErr(t, err)
 	spec, err := specs.CreateSpecialization(ctx, "РИС")
 	mustNoErr(t, err)
 	building, err := buildings.CreateBuilding(ctx, "Главный")
@@ -72,7 +70,7 @@ func TestUnknownRefs(t *testing.T) {
 	mustNoErr(t, err)
 	classroom, err := classrooms.CreateClassroom(ctx, "101", building.ID())
 	mustNoErr(t, err)
-	teacher, err := s.users.CreateUser(ctx, models.NewUserData("", "Иванов", models.UserRoleAssistant, ptr(dep.ID()), ptr(models.WageFull), nil), "")
+	user, err := s.users.CreateUser(ctx, "", "Иванов", "")
 	mustNoErr(t, err)
 
 	unknown := uuid.NewV7()
@@ -138,14 +136,24 @@ func TestUnknownRefs(t *testing.T) {
 			_, err := groups.CreatePostgraduateGroup(ctx, spec.ID(), unknown, "снр", 2025)
 			return err
 		}, models.ErrUnknownDepartment},
-		"user in unknown department": {func() error {
-			_, err := s.users.CreateUser(ctx, models.NewUserData("", "Петров", models.UserRoleAssistant, &unknown, ptr(models.WageFull), nil), "")
+		"staff in unknown year": {func() error {
+			_, err := s.staff.CreateYearTeacher(ctx, unknown, user.ID(), ptr(models.JobAssistant), nil)
 			return err
-		}, models.ErrUnknownDepartment},
-		"user moved to unknown department": {func() error {
-			_, err := s.users.UpdateUser(ctx, teacher.ID(), models.NewUserData(teacher.Login(), "Иванов", models.UserRoleAssistant, &unknown, ptr(models.WageFull), nil))
+		}, models.ErrUnknownYear},
+		"staff of unknown user": {func() error {
+			_, err := s.staff.CreateYearTeacher(ctx, year.ID(), unknown, ptr(models.JobAssistant), nil)
 			return err
-		}, models.ErrUnknownDepartment},
+		}, models.ErrUnknownUser},
+		"record with a teacher not in staff": {func() error {
+			d := valid
+			d.SetTeachers([]models.TeacherHours{models.NewTeacherHours(user.ID(), 1, false)})
+			_, err := s.records.CreateRecord(ctx, year.ID(), d)
+			return err
+		}, models.ErrTeacherNotFound},
+		"staff of unknown year": {func() error {
+			_, err := repository.NewYearTeacherRepository(db).GetYearTeachers(ctx, unknown)
+			return err
+		}, models.ErrUnknownYear},
 		"records of unknown year": {func() error {
 			_, err := records.GetRecordsByYear(ctx, unknown, true)
 			return err
@@ -166,6 +174,9 @@ func TestUnknownRefs(t *testing.T) {
 	mustNoErr(t, err)
 	if list, err := records.GetRecordsByYear(ctx, empty.ID(), true); err != nil || len(list) != 0 {
 		t.Fatalf("records of empty year: %v %v", list, err)
+	}
+	if list, err := repository.NewYearTeacherRepository(db).GetYearTeachers(ctx, empty.ID()); err != nil || len(list) != 0 {
+		t.Fatalf("staff of empty year: %v %v", list, err)
 	}
 	if list, err := repository.NewFileImportRepository(db).GetFileImportsByYear(ctx, empty.ID(), true); err != nil || len(list) != 0 {
 		t.Fatalf("files of empty year: %v %v", list, err)
