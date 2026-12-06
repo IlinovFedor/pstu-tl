@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { createColumnHelper } from '@tanstack/react-table';
 import type { RecordResponse } from '@/api/types';
 import { formatHours, formatNumber } from '@/lib/format';
-import { recordIssueShort, recordIssueText, recordTypeLabel, recordTypeShort } from '@/lib/labels';
+import { recordIssueShort, recordIssueText, recordTypeLabel, recordTypeShort, subgroupLabel } from '@/lib/labels';
 import { cx } from '@/lib/cx';
 import { DataTable } from '@/ui/DataTable';
 import { CompleteMark, FlagTag, FormTag, RefName, RemainTag, Tag, WarnTag } from '@/ui/StatusBadge';
@@ -56,6 +56,8 @@ export function RecordsTable({
             col.accessor((r) => r.discipline.name, {
               id: 'discipline',
               header: 'Дисциплина',
+              size: 280,
+              meta: { wrap: true },
               cell: (c) => (
                 <Struck on={!!c.row.original.deletedAt}>
                   <RefName r={c.row.original.discipline} />
@@ -64,29 +66,26 @@ export function RecordsTable({
             }),
           ]
         : []),
-      col.accessor((r) => r.groups.map((g) => g.group.name).join(', '), {
+      col.accessor((r) => [...r.groups.map((g) => g.group.name), r.subgroup ? subgroupLabel[r.subgroup] : ''].filter(Boolean).join('\n'), {
         id: 'groups',
         header: 'Группы',
+        size: 160,
+        meta: { wrap: true },
         cell: (c) => {
           const r = c.row.original;
           if (!r.groups.length) return <span className="text-muted">без групп</span>;
-          const text = [r.groups.map((g) => g.group.name).join(', '), subgroupShort(r.subgroup)].filter(Boolean).join(' ');
-          const forms = [...new Set(r.groups.map((g) => formOf(g.group.id)))];
           return (
-            <span className="flex min-w-0 items-center gap-1" title={text}>
-              <Struck on={!!r.deletedAt}>
-                {r.groups.map((g, i) => (
-                  <span key={g.group.id}>
-                    {i > 0 && ', '}
+            <Lines>
+              {r.groups.map((g, i) => (
+                <span key={g.group.id} className="flex min-w-0 items-center gap-1">
+                  <Struck on={!!r.deletedAt}>
                     <RefName r={g.group} />
-                  </span>
-                ))}
-                {r.subgroup ? ` ${subgroupShort(r.subgroup)}` : ''}
-              </Struck>
-              {forms.map((f) => (
-                <FormTag key={f} form={f} />
+                    {r.subgroup !== 0 && i === r.groups.length - 1 && <span className="text-muted"> {subgroupShort(r.subgroup)}</span>}
+                  </Struck>
+                  <FormTag form={formOf(g.group.id)} />
+                </span>
               ))}
-            </span>
+            </Lines>
           );
         },
       }),
@@ -99,7 +98,7 @@ export function RecordsTable({
       col.accessor('term', { header: 'Сем', size: 44, meta: { align: 'center', headerTitle: 'Семестр' } }),
       col.accessor('recordType', {
         header: 'Вид',
-        size: 64,
+        size: 72,
         cell: (c) => <span title={recordTypeLabel[c.getValue()]}>{recordTypeShort[c.getValue()]}</span>,
       }),
       col.accessor('hours', {
@@ -116,26 +115,31 @@ export function RecordsTable({
           );
         },
       }),
-      col.accessor((r) => r.teachers.map(assignmentLabel).join(', '), {
+      col.accessor((r) => r.teachers.map(assignmentLabel).join('\n'), {
         id: 'teachers',
         header: 'Преподаватели',
+        size: 190,
+        meta: { wrap: true },
         cell: (c) => {
           const r = c.row.original;
           if (!r.teachers.length) return <span className="text-muted">—</span>;
-          return r.teachers.map((t, i) => (
-            <span key={t.teacherId + i}>
-              {i > 0 && ', '}
-              <RefName r={t.teacher} />{' '}
-              <span className="tnum">{formatNumber(t.hours)}</span>
-              {t.isExtra && <span className="text-muted"> доп</span>}
-            </span>
-          ));
+          return (
+            <Lines>
+              {r.teachers.map((t, i) => (
+                <span key={t.teacherId + i}>
+                  <RefName r={t.teacher} /> <span className="tnum">{formatNumber(t.hours)}</span>
+                  {t.isExtra && <span className="text-muted"> доп</span>}
+                </span>
+              ))}
+            </Lines>
+          );
         },
       }),
       col.display({
         id: 'status',
         header: 'Статус',
         size: 168,
+        meta: { wrap: true },
         cell: (c) => <RecordStatus r={c.row.original} />,
       }),
     ],
@@ -158,6 +162,7 @@ export function RecordsTable({
       onOpen={onOpen}
       onEscape={onEscape}
       selectable
+      alignTop
       selected={selected}
       onSelectedChange={onSelectedChange}
       rowMarker={(r) => (r.issues.length ? 'warn' : null)}
@@ -167,14 +172,19 @@ export function RecordsTable({
 }
 
 function Struck({ on, children }: { on: boolean; children: React.ReactNode }) {
-  return <span className={cx('truncate', on && 'line-through')}>{children}</span>;
+  return <span className={cx('min-w-0', on && 'line-through')}>{children}</span>;
+}
+
+/** Список в ячейке: элемент на строку, ничего не обрезается */
+function Lines({ children }: { children: React.ReactNode }) {
+  return <span className="flex min-w-0 flex-col">{children}</span>;
 }
 
 /** Статус записи: удалена, ✓, «ост. N ч», мягкие ошибки, пометка. Никогда не только цветом */
 export function RecordStatus({ r }: { r: RecordResponse }) {
   const rest = remainder(r);
   return (
-    <span className="flex items-center gap-1 overflow-hidden">
+    <span className="flex flex-wrap items-center gap-1">
       {r.deletedAt && <Tag tone="muted">удалена</Tag>}
       {!r.deletedAt && r.isComplete && <CompleteMark />}
       {!r.deletedAt && rest > 0 && <RemainTag title={`Осталось распределить ${formatHours(rest)}`}>ост. {formatHours(rest)}</RemainTag>}

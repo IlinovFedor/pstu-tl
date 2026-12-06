@@ -1,6 +1,6 @@
-// Список дисциплин года (~300px): поиск, фильтры «нераспределённые», «с ошибками», «с удалёнными»,
+// Список дисциплин года (300px, ширина тянется за правый край): поиск, фильтры «нераспределённые», «с ошибками», «с удалёнными»,
 // «помеченные» со счётчиками (вместе — через И), «Показать удалённые». В строке — название,
-// распределено/план, преподаватели и значки тех же признаков. Стрелки переключают дисциплину.
+// распределено/план, преподаватели и значки тех же признаков, всё без обрезки. Стрелки переключают дисциплину.
 import { useMemo } from 'react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { AlertTriangle, Flag, Trash2 } from 'lucide-react';
@@ -11,6 +11,7 @@ import { DataTable } from '@/ui/DataTable';
 import { Checkbox, SearchInput } from '@/ui/fields';
 import { Icon } from '@/ui/Icon';
 import { Panel } from '@/ui/Panel';
+import { ResizeHandle, useStoredSize } from '@/ui/resize';
 import { CompleteMark, Tag } from '@/ui/StatusBadge';
 
 const col = createColumnHelper<YearDiscipline>();
@@ -65,6 +66,7 @@ export function DisciplineList({
   onActiveChange: (id: string) => void;
   onOpen: (id: string) => void;
 }) {
+  const [width, setWidth] = useStoredSize('disciplines-list');
   const rows = useMemo(() => (data ? filterDisciplines(data, filter) : undefined), [data, filter]);
   const counts = useMemo(
     () => Object.fromEntries(filters.map(({ id }) => [id, data?.filter(marks[id]).length ?? 0])) as Record<keyof typeof marks, number>,
@@ -75,15 +77,16 @@ export function DisciplineList({
     () => [
       col.display({
         id: 'item',
+        meta: { wrap: true },
         cell: ({ row: { original: d } }) => (
-          <div className="flex min-w-0 flex-col py-1" title={d.name}>
-            <div className="flex min-w-0 items-center gap-2">
-              <span className={cx('min-w-0 flex-1 truncate', d.deletedAt && 'text-muted line-through')}>{d.name}</span>
-              <span className="tnum shrink-0 text-sm" title="Распределено / план">
+          <div className="flex min-w-0 flex-col py-1">
+            <div className="flex min-w-0 items-start gap-2">
+              <span className={cx('min-w-0 flex-1', d.deletedAt && 'text-muted line-through')}>{d.name}</span>
+              <span className="tnum shrink-0 pt-0.5 text-sm" title="Распределено / план">
                 {formatNumber(d.distributedHoursTotal)}
                 <span className="text-muted">/{formatNumber(d.planHoursTotal)}</span>
               </span>
-              <span className="flex shrink-0 items-center gap-0.5">
+              <span className="flex shrink-0 items-center gap-0.5 pt-0.5">
                 {d.hasDeleted && (
                   <span className="flex text-muted" title="Есть удалённые записи">
                     <Icon as={Trash2} size={12} aria-label="Есть удалённые записи" aria-hidden={false} />
@@ -104,7 +107,7 @@ export function DisciplineList({
                 )}
               </span>
             </div>
-            <div className="truncate text-sm text-muted">{d.teachers.map((t) => surname(t.name)).join(', ') || 'не назначены'}</div>
+            <div className="text-sm text-muted">{d.teachers.map((t) => surname(t.name)).join(', ') || 'не назначены'}</div>
           </div>
         ),
       }),
@@ -113,49 +116,61 @@ export function DisciplineList({
   );
 
   return (
-    <Panel
-      as="aside"
-      aria-label="Дисциплины"
-      title="Дисциплины"
-      meta={data ? formatNumber(data.length) : undefined}
-      className="w-[300px] shrink-0 border-r border-r-border"
-      bodyClassName="min-h-0 flex-1"
-      toolbar={
-        <div className="flex w-full flex-col gap-2">
-          <SearchInput value={filter.q} onChange={(q) => onFilterChange({ q })} placeholder="Поиск дисциплины" />
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1" role="group" aria-label="Фильтры дисциплин">
-            {filters.map((f) => (
-              <span key={f.id} title={f.title} className="whitespace-nowrap">
-                <Checkbox isSelected={filter[f.id]} onChange={(v) => onFilterChange({ [f.id]: v })}>
-                  {f.label} <span className="tnum text-muted">{counts[f.id]}</span>
-                </Checkbox>
-              </span>
-            ))}
+    <div className="relative flex shrink-0" style={{ width: width ?? 300 }}>
+      <Panel
+        as="aside"
+        aria-label="Дисциплины"
+        title="Дисциплины"
+        meta={data ? formatNumber(data.length) : undefined}
+        className="w-full border-r border-r-border"
+        bodyClassName="min-h-0 flex-1"
+        toolbar={
+          <div className="flex w-full flex-col gap-2">
+            <SearchInput value={filter.q} onChange={(q) => onFilterChange({ q })} placeholder="Поиск дисциплины" />
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1" role="group" aria-label="Фильтры дисциплин">
+              {filters.map((f) => (
+                <span key={f.id} title={f.title} className="whitespace-nowrap">
+                  <Checkbox isSelected={filter[f.id]} onChange={(v) => onFilterChange({ [f.id]: v })}>
+                    {f.label} <span className="tnum text-muted">{counts[f.id]}</span>
+                  </Checkbox>
+                </span>
+              ))}
+            </div>
+            <span title="Удалённые записи без распределения и дисциплины, у которых остались только такие записи. Удалённые записи с распределением видны всегда: это ошибка">
+              <Checkbox isSelected={showDeleted} onChange={onShowDeletedChange}>
+                Показать удалённые
+              </Checkbox>
+            </span>
           </div>
-          <span title="Удалённые записи без распределения и дисциплины, у которых остались только такие записи. Удалённые записи с распределением видны всегда: это ошибка">
-            <Checkbox isSelected={showDeleted} onChange={onShowDeletedChange}>
-              Показать удалённые
-            </Checkbox>
-          </span>
-        </div>
-      }
-    >
-      <DataTable
-        label="Список дисциплин"
-        data={rows}
-        columns={columns}
-        getRowId={(d) => d.id}
-        isLoading={isLoading}
-        error={error}
-        onRetry={onRetry}
-        empty={data?.length ? 'Нет дисциплин по фильтру' : 'В году нет дисциплин'}
-        hideHeader
-        rowHeight={44}
-        activeId={activeId}
-        onActiveChange={onActiveChange}
-        onOpen={onOpen}
-        rowMarker={(d) => (!d.isComplete && !d.deletedAt ? 'warn' : null)}
+        }
+      >
+        <DataTable
+          label="Список дисциплин"
+          data={rows}
+          columns={columns}
+          getRowId={(d) => d.id}
+          isLoading={isLoading}
+          error={error}
+          onRetry={onRetry}
+          empty={data?.length ? 'Нет дисциплин по фильтру' : 'В году нет дисциплин'}
+          hideHeader
+          rowHeight={44}
+          activeId={activeId}
+          onActiveChange={onActiveChange}
+          onOpen={onOpen}
+          rowMarker={(d) => (!d.isComplete && !d.deletedAt ? 'warn' : null)}
+        />
+      </Panel>
+      <ResizeHandle
+        axis="x"
+        className="-right-0.5"
+        min={240}
+        max={720}
+        label="Ширина списка дисциплин"
+        start={() => width ?? 300}
+        onResize={setWidth}
+        onReset={() => setWidth(undefined)}
       />
-    </Panel>
+    </div>
   );
 }

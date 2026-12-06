@@ -76,6 +76,17 @@ export const jobLabel: Record<Job, string> = {
   dean: 'Декан',
 };
 
+/** Должность коротко — рядом с ФИО в ведомости */
+export const jobShort: Record<Job, string> = {
+  dispatcher: 'дисп.',
+  assistant: 'асс.',
+  seniorLecturer: 'ст. преп.',
+  associateProfessor: 'доц.',
+  professor: 'проф.',
+  departmentHead: 'зав. каф.',
+  dean: 'декан',
+};
+
 /** Порядок должностей в списках выбора: диспетчер, затем преподавательские по старшинству */
 export const jobs = Object.keys(jobLabel) as Job[];
 

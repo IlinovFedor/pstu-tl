@@ -1,5 +1,7 @@
-// Панель активной записи (снизу, ~216px, сворачивается). Всё сохраняется автоматически: каждое изменение —
-// отдельный PUT /records/{id} с записью целиком и отдельная операция в журнале.
+// Панель активной записи (снизу, сворачивается). Высота по содержимому — от 216px до половины экрана, так что
+// назначения видны целиком; за верхний край высоту можно задать мышью, двойной клик возвращает «по содержимому».
+// Всё сохраняется автоматически: каждое изменение — отдельный PUT /records/{id} с записью целиком и отдельная
+// операция в журнале.
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Flag, History, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
 import { useCatalog } from '@/api/queries/common';
@@ -15,6 +17,7 @@ import { AutoNumberField, AutoTextField, Checkbox } from '@/ui/fields';
 import { HistoryDrawer } from '@/ui/HistoryDrawer';
 import { Icon } from '@/ui/Icon';
 import { MenuButton } from '@/ui/Menu';
+import { ResizeHandle, useStoredSize } from '@/ui/resize';
 import { SaveIndicator, useSaveStatus } from '@/ui/save';
 import { CompleteMark, RefName, RemainTag, Tag, WarnTag } from '@/ui/StatusBadge';
 import { useToast } from '@/ui/Toast';
@@ -50,6 +53,8 @@ export const RecordPanel = forwardRef<
   const [adding, setAdding] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const history = useRecordHistory(yearId, historyOpen ? r.id : null);
+  const [height, setHeight] = useStoredSize('record-panel');
+  const sectionRef = useRef<HTMLElement>(null);
   const firstRef = useRef<HTMLInputElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
 
@@ -105,6 +110,7 @@ export const RecordPanel = forwardRef<
 
   return (
     <section
+      ref={sectionRef}
       aria-label="Запись"
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !e.defaultPrevented) {
@@ -112,8 +118,22 @@ export const RecordPanel = forwardRef<
           onClose();
         }
       }}
-      className={collapsed ? 'shrink-0 border-t border-rule' : 'flex h-[216px] shrink-0 flex-col border-t border-rule'}
+      className={collapsed ? 'shrink-0 border-t border-rule' : 'relative flex shrink-0 flex-col border-t border-rule'}
+      style={collapsed ? undefined : height ? { height } : { minHeight: 216, maxHeight: '50dvh' }}
     >
+      {!collapsed && (
+        <ResizeHandle
+          axis="y"
+          invert
+          className="-top-1"
+          min={120}
+          max={window.innerHeight - 160}
+          label="Высота панели записи"
+          start={() => sectionRef.current?.offsetHeight ?? 216}
+          onResize={setHeight}
+          onReset={() => setHeight(undefined)}
+        />
+      )}
       <header className="flex h-9 shrink-0 items-center gap-3 px-3">
         <h2 className="text-md font-bold">Запись</h2>
         <span className="min-w-0 truncate text-muted" title={recordTitle(r)}>

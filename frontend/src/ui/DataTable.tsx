@@ -1,9 +1,9 @@
 // Общая таблица: TanStack Table + TanStack Virtual.
-// - строки 32px, шапка закреплена, прокрутка внутри своей панели;
+// - строки от 32px, растут по содержимому; шапка закреплена, прокрутка внутри своей панели;
 // - активная строка (та, что открыта в панели): стрелки, PageUp/PageDown, Home/End двигают её, Enter — onOpen;
 // - выбор строк: чекбокс, Space переключает выбор активной, Ctrl+A — все, Esc снимает выбор (или onEscape);
 // - состояния: скелет при загрузке, ошибка с «Повторить», пустое состояние.
-// Колонки: `size` — ширина в px (без size колонка тянется), `meta.align: 'right'` — числа, `meta.className` — ячейка.
+// Колонки: `meta.wrap` — многострочная ячейка (списки, длинные названия) вместо обрезки, `size` — ширина в px (без size колонка тянется), `meta.align: 'right'` — числа, `meta.className` — ячейка.
 import { useId, useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import {
   flexRender,
@@ -29,6 +29,8 @@ declare module '@tanstack/react-table' {
     className?: string;
     /** Подсказка к заголовку колонки */
     headerTitle?: string;
+    /** Текст переносится на новые строки вместо обрезки */
+    wrap?: boolean;
   }
 }
 
@@ -57,8 +59,11 @@ export type DataTableProps<T> = {
   selectable?: boolean;
   selected?: ReadonlySet<string>;
   onSelectedChange?: (s: Set<string>) => void;
+  /** Минимальная высота строки: строка растёт по содержимому */
   rowHeight?: number;
   hideHeader?: boolean;
+  /** Ячейки прижаты к верху строки: для таблиц с многострочными ячейками */
+  alignTop?: boolean;
   /** Полоса 3px слева: warn — у строки есть что поправить. У активной строки полоса accent */
   rowMarker?: (row: T) => 'warn' | null;
   rowClassName?: (row: T) => string | undefined;
@@ -86,6 +91,7 @@ export function DataTable<T>({
   onSelectedChange,
   rowHeight = 32,
   hideHeader,
+  alignTop,
   rowMarker,
   rowClassName,
   sorting,
@@ -285,6 +291,8 @@ export function DataTable<T>({
               return (
                 <tr
                   key={row.id}
+                  ref={virt.measureElement}
+                  data-index={vi.index}
                   id={`${domId}-r${vi.index}`}
                   role="row"
                   aria-selected={selectable ? isSel : isActive}
@@ -305,7 +313,9 @@ export function DataTable<T>({
                         role="gridcell"
                         title={typeof v === 'string' || typeof v === 'number' ? String(v) : undefined}
                         className={cx(
-                          'relative truncate border-b border-border px-2',
+                          'relative border-b border-border px-2',
+                          meta?.wrap ? 'break-words whitespace-pre-line' : 'truncate',
+                          alignTop && 'py-1.5 align-top',
                           meta?.align === 'right' && 'tnum text-right',
                           meta?.align === 'center' && 'text-center',
                           meta?.className,

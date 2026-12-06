@@ -103,22 +103,23 @@ function YearRecords({
         </thead>
         <tbody>
           {sorted.map((r) => {
-            const groups = [r.groups.map((g) => g.group.name).join(', '), subgroupShort(r.subgroup)].filter(Boolean).join(' ');
-            const forms = [...new Set(r.groups.map((g) => formOf(g.group.id)))];
-            const teachers = r.teachers.map(assignmentLabel).join(', ');
+            const teachers = r.teachers.map(assignmentLabel).join('\n');
             return (
-              <tr key={r.id} className="h-7">
-                <td className="border-b border-border px-2" title={groups}>
-                  <span className="flex items-center gap-1">
-                    <span className="truncate">{groups}</span>
-                    {forms.map((f) => (
-                      <FormTag key={f} form={f} />
-                    ))}
-                  </span>
+              <tr key={r.id} className="h-7 [&>td]:py-1 [&>td]:align-top">
+                <td className="border-b border-border px-2">
+                  {r.groups.map((g, i) => (
+                    <span key={g.group.id} className="flex items-center gap-1">
+                      <span className="break-words">
+                        {g.group.name}
+                        {i === r.groups.length - 1 && r.subgroup !== 0 && <span className="text-muted"> {subgroupShort(r.subgroup)}</span>}
+                      </span>
+                      <FormTag form={formOf(g.group.id)} />
+                    </span>
+                  ))}
                 </td>
                 <td className="border-b border-border px-2">{recordTypeShort[r.recordType]}</td>
                 <td className="tnum border-b border-border px-2 text-right">{formatNumber(r.hours)}</td>
-                <td className="truncate border-b border-border px-2" title={teachers}>
+                <td className="border-b border-border px-2 break-words whitespace-pre-line">
                   {teachers || <span className="text-muted">не назначены</span>}
                 </td>
               </tr>

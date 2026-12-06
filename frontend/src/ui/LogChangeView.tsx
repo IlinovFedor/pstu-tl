@@ -137,14 +137,12 @@ function formatValue(field: string, v: unknown, names: Names, yearName: (id: str
     case 'requirements':
       return (v as S<'ClassroomRequirement'>[]).map((r) => requirementShort[r]).join(', ') || '—';
     case 'groups':
-      return (
-        (v as string[]).map((id) => names('group', id)).join(', ') || '—'
-      );
+      return (v as string[]).map((id) => names('group', id)).join('\n') || '—';
     case 'teachers':
       return (
         (v as S<'TeacherHours'>[])
           .map((t) => `${t.teacher?.name ?? names('user', t.teacherId)} ${formatHours(t.hours)}${t.isExtra ? ' доп' : ''}`)
-          .join(', ') || '—'
+          .join('\n') || '—'
       );
     case 'name':
       return typeof v === 'number' ? formatYearName(v) : String(v);
@@ -154,6 +152,10 @@ function formatValue(field: string, v: unknown, names: Names, yearName: (id: str
       return String(v);
   }
 }
+
+/** Поля-списки: элемент на строку, «было» и «стало» — столбиками рядом */
+const LISTS = new Set(['groups', 'teachers']);
+const LIST = 'inline-block align-top whitespace-pre-line';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -192,11 +194,11 @@ export function LogChangeView({ change, showEntity }: { change: LogChange; showE
             <Row key={k} label={fieldLabel[k] ?? k}>
               {prev !== null && (
                 <>
-                  <span className="text-muted line-through">{formatValue(k, prev[k], names, yearName)}</span>
+                  <span className={cx('text-muted line-through', LISTS.has(k) && LIST)}>{formatValue(k, prev[k], names, yearName)}</span>
                   <span className="mx-1 text-muted">→</span>
                 </>
               )}
-              <span>{formatValue(k, next[k], names, yearName)}</span>
+              <span className={cx(LISTS.has(k) && LIST)}>{formatValue(k, next[k], names, yearName)}</span>
             </Row>
           ))}
         </dl>
