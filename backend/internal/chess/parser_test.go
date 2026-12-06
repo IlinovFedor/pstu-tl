@@ -85,9 +85,9 @@ func TestParse_Catalogs(t *testing.T) {
 	}
 	// преподаватели из заголовков обоих листов, вакансии пропущены, один преподаватель на двух листах - один
 	teachers := []Teacher{
-		{"Сидоров С. С.", models.UserRoleAssociateProfessor},
-		{"Кузнецов К. К.", models.UserRoleDepartmentHead},
-		{"Смирнов А. Б.", models.UserRoleSeniorLecturer},
+		{"Сидоров С. С.", models.JobAssociateProfessor},
+		{"Кузнецов К. К.", models.JobDepartmentHead},
+		{"Смирнов А. Б.", models.JobSeniorLecturer},
 	}
 	if !reflect.DeepEqual(file.Teachers, teachers) {
 		t.Fatalf("teachers: %+v", file.Teachers)
@@ -352,12 +352,12 @@ func TestParse_TeachersFromHeaders(t *testing.T) {
 	file, err := b.parse(Options{})
 	must(t, err)
 	want := []Teacher{
-		{"Сидоров С. С.", models.UserRoleAssociateProfessor},
-		{"Кузнецов К. К.", models.UserRoleDepartmentHead},
-		{"Смирнов А. Б.", models.UserRoleSeniorLecturer},
-		{"Фёдоров Ф. Ф.", models.UserRoleAssistant},
-		{"Петров П. П.", models.UserRoleDean},
-		{"Орлов О. О.", models.UserRoleProfessor},
+		{"Сидоров С. С.", models.JobAssociateProfessor},
+		{"Кузнецов К. К.", models.JobDepartmentHead},
+		{"Смирнов А. Б.", models.JobSeniorLecturer},
+		{"Фёдоров Ф. Ф.", models.JobAssistant},
+		{"Петров П. П.", models.JobDean},
+		{"Орлов О. О.", models.JobProfessor},
 	}
 	if !reflect.DeepEqual(file.Teachers, want) {
 		t.Fatalf("teachers: %+v", file.Teachers)
