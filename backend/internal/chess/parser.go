@@ -63,14 +63,15 @@ var recordTypes = map[string]models.RecordType{
 
 // groupTypes тип группы по суффиксу после номеров
 var groupTypes = map[string]models.GroupType{
-	"б":   models.GroupTypeBachelor,
-	"бз":  models.GroupTypeBachelorPartTime,
-	"бзу": models.GroupTypeBachelorPartTimeAccelerated,
-	"с":   models.GroupTypeSpecialist,
-	"сз":  models.GroupTypeSpecialistPartTime,
-	"сзу": models.GroupTypeSpecialistPartTimeAccelerated,
-	"м":   models.GroupTypeMaster,
-	"мз":  models.GroupTypeMasterPartTime,
+	"б":    models.GroupTypeBachelor,
+	"бз":   models.GroupTypeBachelorPartTime,
+	"бзу":  models.GroupTypeBachelorPartTimeAccelerated,
+	"боз":  models.GroupTypeBachelorEvening,
+	"бозу": models.GroupTypeBachelorEveningAccelerated,
+	"с":    models.GroupTypeSpecialist,
+	"м":    models.GroupTypeMaster,
+	"мз":   models.GroupTypeMasterPartTime,
+	"моз":  models.GroupTypeMasterEvening,
 }
 
 // jobs должность по префиксу имени преподавателя; длинные префиксы идут первыми

@@ -5,9 +5,8 @@
 ALTER TYPE log_domain ADD VALUE 'group';
 
 CREATE TYPE group_type AS ENUM (
-    'bachelor_part_time', 'bachelor_part_time_accelerated', 'bachelor',
-    'specialist_part_time', 'specialist_part_time_accelerated', 'specialist',
-    'master', 'master_part_time', 'postgraduate'
+    'bachelor', 'bachelor_part_time', 'bachelor_part_time_accelerated', 'bachelor_evening',
+    'bachelor_evening_accelerated', 'specialist', 'master', 'master_part_time', 'master_evening', 'postgraduate'
 );
 
 CREATE TABLE "group" (
