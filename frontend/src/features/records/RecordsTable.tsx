@@ -1,4 +1,4 @@
-// Таблица записей: чекбокс, (дисциплина), группы с подгруппой и меткой формы, студенты, семестр, вид,
+// Таблица записей: чекбокс, (дисциплина), группы с меткой типа перед названием, подгруппа, студенты, семестр, вид,
 // распределено/план, назначения, статус. Общая для «Дисциплин» и «Преподавателей». Записи приходят
 // с удалёнными внизу (view.deletedLast), блок удалённых отделён линией.
 import { useMemo } from 'react';
@@ -8,8 +8,8 @@ import { formatHours, formatNumber } from '@/lib/format';
 import { recordIssueShort, recordIssueText, recordTypeLabel, recordTypeShort, subgroupLabel } from '@/lib/labels';
 import { cx } from '@/lib/cx';
 import { DataTable } from '@/ui/DataTable';
-import { CompleteMark, FlagTag, FormTag, RefName, RemainTag, Tag, WarnTag } from '@/ui/StatusBadge';
-import { assignmentLabel, remainder, subgroupShort, useGroupForms } from './view';
+import { CompleteMark, FlagTag, GroupTypeTag, RefName, RemainTag, Tag, WarnTag } from '@/ui/StatusBadge';
+import { assignmentLabel, remainder, subgroupShort, useGroupTypes } from './view';
 
 const col = createColumnHelper<RecordResponse>();
 
@@ -43,7 +43,7 @@ export function RecordsTable({
   empty?: string;
   emptyAction?: React.ReactNode;
 }) {
-  const formOf = useGroupForms();
+  const typeOf = useGroupTypes();
   const firstDeleted = useMemo(() => {
     const i = records?.findIndex((r) => r.deletedAt) ?? -1;
     return i > 0 ? records![i].id : undefined;
@@ -66,28 +66,33 @@ export function RecordsTable({
             }),
           ]
         : []),
-      col.accessor((r) => [...r.groups.map((g) => g.group.name), r.subgroup ? subgroupLabel[r.subgroup] : ''].filter(Boolean).join('\n'), {
+      col.accessor((r) => r.groups.map((g) => g.group.name).join('\n'), {
         id: 'groups',
         header: 'Группы',
-        size: 160,
+        size: 184,
         meta: { wrap: true },
         cell: (c) => {
           const r = c.row.original;
           if (!r.groups.length) return <span className="text-muted">без групп</span>;
           return (
             <Lines>
-              {r.groups.map((g, i) => (
-                <span key={g.group.id} className="flex min-w-0 items-center gap-1">
+              {r.groups.map((g) => (
+                <span key={g.group.id} className="flex min-w-0 items-center gap-1.5">
+                  <GroupTypeTag type={typeOf(g.group.id)} />
                   <Struck on={!!r.deletedAt}>
                     <RefName r={g.group} />
-                    {r.subgroup !== 0 && i === r.groups.length - 1 && <span className="text-muted"> {subgroupShort(r.subgroup)}</span>}
                   </Struck>
-                  <FormTag form={formOf(g.group.id)} />
                 </span>
               ))}
             </Lines>
           );
         },
+      }),
+      col.accessor('subgroup', {
+        header: 'Подгр.',
+        size: 52,
+        meta: { align: 'center', headerTitle: 'Подгруппа; пусто — обе подгруппы' },
+        cell: (c) => <span title={subgroupLabel[c.getValue()]}>{subgroupShort(c.getValue())}</span>,
       }),
       col.accessor('students', {
         header: 'Студ.',
@@ -143,7 +148,7 @@ export function RecordsTable({
         cell: (c) => <RecordStatus r={c.row.original} />,
       }),
     ],
-    [showDiscipline, formOf],
+    [showDiscipline, typeOf],
   );
 
   return (

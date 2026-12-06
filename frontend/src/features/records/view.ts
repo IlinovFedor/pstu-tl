@@ -1,22 +1,22 @@
 // Представление записи: подписи групп и назначений, остаток, фильтр и порядок. Общее для «Дисциплин» и «Преподавателей».
 import { useMemo } from 'react';
 import { useCatalog } from '@/api/queries/common';
-import type { RecordResponse, StudyForm, Subgroup } from '@/api/types';
+import type { GroupType, RecordResponse, Subgroup } from '@/api/types';
 import { formatHours } from '@/lib/format';
-import { recordTypeLabel, recordTypes, recordTypeShort, studyFormOf, subgroupLabel } from '@/lib/labels';
+import { recordTypeLabel, recordTypes, recordTypeShort, subgroupLabel } from '@/lib/labels';
 
-/** Форма обучения по id группы — из справочника групп (тип группы есть только там) */
-export function useGroupForms(): (groupId: string) => StudyForm {
+/** Тип группы по id — из справочника групп (тип есть только там); undefined, пока справочник грузится */
+export function useGroupTypes(): (groupId: string) => GroupType | undefined {
   const groups = useCatalog('groups', true);
   return useMemo(() => {
-    const m = new Map<string, StudyForm>();
-    for (const g of groups.data ?? []) m.set(g.id, studyFormOf(g.groupType));
-    return (id: string) => m.get(id) ?? 'fullTime';
+    const m = new Map<string, GroupType>();
+    for (const g of groups.data ?? []) m.set(g.id, g.groupType);
+    return (id: string) => m.get(id);
   }, [groups.data]);
 }
 
-/** «п1» / «п2» — подгруппа; у обеих подгрупп пусто */
-export const subgroupShort = (s: Subgroup) => (s === 0 ? '' : `п${s}`);
+/** «1» / «2» — подгруппа в своём столбце; у обеих подгрупп пусто */
+export const subgroupShort = (s: Subgroup) => (s === 0 ? '' : String(s));
 
 /** «АСУ-23-1б · подгр. 1 · Лаб · 32 ч» — заголовок панели записи */
 export function recordTitle(r: RecordResponse): string {

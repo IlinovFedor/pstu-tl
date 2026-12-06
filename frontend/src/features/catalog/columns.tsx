@@ -4,8 +4,7 @@ import { createColumnHelper } from '@tanstack/react-table';
 import type { CatalogEntity } from '@/api/queries/catalog';
 import { useCatalog } from '@/api/queries/common';
 import type { CatalogKind } from '@/api/queries/keys';
-import { groupTypeShort, studyFormOf } from '@/lib/labels';
-import { Deleted, FormTag, RefName, Tag } from '@/ui/StatusBadge';
+import { Deleted, GroupTypeTag, RefName, Tag } from '@/ui/StatusBadge';
 import { entityName } from './spec';
 
 const col = createColumnHelper<CatalogEntity>();
@@ -16,10 +15,10 @@ const nameColumn = (header: string) =>
     header,
     cell: ({ row: { original: x }, getValue }) => (
       <span className="flex min-w-0 items-center gap-2" title={getValue()}>
+        {'groupType' in x && <GroupTypeTag type={x.groupType} />}
         <span className="truncate">
           <Deleted deleted={!!x.deletedAt}>{getValue()}</Deleted>
         </span>
-        {'groupType' in x && <FormTag form={studyFormOf(x.groupType)} />}
         {x.deletedAt && <Tag tone="muted">удалено</Tag>}
       </span>
     ),
@@ -52,7 +51,6 @@ export function useColumns(kind: CatalogKind) {
     if (kind === 'groups') {
       return [
         nameColumn('Группа'),
-        col.accessor((x) => ('groupType' in x ? groupTypeShort[x.groupType] : ''), { id: 'type', header: 'Тип', size: 56 }),
         // имена из других справочников — в cell: значения accessor таблица кэширует и после их загрузки не пересчитывает
         col.display({
           id: 'unit',

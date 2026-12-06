@@ -5,13 +5,13 @@ import { useDiffRecords } from '@/api/queries/year';
 import type { RecordResponse, YearResponse } from '@/api/types';
 import { cx } from '@/lib/cx';
 import { formatNumber, formatYearName } from '@/lib/format';
-import { recordTypeShort, termLabel } from '@/lib/labels';
+import { recordTypeShort, subgroupLabel, termLabel } from '@/lib/labels';
 import { IconButton } from '@/ui/Button';
 import { EmptyState, ErrorState, SkeletonRows } from '@/ui/DataState';
 import { Icon } from '@/ui/Icon';
 import { Panel } from '@/ui/Panel';
-import { FormTag } from '@/ui/StatusBadge';
-import { assignmentLabel, compareRecords, subgroupShort, useGroupForms } from '../records/view';
+import { GroupTypeTag } from '@/ui/StatusBadge';
+import { assignmentLabel, compareRecords, subgroupShort, useGroupTypes } from '../records/view';
 import type { DiffRow } from './diffView';
 
 export function DiffRecords({
@@ -72,7 +72,7 @@ function YearRecords({
   records: RecordResponse[];
   className?: string;
 }) {
-  const formOf = useGroupForms();
+  const typeOf = useGroupTypes();
   const sorted = [...records].sort(compareRecords);
   const name = formatYearName(year.name);
   return (
@@ -80,6 +80,7 @@ function YearRecords({
       <table className="w-full table-fixed text-base">
         <colgroup>
           <col />
+          <col style={{ width: 52 }} />
           <col style={{ width: 56 }} />
           <col style={{ width: 56 }} />
           <col style={{ width: '44%' }} />
@@ -96,6 +97,9 @@ function YearRecords({
               </Link>{' '}
               · группы
             </th>
+            <th className="border-b border-border px-2 text-center font-medium" title="Подгруппа; пусто — обе подгруппы">
+              Подгр.
+            </th>
             <th className="border-b border-border px-2 font-medium">Вид</th>
             <th className="border-b border-border px-2 text-right font-medium">Часы</th>
             <th className="border-b border-border px-2 font-medium">Преподаватели</th>
@@ -107,15 +111,15 @@ function YearRecords({
             return (
               <tr key={r.id} className="h-7 [&>td]:py-1 [&>td]:align-top">
                 <td className="border-b border-border px-2">
-                  {r.groups.map((g, i) => (
-                    <span key={g.group.id} className="flex items-center gap-1">
-                      <span className="break-words">
-                        {g.group.name}
-                        {i === r.groups.length - 1 && r.subgroup !== 0 && <span className="text-muted"> {subgroupShort(r.subgroup)}</span>}
-                      </span>
-                      <FormTag form={formOf(g.group.id)} />
+                  {r.groups.map((g) => (
+                    <span key={g.group.id} className="flex items-center gap-1.5">
+                      <GroupTypeTag type={typeOf(g.group.id)} />
+                      <span className="min-w-0 break-words">{g.group.name}</span>
                     </span>
                   ))}
+                </td>
+                <td className="border-b border-border px-2 text-center" title={subgroupLabel[r.subgroup]}>
+                  {subgroupShort(r.subgroup)}
                 </td>
                 <td className="border-b border-border px-2">{recordTypeShort[r.recordType]}</td>
                 <td className="tnum border-b border-border px-2 text-right">{formatNumber(r.hours)}</td>
