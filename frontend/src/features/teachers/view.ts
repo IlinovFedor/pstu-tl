@@ -4,12 +4,11 @@ import type { S, UserResponse, UserRole } from '@/api/types';
 export type Calculations = S<'Calculations'>;
 export type TeacherRow = UserResponse & Calculations;
 
-/** Ставочные группы из описаний summaryTier1..3; `rest` — должности вне них (декан) */
-export const tiers: { id: 'tier1' | 'tier2' | 'tier3' | 'rest'; label: string; roles: UserRole[] }[] = [
+/** Ставочные группы из описаний summaryTier1..3 */
+export const tiers: { id: 'tier1' | 'tier2' | 'tier3'; label: string; roles: UserRole[] }[] = [
   { id: 'tier1', label: 'Ассистенты и ст. преподаватели', roles: ['assistant', 'seniorLecturer'] },
   { id: 'tier2', label: 'Доценты', roles: ['associateProfessor'] },
-  { id: 'tier3', label: 'Профессора и зав. кафедрой', roles: ['professor', 'departmentHead'] },
-  { id: 'rest', label: 'Вне ставочных групп', roles: ['dean'] },
+  { id: 'tier3', label: 'Профессора, зав. кафедрой и деканы', roles: ['professor', 'departmentHead', 'dean'] },
 ];
 
 export type Deviation = 'over' | 'under' | null;

@@ -74,15 +74,14 @@ func RecordStudyForm(types []GroupType) (StudyForm, error) {
 }
 
 // WageTier уровень должности для стоимости часа заочников и итоговых строк ведомости: 1 - ассистент и
-// ст. преподаватель, 2 - доцент, 3 - профессор, зав. кафедрой, декан.
-// (уровень по началу названия должности). 0 - роль не должность
+// ст. преподаватель, 2 - доцент, 3 - профессор, зав. кафедрой и декан. 0 - роль не должность
 func (r UserRole) WageTier() int {
 	switch r {
-	case UserRoleAssistant, UserRoleSeniorLecturer, UserRoleDean:
+	case UserRoleAssistant, UserRoleSeniorLecturer:
 		return 1
 	case UserRoleAssociateProfessor:
 		return 2
-	case UserRoleProfessor, UserRoleDepartmentHead:
+	case UserRoleProfessor, UserRoleDepartmentHead, UserRoleDean:
 		return 3
 	}
 	return 0

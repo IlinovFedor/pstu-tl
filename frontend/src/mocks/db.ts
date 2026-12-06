@@ -163,11 +163,11 @@ function emptyCalc(): S<'Calculations'> {
   };
 }
 
-/** Ставочная группа по должности: 1 — ассистенты и ст. преп., 2 — доценты, 3 — профессора и зав. каф. */
+/** Ставочная группа по должности: 1 — ассистенты и ст. преп., 2 — доценты, 3 — профессора, зав. каф. и деканы */
 export function tierOf(role: S<'UserRole'>): 1 | 2 | 3 | null {
   if (role === 'assistant' || role === 'seniorLecturer') return 1;
   if (role === 'associateProfessor') return 2;
-  if (role === 'professor' || role === 'departmentHead') return 3;
+  if (role === 'professor' || role === 'departmentHead' || role === 'dean') return 3;
   return null;
 }
 
