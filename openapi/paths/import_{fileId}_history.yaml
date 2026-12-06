@@ -1,28 +1,25 @@
 parameters:
-  - name: yearId
-    in: path
-    required: true
-    schema:
-      type: string
-      format: uuid
   - name: fileId
     in: path
     required: true
     schema:
       type: string
       format: uuid
-post:
-  summary: Восстановить файл отчета
-  operationId: RestoreReport
+get:
+  summary: История файла импорта
+  description: Импорт, удаления и восстановления файла по порядку операций. Изменения записей операции не входят, их даёт `GET /records/{recordId}/history`
+  operationId: GetImportedFileHistory
   tags:
-    - Reports
+    - Import
   responses:
     '200':
-      description: Файл восстановлен
+      description: История файла
       content:
         application/json:
           schema:
-            $ref: ../components/schemas/FileReportResponse.yaml
+            type: array
+            items:
+              $ref: ../components/schemas/FileImportLogEntry.yaml
     '400':
       $ref: ../components/responses/BadRequest.yaml
     '401':

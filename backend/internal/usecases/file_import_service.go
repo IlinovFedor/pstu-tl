@@ -415,25 +415,14 @@ func (f *FileImportService) GetFiles(ctx context.Context, yearID uuid.UUID, show
 	return f.repos.Files.GetFileImportsByYear(ctx, yearID, showDeleted)
 }
 
-// GetFile файл id года yearID: года нет - models.ErrUnknownYear, файла в этом году нет - models.ErrFileNotFound.
-// Остальные операции с файлом проверяют то же через него
-func (f *FileImportService) GetFile(ctx context.Context, yearID, id uuid.UUID) (*models.FileImport, error) {
-	if _, err := f.repos.Years.GetYear(ctx, yearID); err != nil {
-		return nil, err
-	}
-	file, err := f.repos.Files.GetFileImport(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if file.YearID() != yearID {
-		return nil, fmt.Errorf("%w: file %v is not in year %v", models.ErrFileNotFound, id, yearID)
-	}
-	return file, nil
+// GetFile файл импорта; нет - models.ErrFileNotFound
+func (f *FileImportService) GetFile(ctx context.Context, id uuid.UUID) (*models.FileImport, error) {
+	return f.repos.Files.GetFileImport(ctx, id)
 }
 
 // GetFileData байты и имя файла
-func (f *FileImportService) GetFileData(ctx context.Context, yearID, id uuid.UUID) ([]byte, string, error) {
-	fileImport, err := f.GetFile(ctx, yearID, id)
+func (f *FileImportService) GetFileData(ctx context.Context, id uuid.UUID) ([]byte, string, error) {
+	fileImport, err := f.repos.Files.GetFileImport(ctx, id)
 	if err != nil {
 		return nil, "", err
 	}
@@ -444,29 +433,7 @@ func (f *FileImportService) GetFileData(ctx context.Context, yearID, id uuid.UUI
 	return data, fileImport.Name(), nil
 }
 
-// DeleteFile удаляет файл вместе с его изменениями записей: откатывает LogSet импорта. Созданные импортом
-// записи помечаются удалёнными со своим распределением, сведённые возвращаются к состоянию до импорта.
-// Справочники остаются
-func (f *FileImportService) DeleteFile(ctx context.Context, yearID, id uuid.UUID) (*models.LogSet, error) {
-	if _, err := f.GetFile(ctx, yearID, id); err != nil {
-		return nil, err
-	}
-	return f.logSets.DeleteFile(ctx, id)
-}
-
-// RestoreFile восстанавливает файл: откатывает LogSet его последнего удаления. В году уже есть другая
-// живая шахматка - models.ErrLiveFileExists
-func (f *FileImportService) RestoreFile(ctx context.Context, yearID, id uuid.UUID) (*models.LogSet, error) {
-	if _, err := f.GetFile(ctx, yearID, id); err != nil {
-		return nil, err
-	}
-	return f.logSets.RestoreFile(ctx, id)
-}
-
-// GetHistory история файла: импорт, удаления и восстановления
-func (f *FileImportService) GetHistory(ctx context.Context, yearID, id uuid.UUID) ([]models.LogEntry[models.FileImportData], error) {
-	if _, err := f.GetFile(ctx, yearID, id); err != nil {
-		return nil, err
-	}
-	return f.repos.Files.GetEntityLogs(ctx, id)
+// GetHistory история файла: импорт, удаления и восстановления; нет файла - models.ErrFileNotFound
+func (f *FileImportService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.FileImportData], error) {
+	return entityHistory(ctx, f.repos.Files, id, models.ErrFileNotFound)
 }

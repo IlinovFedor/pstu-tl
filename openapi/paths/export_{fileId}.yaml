@@ -1,10 +1,4 @@
 parameters:
-  - name: yearId
-    in: path
-    required: true
-    schema:
-      type: string
-      format: uuid
   - name: fileId
     in: path
     required: true

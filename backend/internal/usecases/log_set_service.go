@@ -209,7 +209,9 @@ func (s *LogSetService) inTx(ctx context.Context, fn func(ctx context.Context) (
 	return res, nil
 }
 
-// DeleteFile удаляет файл импорта: откатывает LogSet его импорта
+// DeleteFile удаляет файл импорта вместе с его изменениями записей: откатывает LogSet его импорта. Созданные
+// импортом записи помечаются удалёнными со своим распределением, сведённые возвращаются к состоянию до
+// импорта. Справочники остаются. Нет файла - models.ErrFileNotFound
 func (s *LogSetService) DeleteFile(ctx context.Context, fileID uuid.UUID) (*models.LogSet, error) {
 	return s.inTx(ctx, func(ctx context.Context) (*models.LogSet, error) {
 		history, err := s.fileHistory(ctx, fileID)
@@ -228,7 +230,8 @@ func (s *LogSetService) DeleteFile(ctx context.Context, fileID uuid.UUID) (*mode
 	})
 }
 
-// RestoreFile восстанавливает файл импорта: откатывает LogSet его последнего удаления
+// RestoreFile восстанавливает файл импорта: откатывает LogSet его последнего удаления. Нет файла -
+// models.ErrFileNotFound, в году уже есть другая живая шахматка - models.ErrLiveFileExists
 func (s *LogSetService) RestoreFile(ctx context.Context, fileID uuid.UUID) (*models.LogSet, error) {
 	return s.inTx(ctx, func(ctx context.Context) (*models.LogSet, error) {
 		history, err := s.fileHistory(ctx, fileID)

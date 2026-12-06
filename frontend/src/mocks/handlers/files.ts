@@ -107,10 +107,10 @@ export const handlers = [
     return json({ file: clone(created), logSetId: ls.id }, 201);
   }),
 
-  http.delete(`${API}/years/:yearId/import/:fileId`, ({ params }) => toggleImport(params.fileId as string, true)),
-  http.post(`${API}/years/:yearId/import/:fileId/restore`, ({ params }) => toggleImport(params.fileId as string, false)),
+  http.delete(`${API}/import/:fileId`, ({ params }) => toggleImport(params.fileId as string, true)),
+  http.post(`${API}/import/:fileId/restore`, ({ params }) => toggleImport(params.fileId as string, false)),
 
-  http.get(`${API}/years/:yearId/import/:fileId/history`, async ({ params }) => {
+  http.get(`${API}/import/:fileId/history`, async ({ params }) => {
     await latency();
     const id = params.fileId as string;
     return json(
@@ -120,7 +120,7 @@ export const handlers = [
     );
   }),
 
-  http.get(`${API}/years/:yearId/import/:fileId/download`, ({ params }) => {
+  http.get(`${API}/import/:fileId/download`, ({ params }) => {
     const f = find(db.imports, params.fileId as string);
     return f ? blob(f.name) : fileNotFound();
   }),
@@ -135,11 +135,11 @@ export const handlers = [
     db.exports.push(created);
     return json(created, 201);
   }),
-  http.delete(`${API}/years/:yearId/export/:fileId`, ({ params }) => setDeleted(db.exports, params.fileId as string, true)),
-  http.post(`${API}/years/:yearId/export/:fileId/restore`, ({ params }) =>
+  http.delete(`${API}/export/:fileId`, ({ params }) => setDeleted(db.exports, params.fileId as string, true)),
+  http.post(`${API}/export/:fileId/restore`, ({ params }) =>
     setDeleted(db.exports, params.fileId as string, false),
   ),
-  http.get(`${API}/years/:yearId/export/:fileId/download`, () => blob('export.xlsx')),
+  http.get(`${API}/export/:fileId/download`, () => blob('export.xlsx')),
 
   http.get(`${API}/years/:yearId/reports`, async ({ params, request }) => {
     await latency();
@@ -172,9 +172,9 @@ export const handlers = [
     return json(reportList(files), 201);
   }),
   http.get(`${API}/years/:yearId/reports/download-zip`, () => blob('reports.zip')),
-  http.delete(`${API}/years/:yearId/reports/:fileId`, ({ params }) => setDeleted(db.reports, params.fileId as string, true)),
-  http.post(`${API}/years/:yearId/reports/:fileId/restore`, ({ params }) =>
+  http.delete(`${API}/reports/:fileId`, ({ params }) => setDeleted(db.reports, params.fileId as string, true)),
+  http.post(`${API}/reports/:fileId/restore`, ({ params }) =>
     setDeleted(db.reports, params.fileId as string, false),
   ),
-  http.get(`${API}/years/:yearId/reports/:fileId/download`, () => blob('report.docx')),
+  http.get(`${API}/reports/:fileId/download`, () => blob('report.docx')),
 ];

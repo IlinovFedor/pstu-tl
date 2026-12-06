@@ -117,7 +117,7 @@ func (h *Handler) GetImportedFiles(ctx context.Context, params api.GetImportedFi
 }
 
 func (h *Handler) GetImportedFile(ctx context.Context, params api.GetImportedFileParams) (api.GetImportedFileRes, error) {
-	file, err := h.s.Imports.GetFile(ctx, params.YearId, params.FileId)
+	file, err := h.s.Imports.GetFile(ctx, params.FileId)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +126,7 @@ func (h *Handler) GetImportedFile(ctx context.Context, params api.GetImportedFil
 
 // DownloadImportedFile байты файла под именем, с которым его загрузили
 func (h *Handler) DownloadImportedFile(ctx context.Context, params api.DownloadImportedFileParams) (api.DownloadImportedFileRes, error) {
-	data, name, err := h.s.Imports.GetFileData(ctx, params.YearId, params.FileId)
+	data, name, err := h.s.Imports.GetFileData(ctx, params.FileId)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +138,7 @@ func (h *Handler) DownloadImportedFile(ctx context.Context, params api.DownloadI
 
 // DeleteImportedFile удаляет файл откатом его импорта и возвращает операцию fileDelete
 func (h *Handler) DeleteImportedFile(ctx context.Context, params api.DeleteImportedFileParams) (api.DeleteImportedFileRes, error) {
-	logSet, err := h.s.Imports.DeleteFile(ctx, params.YearId, params.FileId)
+	logSet, err := h.s.LogSets.DeleteFile(ctx, params.FileId)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +147,7 @@ func (h *Handler) DeleteImportedFile(ctx context.Context, params api.DeleteImpor
 
 // RestoreImportedFile восстанавливает файл откатом его последнего удаления и возвращает операцию fileRestore
 func (h *Handler) RestoreImportedFile(ctx context.Context, params api.RestoreImportedFileParams) (api.RestoreImportedFileRes, error) {
-	logSet, err := h.s.Imports.RestoreFile(ctx, params.YearId, params.FileId)
+	logSet, err := h.s.LogSets.RestoreFile(ctx, params.FileId)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +169,7 @@ func fileImportLogChange(l models.Log[models.FileImportData]) api.FileImportLogC
 }
 
 func (h *Handler) GetImportedFileHistory(ctx context.Context, params api.GetImportedFileHistoryParams) (api.GetImportedFileHistoryRes, error) {
-	entries, err := h.s.Imports.GetHistory(ctx, params.YearId, params.FileId)
+	entries, err := h.s.Imports.GetHistory(ctx, params.FileId)
 	if err != nil {
 		return nil, err
 	}

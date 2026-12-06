@@ -132,30 +132,10 @@ paths:
     $ref: paths/years_{yearId}_history.yaml
   /years/{yearId}/import:
     $ref: paths/years_{yearId}_import.yaml
-  /years/{yearId}/import/{fileId}:
-    $ref: paths/years_{yearId}_import_{fileId}.yaml
-  /years/{yearId}/import/{fileId}/download:
-    $ref: paths/years_{yearId}_import_{fileId}_download.yaml
-  /years/{yearId}/import/{fileId}/restore:
-    $ref: paths/years_{yearId}_import_{fileId}_restore.yaml
-  /years/{yearId}/import/{fileId}/history:
-    $ref: paths/years_{yearId}_import_{fileId}_history.yaml
   /years/{yearId}/export:
     $ref: paths/years_{yearId}_export.yaml
-  /years/{yearId}/export/{fileId}:
-    $ref: paths/years_{yearId}_export_{fileId}.yaml
-  /years/{yearId}/export/{fileId}/download:
-    $ref: paths/years_{yearId}_export_{fileId}_download.yaml
-  /years/{yearId}/export/{fileId}/restore:
-    $ref: paths/years_{yearId}_export_{fileId}_restore.yaml
   /years/{yearId}/reports:
     $ref: paths/years_{yearId}_reports.yaml
-  /years/{yearId}/reports/{fileId}:
-    $ref: paths/years_{yearId}_reports_{fileId}.yaml
-  /years/{yearId}/reports/{fileId}/download:
-    $ref: paths/years_{yearId}_reports_{fileId}_download.yaml
-  /years/{yearId}/reports/{fileId}/restore:
-    $ref: paths/years_{yearId}_reports_{fileId}_restore.yaml
   /years/{yearId}/reports/download-zip:
     $ref: paths/years_{yearId}_reports_download-zip.yaml
   /years/{yearId}/autofill:
@@ -176,6 +156,26 @@ paths:
     $ref: paths/years_{yearId}_teachers_{teacherId}.yaml
   /years/{yearId}/records:
     $ref: paths/years_{yearId}_records.yaml
+  /import/{fileId}:
+    $ref: paths/import_{fileId}.yaml
+  /import/{fileId}/download:
+    $ref: paths/import_{fileId}_download.yaml
+  /import/{fileId}/history:
+    $ref: paths/import_{fileId}_history.yaml
+  /import/{fileId}/restore:
+    $ref: paths/import_{fileId}_restore.yaml
+  /export/{fileId}:
+    $ref: paths/export_{fileId}.yaml
+  /export/{fileId}/download:
+    $ref: paths/export_{fileId}_download.yaml
+  /export/{fileId}/restore:
+    $ref: paths/export_{fileId}_restore.yaml
+  /reports/{fileId}:
+    $ref: paths/reports_{fileId}.yaml
+  /reports/{fileId}/download:
+    $ref: paths/reports_{fileId}_download.yaml
+  /reports/{fileId}/restore:
+    $ref: paths/reports_{fileId}_restore.yaml
   /records/batch:
     $ref: paths/records_batch.yaml
   /records/{recordId}:

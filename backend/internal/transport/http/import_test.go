@@ -108,7 +108,6 @@ func liveRecords(t *testing.T, c *client, yearID string) []record {
 func TestImport(t *testing.T) {
 	c := newClient(t)
 	yearID := createYear(t, c, 2024)
-	otherYear := createYear(t, c, 2025)
 
 	book := chesstest.NewBook(t)
 	book.Row(chesstest.Autumn, 12, "R", 20) // Сидоров С. С. на «Информатику»
@@ -119,6 +118,7 @@ func TestImport(t *testing.T) {
 	var res fileImportResult
 	c.upload(base, name, data, true).expect(t, http.StatusCreated, &res)
 	file := res.File
+	item := "/import/" + file.ID
 	if file.ID == "" || file.YearID != yearID || file.Name != name || file.Hash == "" || !file.TeacherHours || file.DeletedAt != nil || res.LogSetID == "" {
 		t.Fatalf("imported: %+v", res)
 	}
@@ -157,12 +157,12 @@ func TestImport(t *testing.T) {
 		t.Fatalf("files: %+v", files)
 	}
 	var got fileImport
-	c.do(http.MethodGet, base+"/"+file.ID, nil).expect(t, http.StatusOK, &got)
+	c.do(http.MethodGet, item, nil).expect(t, http.StatusOK, &got)
 	if got != file {
 		t.Fatalf("get: %+v", got)
 	}
 
-	download := c.do(http.MethodGet, base+"/"+file.ID+"/download", nil)
+	download := c.do(http.MethodGet, item+"/download", nil)
 	download.expect(t, http.StatusOK, nil)
 	if !bytes.Equal(download.body, data) {
 		t.Fatal("downloaded bytes differ")
@@ -180,7 +180,7 @@ func TestImport(t *testing.T) {
 
 	// удаление откатывает импорт: созданные записи удаляются вместе с распределением
 	var deleted logSet
-	c.do(http.MethodDelete, base+"/"+file.ID, nil).expect(t, http.StatusOK, &deleted)
+	c.do(http.MethodDelete, item, nil).expect(t, http.StatusOK, &deleted)
 	if deleted.Kind != "fileDelete" || deleted.RevertsLogSetID == nil || *deleted.RevertsLogSetID != res.LogSetID ||
 		deleted.YearID == nil || *deleted.YearID != yearID || len(deleted.Changes) != 4 {
 		t.Fatalf("delete: %+v", deleted)
@@ -205,7 +205,7 @@ func TestImport(t *testing.T) {
 			t.Errorf("deleted record keeps distribution: %+v", r)
 		}
 	}
-	c.do(http.MethodDelete, base+"/"+file.ID, nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodDelete, item, nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
 	c.do(http.MethodGet, base, nil).expect(t, http.StatusOK, &files)
 	if len(files) != 0 {
 		t.Fatalf("deleted file listed: %+v", files)
@@ -216,17 +216,17 @@ func TestImport(t *testing.T) {
 	}
 
 	var restored logSet
-	c.do(http.MethodPost, base+"/"+file.ID+"/restore", nil).expect(t, http.StatusOK, &restored)
+	c.do(http.MethodPost, item+"/restore", nil).expect(t, http.StatusOK, &restored)
 	if restored.Kind != "fileRestore" || restored.RevertsLogSetID == nil || *restored.RevertsLogSetID != deleted.ID || len(restored.Changes) != 4 {
 		t.Fatalf("restore: %+v", restored)
 	}
 	if records := liveRecords(t, c, yearID); len(records) != 3 {
 		t.Fatalf("records after restore: %+v", records)
 	}
-	c.do(http.MethodPost, base+"/"+file.ID+"/restore", nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodPost, item+"/restore", nil).expectError(t, http.StatusBadRequest, "codeBadRequest")
 
 	var history []fileImportLogEntry
-	c.do(http.MethodGet, base+"/"+file.ID+"/history", nil).expect(t, http.StatusOK, &history)
+	c.do(http.MethodGet, item+"/history", nil).expect(t, http.StatusOK, &history)
 	kinds := []string{"import", "fileDelete", "fileRestore"}
 	if len(history) != len(kinds) {
 		t.Fatalf("history: %+v", history)
@@ -240,23 +240,17 @@ func TestImport(t *testing.T) {
 		t.Errorf("history prev/new: %+v", history)
 	}
 
-	// файл ищется в своём году
+	// файл ищется по id, без года
 	const unknownID = "01900000-0000-7000-8000-000000000000"
-	for _, path := range []string{"/years/" + otherYear + "/import/" + file.ID, base + "/" + unknownID} {
-		c.do(http.MethodGet, path, nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
-		c.do(http.MethodGet, path+"/download", nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
-		c.do(http.MethodGet, path+"/history", nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
-		c.do(http.MethodDelete, path, nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
-		c.do(http.MethodPost, path+"/restore", nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
-	}
+	unknownFile := "/import/" + unknownID
+	c.do(http.MethodGet, unknownFile, nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
+	c.do(http.MethodGet, unknownFile+"/download", nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
+	c.do(http.MethodGet, unknownFile+"/history", nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
+	c.do(http.MethodDelete, unknownFile, nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
+	c.do(http.MethodPost, unknownFile+"/restore", nil).expectError(t, http.StatusNotFound, "codeFileNotFound")
 	unknownYear := "/years/" + unknownID + "/import"
 	c.upload(unknownYear, name, data, false).expectError(t, http.StatusNotFound, "codeUnknownYear")
 	c.do(http.MethodGet, unknownYear, nil).expectError(t, http.StatusNotFound, "codeUnknownYear")
-	c.do(http.MethodGet, unknownYear+"/"+file.ID, nil).expectError(t, http.StatusNotFound, "codeUnknownYear")
-	c.do(http.MethodGet, unknownYear+"/"+file.ID+"/download", nil).expectError(t, http.StatusNotFound, "codeUnknownYear")
-	c.do(http.MethodGet, unknownYear+"/"+file.ID+"/history", nil).expectError(t, http.StatusNotFound, "codeUnknownYear")
-	c.do(http.MethodDelete, unknownYear+"/"+file.ID, nil).expectError(t, http.StatusNotFound, "codeUnknownYear")
-	c.do(http.MethodPost, unknownYear+"/"+file.ID+"/restore", nil).expectError(t, http.StatusNotFound, "codeUnknownYear")
 }
 
 func TestImport_InvalidFile(t *testing.T) {

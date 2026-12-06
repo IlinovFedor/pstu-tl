@@ -1,10 +1,4 @@
 parameters:
-  - name: yearId
-    in: path
-    required: true
-    schema:
-      type: string
-      format: uuid
   - name: fileId
     in: path
     required: true
@@ -12,17 +6,17 @@ parameters:
       type: string
       format: uuid
 post:
-  summary: Восстановить файл экспорта
-  operationId: RestoreExportedFile
+  summary: Восстановить файл отчета
+  operationId: RestoreReport
   tags:
-    - Export
+    - Reports
   responses:
     '200':
       description: Файл восстановлен
       content:
         application/json:
           schema:
-            $ref: ../components/schemas/FileExportResponse.yaml
+            $ref: ../components/schemas/FileReportResponse.yaml
     '400':
       $ref: ../components/responses/BadRequest.yaml
     '401':

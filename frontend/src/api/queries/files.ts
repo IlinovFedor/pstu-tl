@@ -26,7 +26,7 @@ export function useImportedFiles(yearId: string, showDeleted: boolean) {
 const historyQuery = (yearId: string, fileId: string) => ({
   queryKey: historyKey(yearId, fileId),
   queryFn: () =>
-    unwrap(api.GET('/years/{yearId}/import/{fileId}/history', { params: { path: { yearId, fileId } } })),
+    unwrap(api.GET('/import/{fileId}/history', { params: { path: { fileId } } })),
 });
 
 export function useImportHistory(yearId: string, fileId: string | null) {
@@ -76,10 +76,10 @@ export function useToggleImportedFile(yearId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, deletedAt }: ImportFileResponse) => {
-      const params = { path: { yearId, fileId: id } };
+      const params = { path: { fileId: id } };
       return deletedAt
-        ? unwrap(api.POST('/years/{yearId}/import/{fileId}/restore', { params }))
-        : unwrap(api.DELETE('/years/{yearId}/import/{fileId}', { params }));
+        ? unwrap(api.POST('/import/{fileId}/restore', { params }))
+        : unwrap(api.DELETE('/import/{fileId}', { params }));
     },
     onSuccess: () => invalidateYear(qc, yearId),
   });
@@ -107,9 +107,9 @@ export function useToggleExportedFile(yearId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, deletedAt }: ExportFileResponse) => {
-      const params = { path: { yearId, fileId: id } };
-      if (deletedAt) await unwrap(api.POST('/years/{yearId}/export/{fileId}/restore', { params }));
-      else await unwrap(api.DELETE('/years/{yearId}/export/{fileId}', { params }));
+      const params = { path: { fileId: id } };
+      if (deletedAt) await unwrap(api.POST('/export/{fileId}/restore', { params }));
+      else await unwrap(api.DELETE('/export/{fileId}', { params }));
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: [...filesKey(yearId), 'export'] }),
   });
@@ -152,9 +152,9 @@ export function useToggleReport(yearId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, deletedAt }: ReportFileResponse) => {
-      const params = { path: { yearId, fileId: id } };
-      if (deletedAt) await unwrap(api.POST('/years/{yearId}/reports/{fileId}/restore', { params }));
-      else await unwrap(api.DELETE('/years/{yearId}/reports/{fileId}', { params }));
+      const params = { path: { fileId: id } };
+      if (deletedAt) await unwrap(api.POST('/reports/{fileId}/restore', { params }));
+      else await unwrap(api.DELETE('/reports/{fileId}', { params }));
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: [...filesKey(yearId), 'reports'] }),
   });
@@ -185,10 +185,10 @@ export function useDownload(yearId: string) {
             params: { path: { yearId }, query: { date: d.date } },
             parseAs,
           });
-        const params = { path: { yearId, fileId: d.fileId } };
-        if (d.kind === 'import') return api.GET('/years/{yearId}/import/{fileId}/download', { params, parseAs });
-        if (d.kind === 'export') return api.GET('/years/{yearId}/export/{fileId}/download', { params, parseAs });
-        return api.GET('/years/{yearId}/reports/{fileId}/download', { params, parseAs });
+        const params = { path: { fileId: d.fileId } };
+        if (d.kind === 'import') return api.GET('/import/{fileId}/download', { params, parseAs });
+        if (d.kind === 'export') return api.GET('/export/{fileId}/download', { params, parseAs });
+        return api.GET('/reports/{fileId}/download', { params, parseAs });
       };
       const res = await request();
       const blob = await unwrap<unknown>(Promise.resolve(res));

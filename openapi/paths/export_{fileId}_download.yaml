@@ -1,10 +1,4 @@
 parameters:
-  - name: yearId
-    in: path
-    required: true
-    schema:
-      type: string
-      format: uuid
   - name: fileId
     in: path
     required: true
@@ -12,18 +6,18 @@ parameters:
       type: string
       format: uuid
 get:
-  operationId: DownloadImportedFile
-  summary: Скачать файл импорта
+  operationId: DownloadExportedFile
+  summary: Скачать файл экспорта
   tags:
-    - Import
+    - Export
   responses:
     '200':
-      description: Исходный файл шахматки под именем, с которым его загрузили
+      description: XLSX файл
       headers:
         Content-Disposition:
           $ref: ../components/headers/ContentDisposition.yaml
       content:
-        application/vnd.ms-excel.sheet.macroEnabled.12:
+        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
           schema:
             type: string
             format: binary
