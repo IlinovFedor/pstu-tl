@@ -141,7 +141,7 @@ func TestImport(t *testing.T) {
 	}
 	groupNames := []string{inf.Groups[0].Group.Name, inf.Groups[1].Group.Name}
 	slices.Sort(groupNames)
-	if !slices.Equal(groupNames, []string{"ЭТФ РИС -21-1бз", "ЭТФ РИС -21-2бз"}) {
+	if !slices.Equal(groupNames, []string{"ЭТФ РИС-21-1бз", "ЭТФ РИС-21-2бз"}) {
 		t.Fatalf("group names: %v", groupNames)
 	}
 

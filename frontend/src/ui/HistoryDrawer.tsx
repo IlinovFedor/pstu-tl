@@ -21,7 +21,7 @@ export function HistoryDrawer({
 }: {
   isOpen: boolean;
   onClose: () => void;
-  /** «История · Базы данных, ЭТФ АСУ -23-1б» */
+  /** «История · Базы данных, ЭТФ АСУ-23-1б» */
   title: string;
   entries: LogEntry[] | undefined;
   isLoading?: boolean;

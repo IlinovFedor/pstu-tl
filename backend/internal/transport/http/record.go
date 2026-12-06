@@ -393,7 +393,7 @@ func (h *Handler) BatchRecordsEdit(ctx context.Context, req *api.BatchRecordsEdi
 	return &api.BatchRecordsEditOK{LogSet: api.NewNilLogSet(*res)}, nil
 }
 
-// recordEntityName имя записи в изменениях: дисциплина и группы через запятую (`Математика, ЭТФ АСУ -21-1б`)
+// recordEntityName имя записи в изменениях: дисциплина и группы через запятую (`Математика, ЭТФ АСУ-21-1б`)
 func recordEntityName(ctx context.Context, r *refs, d models.RecordData) (string, error) {
 	discipline, err := r.discipline(ctx, d.DisciplineID())
 	if err != nil {

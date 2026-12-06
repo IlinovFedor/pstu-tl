@@ -1,9 +1,9 @@
 description: |
   Тип сущности в изменении и что сервер кладёт в `entity.name` (имя по состоянию после операции, `new`):
   - `faculty`, `department`, `building`, `classroom`, `specialization`, `discipline`, `user` - `name` (преподаватели - тоже `user`);
-  - `group` - `displayName` группы (`ЭТФ АСУ -21-1б`);
+  - `group` - `displayName` группы (`ЭТФ АСУ-21-1б`);
   - `year` - номер года (`name`) строкой;
-  - `record` - дисциплина и группы записи (`Математика, ЭТФ АСУ -21-1б`);
+  - `record` - дисциплина и группы записи (`Математика, ЭТФ АСУ-21-1б`);
   - `fileImport` - имя загруженного файла.
 type: string
 enum:

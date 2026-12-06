@@ -48,7 +48,7 @@ const (
 	StudyFormPostgraduate
 )
 
-// StudentGroupFields поля студенческой группы `ЭТФ АСУ -21-1б`: факультет и номер
+// StudentGroupFields поля студенческой группы `ЭТФ АСУ-21-1б`: факультет и номер
 type StudentGroupFields struct {
 	facultyID      uuid.UUID
 	sequenceNumber int

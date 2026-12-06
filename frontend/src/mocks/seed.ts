@@ -354,8 +354,8 @@ function seedLogSets(db: Db, pick: <X>(xs: X[]) => X): LogSet[] {
     const g = db.groups.find((x) => x.id === id)!;
     const yy = String(g.yearOfEnrollment % 100).padStart(2, '0');
     return g.groupType === 'асп'
-      ? `${nm(db.specializations, g.specializationId)} ${nm(db.departments, g.departmentId)} ${g.snr} -${yy}`
-      : `${nm(db.faculties, g.facultyId)} ${nm(db.specializations, g.specializationId)} -${yy}-${g.sequenceNumber}${g.groupType}`;
+      ? `${nm(db.specializations, g.specializationId)} ${nm(db.departments, g.departmentId)} ${g.snr}-${yy}`
+      : `${nm(db.faculties, g.facultyId)} ${nm(db.specializations, g.specializationId)}-${yy}-${g.sequenceNumber}${g.groupType}`;
   };
   const recName = (r: DbRecord) => [nm(db.disciplines, r.disciplineId), ...r.groups.map(groupName)].join(', ');
   const recChange = (r: DbRecord, prev: S<'RecordData'> | null, next = data(r)): LogChange => ({
@@ -373,7 +373,7 @@ function seedLogSets(db: Db, pick: <X>(xs: X[]) => X): LogSet[] {
 
   // справочники, созданные импортом
   push('create', null, [
-    { entityType: 'group', entity: { id: G.pg24, name: '09.06.01 ИТАС СНР-1 -24' }, prev: null, new: structuredClone(db.groups[4]) },
+    { entityType: 'group', entity: { id: G.pg24, name: '09.06.01 ИТАС СНР-1-24' }, prev: null, new: structuredClone(db.groups[4]) },
   ], seedId(KIND.user, 101));
   // импорт
   const imp = db.imports[0];

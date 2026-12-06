@@ -116,7 +116,7 @@ func newRecordEnv(t *testing.T, c *client) recordEnv {
 	e.group2 = createWith(t, c, "/groups", map[string]any{
 		"facultyId": faculty, "specializationId": asu, "yearOfEnrollment": 2023, "sequenceNumber": 2, "groupType": "б",
 	})
-	e.group1Name, e.group2Name = "ЭТФ АСУ -21-1б", "ЭТФ АСУ -23-2б"
+	e.group1Name, e.group2Name = "ЭТФ АСУ-21-1б", "ЭТФ АСУ-23-2б"
 	building := createRef(t, c, "/buildings", "гл.")
 	e.classroom = createWith(t, c, "/classrooms", map[string]any{"name": "101", "buildingId": building})
 	e.teacher1 = createWith(t, c, "/users", map[string]any{"name": "Архипов А. В.", "role": "professor", "departmentId": department, "wage": 1})

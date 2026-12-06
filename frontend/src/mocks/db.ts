@@ -52,9 +52,9 @@ export function ref(list: Named[], id: string): S<'EntityRef'> {
 export function groupDisplayName(g: S<'GroupData'>): string {
   const yy = String(g.yearOfEnrollment % 100).padStart(2, '0');
   if (g.groupType === 'асп') {
-    return `${nameOf(db.specializations, g.specializationId)} ${nameOf(db.departments, g.departmentId)} ${g.snr} -${yy}`;
+    return `${nameOf(db.specializations, g.specializationId)} ${nameOf(db.departments, g.departmentId)} ${g.snr}-${yy}`;
   }
-  return `${nameOf(db.faculties, g.facultyId)} ${nameOf(db.specializations, g.specializationId)} -${yy}-${g.sequenceNumber}${g.groupType}`;
+  return `${nameOf(db.faculties, g.facultyId)} ${nameOf(db.specializations, g.specializationId)}-${yy}-${g.sequenceNumber}${g.groupType}`;
 }
 
 export function groupResponse(g: DbGroup): S<'GroupResponse'> {

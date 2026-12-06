@@ -50,7 +50,7 @@ func TestGroups(t *testing.T) {
 	}
 	var st group
 	c.do(http.MethodPost, "/groups", student).expect(t, http.StatusCreated, &st)
-	if st.ID == "" || st.DisplayName != "ЭТФ АСУ -21-1б" || st.FacultyID != faculty || st.SpecializationID != asu ||
+	if st.ID == "" || st.DisplayName != "ЭТФ АСУ-21-1б" || st.FacultyID != faculty || st.SpecializationID != asu ||
 		st.GroupType != "б" || st.YearOfEnrollment != 2021 || st.SequenceNumber != 1 || st.DeletedAt != nil {
 		t.Fatalf("student created: %+v", st)
 	}
@@ -61,7 +61,7 @@ func TestGroups(t *testing.T) {
 	}
 	var pg group
 	c.do(http.MethodPost, "/groups", postgraduate).expect(t, http.StatusCreated, &pg)
-	if pg.ID == "" || pg.DisplayName != "ИИС ИТАС 2.3.5 -21" || pg.DepartmentID != department || pg.Snr != "2.3.5" || pg.GroupType != "асп" {
+	if pg.ID == "" || pg.DisplayName != "ИИС ИТАС 2.3.5-21" || pg.DepartmentID != department || pg.Snr != "2.3.5" || pg.GroupType != "асп" {
 		t.Fatalf("postgraduate created: %+v", pg)
 	}
 	c.do(http.MethodPost, "/groups", postgraduate).expectError(t, http.StatusConflict, "codeDuplicateName")
@@ -86,13 +86,13 @@ func TestGroups(t *testing.T) {
 	student["sequenceNumber"] = 2
 	student["groupType"] = "бз"
 	c.do(http.MethodPut, "/groups/"+st.ID, student).expect(t, http.StatusOK, &updated)
-	if updated.DisplayName != "ЭТФ АСУ -21-2бз" || updated.GroupType != "бз" || updated.SequenceNumber != 2 {
+	if updated.DisplayName != "ЭТФ АСУ-21-2бз" || updated.GroupType != "бз" || updated.SequenceNumber != 2 {
 		t.Fatalf("student updated: %+v", updated)
 	}
 	var updatedPg group
 	postgraduate["snr"] = "2.3.6"
 	c.do(http.MethodPut, "/groups/"+pg.ID, postgraduate).expect(t, http.StatusOK, &updatedPg)
-	if updatedPg.DisplayName != "ИИС ИТАС 2.3.6 -21" {
+	if updatedPg.DisplayName != "ИИС ИТАС 2.3.6-21" {
 		t.Fatalf("postgraduate updated: %+v", updatedPg)
 	}
 
@@ -109,7 +109,7 @@ func TestGroups(t *testing.T) {
 
 	var restored group
 	c.do(http.MethodPost, "/groups/"+st.ID+"/restore", nil).expect(t, http.StatusOK, &restored)
-	if restored.DeletedAt != nil || restored.DisplayName != "ЭТФ АСУ -21-2бз" {
+	if restored.DeletedAt != nil || restored.DisplayName != "ЭТФ АСУ-21-2бз" {
 		t.Fatalf("restored: %+v", restored)
 	}
 	var got group
@@ -129,13 +129,13 @@ func TestGroups(t *testing.T) {
 			t.Errorf("entry %d: %+v", i, e)
 		}
 	}
-	if history[0].Prev != nil || history[0].Entity.Name != "ЭТФ АСУ -21-1б" ||
-		history[1].Prev.GroupType != "б" || history[1].New.GroupType != "бз" || history[1].Entity.Name != "ЭТФ АСУ -21-2бз" {
+	if history[0].Prev != nil || history[0].Entity.Name != "ЭТФ АСУ-21-1б" ||
+		history[1].Prev.GroupType != "б" || history[1].New.GroupType != "бз" || history[1].Entity.Name != "ЭТФ АСУ-21-2бз" {
 		t.Errorf("history prev/new: %+v", history[:2])
 	}
 	var pgHistory []groupLogEntry
 	c.do(http.MethodGet, "/groups/"+pg.ID+"/history", nil).expect(t, http.StatusOK, &pgHistory)
-	if len(pgHistory) != 2 || pgHistory[1].New.GroupType != "асп" || pgHistory[1].New.Snr != "2.3.6" || pgHistory[1].Entity.Name != "ИИС ИТАС 2.3.6 -21" {
+	if len(pgHistory) != 2 || pgHistory[1].New.GroupType != "асп" || pgHistory[1].New.Snr != "2.3.6" || pgHistory[1].Entity.Name != "ИИС ИТАС 2.3.6-21" {
 		t.Errorf("postgraduate history: %+v", pgHistory)
 	}
 
@@ -144,7 +144,7 @@ func TestGroups(t *testing.T) {
 	c.do(http.MethodPut, "/groups/"+st.ID, map[string]any{
 		"specializationId": iis, "departmentId": department, "snr": "2.3.7", "yearOfEnrollment": 2022, "groupType": "асп",
 	}).expect(t, http.StatusOK, &switched)
-	if switched.ID != st.ID || switched.GroupType != "асп" || switched.DisplayName != "ИИС ИТАС 2.3.7 -22" || switched.FacultyID != "" {
+	if switched.ID != st.ID || switched.GroupType != "асп" || switched.DisplayName != "ИИС ИТАС 2.3.7-22" || switched.FacultyID != "" {
 		t.Fatalf("switched: %+v", switched)
 	}
 
