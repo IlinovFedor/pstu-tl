@@ -6,7 +6,7 @@ import { cx } from '@/lib/cx';
 import { formatHours, formatMoney, formatNumber, formatSigned, formatWage } from '@/lib/format';
 import { jobLabel } from '@/lib/labels';
 import { Tag, WarnTag } from '@/ui/StatusBadge';
-import { deviation, deviationHint, goneLabel, type Calculations, type TeacherRow } from './view';
+import { deviation, deviationHint, goneLabel, totalHours, type Calculations, type TeacherRow } from './view';
 
 export type CalcGroup = { id: string; label?: string; rows: TeacherRow[] };
 export type CalcSummary = { id: string; label: string; title?: string; calc: Calculations; kind?: 'incomplete' };
@@ -80,10 +80,10 @@ export function CalcTable({
         interactive && 'h-full min-h-0',
       )}
     >
-      <table aria-label={label} className="w-full min-w-[1200px] table-fixed border-separate border-spacing-0 text-base">
+      <table aria-label={label} className="w-full min-w-[1272px] table-fixed border-separate border-spacing-0 text-base">
         <colgroup>
           <col />
-          {[56, 56, 56, 56, 56, 56, 76, 90, 76, 224, 56, 56, 96].map((width, i) => (
+          {[72, 56, 56, 56, 56, 56, 56, 76, 90, 76, 224, 56, 56, 96].map((width, i) => (
             <col key={i} style={{ width }} />
           ))}
         </colgroup>
@@ -91,6 +91,9 @@ export function CalcTable({
           <tr>
             <th rowSpan={2} className={cx(th, 'sticky left-0 bg-surface text-left')}>
               Преподаватель
+            </th>
+            <th rowSpan={2} className={cx(th, edge, 'text-right')} title="Все часы за год: очники, аспиранты (доп. входит в них) и заочники">
+              Всего, ч
             </th>
             <th colSpan={2} className={cx(th, edge, 'text-center')} title="Часы очников, основная и доп.">
               Очники
@@ -137,7 +140,7 @@ export function CalcTable({
           <tbody key={g.id}>
             {g.label && (
               <tr>
-                <th colSpan={14} className="h-7 border-b border-rule px-2 text-left text-xs font-medium tracking-wide text-muted uppercase">
+                <th colSpan={15} className="h-7 border-b border-rule px-2 text-left text-xs font-medium tracking-wide text-muted uppercase">
                   <span className="sticky left-2">{g.label}</span>
                 </th>
               </tr>
@@ -222,8 +225,12 @@ function Cells({
     </td>
   );
   const dev = summary ? null : deviation(c, tolerance);
+  const total = totalHours(c);
   return (
     <>
+      <td className={cx(num, edge, line)}>
+        <span className={cx(total === 0 && 'text-muted')}>{formatNumber(total)}</span>
+      </td>
       {hours('fullTimeHoursTerm1', true)}
       {hours('fullTimeHoursTerm2')}
       {hours('postgraduateHoursTerm1', true)}

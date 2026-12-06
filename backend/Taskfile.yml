@@ -55,6 +55,13 @@ tasks:
     cmds:
       - go run ./cmd/server
 
+  legacyimport:
+    desc: 'Перенос данных старого приложения в пустую базу разработки: task backend:legacyimport -- <каталог data>'
+    deps: [gen, db]
+    dotenv: *devenv
+    cmds:
+      - go run ./cmd/legacyimport {{.CLI_ARGS}}
+
   build:
     desc: Собрать бэкенд
     deps: [gen]

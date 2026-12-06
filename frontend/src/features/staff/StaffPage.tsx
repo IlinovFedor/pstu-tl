@@ -7,10 +7,9 @@ import { History, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { describeError, isApiError } from '@/api/errors';
 import { useYears } from '@/api/queries/common';
 import { useToggleYearTeacher, useYearStaff, useYearTeacherHistory } from '@/api/queries/staff';
-import { useYearTeachers } from '@/api/queries/teachers';
 import type { YearTeacher } from '@/api/types';
-import { goneLabel, totalHours } from '@/features/teachers/view';
-import { formatHours, formatNumber, formatWage, formatYearName } from '@/lib/format';
+import { goneLabel } from '@/features/teachers/view';
+import { formatNumber, formatWage, formatYearName } from '@/lib/format';
 import { isTeacherJob, jobLabel, recordIssueShort } from '@/lib/labels';
 import { Button, IconButton } from '@/ui/Button';
 import { CatalogLayout } from '@/ui/CatalogLayout';
@@ -29,67 +28,38 @@ import { EditForm } from './EditForm';
 const route = getRouteApi('/years/$yearId/staff');
 const col = createColumnHelper<YearTeacher>();
 
-function useColumns(hours: Map<string, number> | undefined) {
-  return useMemo(
-    () => [
-      col.accessor((t) => t.user.name, {
-        id: 'name',
-        header: 'ФИО',
-        cell: ({ row: { original: t } }) => {
-          const gone = goneLabel(t);
-          return (
-            <span className="flex items-center gap-2">
-              <span className="truncate">
-                <Deleted deleted={!!gone}>{t.user.name}</Deleted>
-              </span>
-              {gone && (
-                <Tag tone="muted" title={gone.title}>
-                  {gone.label}
-                </Tag>
-              )}
-            </span>
-          );
-        },
-      }),
-      col.accessor((t) => jobLabel[t.job], { id: 'job', header: 'Должность', size: 160 }),
-      col.accessor((t) => t.wage, {
-        id: 'wage',
-        header: 'Ставка',
-        size: 90,
-        meta: { align: 'right', headerTitle: 'Доля ставки в этом году' },
-        cell: ({ getValue }) => {
-          const v = getValue();
-          return v === null ? <span className="text-muted">—</span> : formatWage(v);
-        },
-      }),
-      // часы берутся из ведомости, она может прийти позже списка: поэтому в cell
-      col.display({
-        id: 'hours',
-        header: 'Часы',
-        size: 90,
-        meta: { align: 'right', headerTitle: 'Часы в живых записях года' },
-        cell: ({ row: { original: t } }) => {
-          if (!isTeacherJob(t.job)) return <span className="text-muted">—</span>;
-          if (!hours) return <span className="text-muted">…</span>;
-          const h = hours.get(t.userId) ?? 0;
-          return h ? (
-            <Link
-              to="/years/$yearId/teachers/$teacherId"
-              params={{ yearId: t.yearId, teacherId: t.userId }}
-              tabIndex={-1}
-              className="text-accent hover:text-hover"
-            >
-              {formatHours(h)}
-            </Link>
-          ) : (
-            <span className="text-muted">{formatHours(0)}</span>
-          );
-        },
-      }),
-    ],
-    [hours],
-  );
-}
+const columns = [
+  col.accessor((t) => t.user.name, {
+    id: 'name',
+    header: 'ФИО',
+    cell: ({ row: { original: t } }) => {
+      const gone = goneLabel(t);
+      return (
+        <span className="flex items-center gap-2">
+          <span className="truncate">
+            <Deleted deleted={!!gone}>{t.user.name}</Deleted>
+          </span>
+          {gone && (
+            <Tag tone="muted" title={gone.title}>
+              {gone.label}
+            </Tag>
+          )}
+        </span>
+      );
+    },
+  }),
+  col.accessor((t) => jobLabel[t.job], { id: 'job', header: 'Должность', size: 160 }),
+  col.accessor((t) => t.wage, {
+    id: 'wage',
+    header: 'Ставка',
+    size: 90,
+    meta: { align: 'right', headerTitle: 'Доля ставки в этом году' },
+    cell: ({ getValue }) => {
+      const v = getValue();
+      return v === null ? <span className="text-muted">—</span> : formatWage(v);
+    },
+  }),
+];
 
 /** «Не сохранено · Повторить» в карточке: в шапку 360px текст отказа не помещается */
 function SaveError({ state }: { state: SaveState }) {
@@ -115,15 +85,9 @@ export function StaffPage() {
   const navigate = route.useNavigate();
   const showDeleted = !!search.deleted;
   const staff = useYearStaff(yearId);
-  const sheet = useYearTeachers(yearId);
   const years = useYears(true);
   const year = years.data?.find((y) => y.id === yearId);
 
-  const hours = useMemo(
-    () => sheet.data && new Map(sheet.data.summaryTeachers.map((t) => [t.userId, totalHours(t)])),
-    [sheet.data],
-  );
-  const columns = useColumns(hours);
 
   const q = search.q ?? '';
   // один полный список: фильтры накладываются здесь, и карточка не пропадает вместе со строкой
@@ -153,7 +117,6 @@ export function StaffPage() {
 
   const toggleRow = async (t: YearTeacher) => {
     const restore = !!t.deletedAt;
-    const h = hours?.get(t.userId) ?? 0;
     const ok = await confirm({
       title: restore ? 'Восстановить в составе года' : 'Удалить из состава года',
       text: restore ? (
@@ -161,9 +124,9 @@ export function StaffPage() {
       ) : (
         <>
           <p>Удалить «{t.user.name}» из состава года {yearName}. Новые часы ему назначить будет нельзя.</p>
-          {h > 0 && (
+          {isTeacherJob(t.job) && (
             <p className="mt-2">
-              У него {formatHours(h)} в записях года: назначения останутся и будут считаться в нагрузке, а записи получат
+              Если у него есть часы в записях года, назначения останутся и будут считаться в нагрузке, а записи получат
               ошибку «{recordIssueShort.deletedYearTeacher}», пока назначения не снимут.
             </p>
           )}

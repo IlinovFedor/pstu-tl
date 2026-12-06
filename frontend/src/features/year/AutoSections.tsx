@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useYearTeacherItems } from '@/api/queries/staff';
-import { useYearTeachers } from '@/api/queries/teachers';
+import { useYearCalculations } from '@/api/queries/teachers';
 import { useAutofill, useAutoremove } from '@/api/queries/year';
 import type { LogSet, YearResponse } from '@/api/types';
 import { formatHours, formatYearName, plural } from '@/lib/format';
@@ -122,7 +122,7 @@ export function AutofillSection({ year, years }: { year: YearResponse; years: Ye
 
 export function AutoremoveSection({ year }: { year: YearResponse }) {
   const { items } = useYearTeacherItems(year.id);
-  const sheet = useYearTeachers(year.id);
+  const sheet = useYearCalculations(year.id);
   const autoremove = useAutoremove(year.id);
   const confirm = useConfirm();
   const [picked, setPicked] = useState<string[]>([]);

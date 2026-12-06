@@ -38,8 +38,8 @@ tags:
     description: Просмотр нагрузки по дисциплинам
   - name: Year's staff
     description: Управление составом года - преподаватели и диспетчеры года с должностью и ставкой этого года
-  - name: Year's teachers
-    description: Просмотр нагрузки по преподавателям
+  - name: Year's calculations
+    description: Сводная ведомость ППС - калькуляции нагрузки преподавателей года
   - name: Log sets
     description: Операции (LogSet) всех доменов и их откат. История отдельной сущности - ручки `.../history`
   - name: Records
@@ -160,10 +160,10 @@ paths:
     $ref: paths/years_{yearId}_users_{userId}_restore.yaml
   /years/{yearId}/users/{userId}/history:
     $ref: paths/years_{yearId}_users_{userId}_history.yaml
-  /years/{yearId}/teachers:
-    $ref: paths/years_{yearId}_teachers.yaml
-  /years/{yearId}/teachers/{teacherId}:
-    $ref: paths/years_{yearId}_teachers_{teacherId}.yaml
+  /years/{yearId}/calculations:
+    $ref: paths/years_{yearId}_calculations.yaml
+  /years/{yearId}/calculations/{userId}:
+    $ref: paths/years_{yearId}_calculations_{userId}.yaml
   /years/{yearId}/records:
     $ref: paths/years_{yearId}_records.yaml
   /import/{fileId}:

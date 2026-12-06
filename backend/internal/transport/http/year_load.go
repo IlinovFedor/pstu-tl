@@ -61,7 +61,7 @@ func apiCalculations(c models.Calculation) api.Calculations {
 	}
 }
 
-func (h *Handler) GetYearTeachers(ctx context.Context, params api.GetYearTeachersParams) (api.GetYearTeachersRes, error) {
+func (h *Handler) GetYearCalculations(ctx context.Context, params api.GetYearCalculationsParams) (api.GetYearCalculationsRes, error) {
 	r := h.refs()
 	yl, err := h.yearLoad(ctx, r, params.YearId)
 	if err != nil {
@@ -76,14 +76,14 @@ func (h *Handler) GetYearTeachers(ctx context.Context, params api.GetYearTeacher
 		return nil, err
 	}
 	sum := models.YearTeachersSummary(yl.year.Data(), staff, deletedUsers, yl.load)
-	res := &api.GetYearTeachersOK{SummaryTeachers: make([]api.GetYearTeachersOKSummaryTeachersItem, 0, len(sum.Rows))}
+	res := &api.GetYearCalculationsOK{SummaryTeachers: make([]api.GetYearCalculationsOKSummaryTeachersItem, 0, len(sum.Rows))}
 	for _, row := range sum.Rows {
 		t, err := yearTeacherResponse(ctx, r, &row.Teacher)
 		if err != nil {
 			return nil, err
 		}
 		ac := apiCalculations(row.Calculation)
-		res.SummaryTeachers = append(res.SummaryTeachers, api.GetYearTeachersOKSummaryTeachersItem{
+		res.SummaryTeachers = append(res.SummaryTeachers, api.GetYearCalculationsOKSummaryTeachersItem{
 			ID: t.ID, Job: t.Job, Wage: t.Wage, YearId: t.YearId, UserId: t.UserId, User: t.User, DeletedAt: t.DeletedAt,
 			FullTimeHoursTerm1: ac.FullTimeHoursTerm1, FullTimeHoursTerm2: ac.FullTimeHoursTerm2,
 			PostgraduateHoursTerm1: ac.PostgraduateHoursTerm1, PostgraduateHoursTerm2: ac.PostgraduateHoursTerm2,
@@ -101,9 +101,9 @@ func (h *Handler) GetYearTeachers(ctx context.Context, params api.GetYearTeacher
 	return res, nil
 }
 
-// GetRecordsByYearAndTeacher записи года с часами преподавателя; teacherId - пользователь, его строка состава
+// GetTeacherCalculations записи года с часами преподавателя; userId - пользователь, его строка состава
 // года (удалённая тоже) с должностью преподавателя. Нет строки или там диспетчер - models.ErrTeacherNotFound
-func (h *Handler) GetRecordsByYearAndTeacher(ctx context.Context, params api.GetRecordsByYearAndTeacherParams) (api.GetRecordsByYearAndTeacherRes, error) {
+func (h *Handler) GetTeacherCalculations(ctx context.Context, params api.GetTeacherCalculationsParams) (api.GetTeacherCalculationsRes, error) {
 	r := h.refs()
 	yl, err := h.yearLoad(ctx, r, params.YearId)
 	if err != nil {
@@ -113,16 +113,16 @@ func (h *Handler) GetRecordsByYearAndTeacher(ctx context.Context, params api.Get
 	if err != nil {
 		return nil, err
 	}
-	i := slices.IndexFunc(staff, func(t models.YearTeacher) bool { return t.UserID() == params.TeacherId })
+	i := slices.IndexFunc(staff, func(t models.YearTeacher) bool { return t.UserID() == params.UserId })
 	if i < 0 || !staff[i].IsTeacher() {
-		return nil, fmt.Errorf("%w: user %v in year %v", models.ErrTeacherNotFound, params.TeacherId, params.YearId)
+		return nil, fmt.Errorf("%w: user %v in year %v", models.ErrTeacherNotFound, params.UserId, params.YearId)
 	}
 	teacher := staff[i]
 	t, err := yearTeacherResponse(ctx, r, &teacher)
 	if err != nil {
 		return nil, err
 	}
-	res := &api.GetRecordsByYearAndTeacherOK{
+	res := &api.GetTeacherCalculationsOK{
 		Teacher:      t,
 		Calculations: apiCalculations(models.TeacherCalculation(yl.year.Data(), teacher.Data(), yl.load)),
 		Records:      []api.RecordResponse{},

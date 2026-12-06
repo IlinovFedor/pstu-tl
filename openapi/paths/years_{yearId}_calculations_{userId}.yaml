@@ -5,7 +5,7 @@ parameters:
     schema:
       type: string
       format: uuid
-  - name: teacherId
+  - name: userId
     in: path
     required: true
     description: Id пользователя (не строки состава года)
@@ -13,10 +13,10 @@ parameters:
       type: string
       format: uuid
 get:
-  operationId: GetRecordsByYearAndTeacher
-  summary: Получить список записей по преподавателю
+  operationId: GetTeacherCalculations
+  summary: Получить калькуляцию и записи преподавателя
   tags:
-    - Year's teachers
+    - Year's calculations
   responses:
     '200':
       description: |
@@ -33,7 +33,7 @@ get:
               teacher:
                 $ref: ../components/schemas/YearTeacherResponse.yaml
               calculations:
-                description: Калькуляция преподавателя в году по должности и ставке этого года, как его строка в `/years/{yearId}/teachers`
+                description: Калькуляция преподавателя в году по должности и ставке этого года, как его строка в `/years/{yearId}/calculations`
                 $ref: ../components/schemas/Calculations.yaml
               records:
                 type: array

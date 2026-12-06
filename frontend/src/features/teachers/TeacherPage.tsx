@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useYears } from '@/api/queries/common';
-import { useTeacherRecords, useYearTeachers } from '@/api/queries/teachers';
+import { useTeacherCalculations, useYearCalculations } from '@/api/queries/teachers';
 import { cx } from '@/lib/cx';
 import { formatWage } from '@/lib/format';
 import { jobLabel } from '@/lib/labels';
@@ -22,8 +22,8 @@ export function TeacherPage() {
   const { yearId, teacherId } = route.useParams();
   const search = route.useSearch();
   const navigate = route.useNavigate();
-  const detail = useTeacherRecords(yearId, teacherId);
-  const sheet = useYearTeachers(yearId);
+  const detail = useTeacherCalculations(yearId, teacherId);
+  const sheet = useYearCalculations(yearId);
   const years = useYears(true);
   const tolerance = years.data?.find((y) => y.id === yearId)?.wageTolerance;
 

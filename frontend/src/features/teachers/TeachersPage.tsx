@@ -2,7 +2,7 @@
 import { useMemo, useRef } from 'react';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { useYears } from '@/api/queries/common';
-import { useYearTeachers } from '@/api/queries/teachers';
+import { useYearCalculations } from '@/api/queries/teachers';
 import { formatHours, formatNumber } from '@/lib/format';
 import { Button } from '@/ui/Button';
 import { EmptyState, ErrorState, SkeletonRows } from '@/ui/DataState';
@@ -17,7 +17,7 @@ export function TeachersPage() {
   const { yearId } = route.useParams();
   const search = route.useSearch();
   const navigate = route.useNavigate();
-  const sheet = useYearTeachers(yearId);
+  const sheet = useYearCalculations(yearId);
   const years = useYears(true);
   const tolerance = years.data?.find((y) => y.id === yearId)?.wageTolerance;
   const tableWrap = useRef<HTMLDivElement>(null);

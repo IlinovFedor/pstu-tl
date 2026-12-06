@@ -194,6 +194,23 @@ sqlc и ogen закреплены в `backend/tools.mod` и запускаютс
 PostgreSQL разработки описан в `backend/compose.yml` (порт `POSTGRES_PORT`); роли `migrator`, `service` и
 базу `pstu` создаёт `backend/dev/initdb` при первом запуске. Вне Docker их надо создать так же заранее.
 
+### Перенос данных старого приложения
+
+`cmd/legacyimport` один раз переносит итоговое состояние годов старого приложения (каталог `data`
+с подкаталогами годов, `load.json` и `config.json`) в пустую базу, без истории правок. Если годы в базе
+уже есть, команда откажется работать. Справочники, пользователи и годы пишутся одним LogSet вида
+`create` без года, состав и записи каждого года — LogSet вида `create` этого года, всё от системного
+пользователя. Записи с `raw_data_error` и исходные xlsx не переносятся.
+
+```sh
+task backend:db:reset
+task backend:legacyimport -- /абсолютный/путь/к/data   # .env и миграции как у task backend:dev
+DATABASE_DSN=… MIGRATOR_DSN=… ./legacyimport /path/to/data   # собранный бинарь, MIGRATOR_DSN необязателен
+```
+
+Данные старого приложения содержат персональные данные и в git не попадают: храните их вне `backend/`,
+`frontend/` и `openapi/`. Команда печатает только числа.
+
 В git из корня попадают только `backend/`, `frontend/`, `openapi/`, `.env`, `README.md` и `Taskfile.yml`
 (см. `.gitignore`). Документы заказчика, выгрузки и заметки можно держать в корне — они останутся
 локальными.
