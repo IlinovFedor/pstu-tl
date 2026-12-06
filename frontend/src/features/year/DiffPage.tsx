@@ -19,11 +19,12 @@ import { otherYears, previousYear } from './view';
 const route = getRouteApi('/years/$yearId/diff');
 const col = createColumnHelper<DiffRow>();
 
-const teacherNames = (list: DiffRow['currentTeachers']) => list.map((t) => t.name).join(', ') || '—';
+/** Преподаватель на строку */
+const teacherNames = (list: DiffRow['currentTeachers']) => list.map((t) => t.name).join('\n') || '—';
 
 function diffColumns(cur: string, target: string) {
   return [
-    col.accessor((r) => r.discipline.name, { id: 'discipline', header: 'Дисциплина' }),
+    col.accessor((r) => r.discipline.name, { id: 'discipline', header: 'Дисциплина', meta: { wrap: true } }),
     col.accessor('term', { header: 'Сем', size: 48, meta: { align: 'right' } }),
     col.accessor('status', { header: 'Статус', size: 136, cell: (c) => <DiffStatusTag status={c.getValue()} /> }),
     col.accessor((r) => formatNumber(r.currentHours), { id: 'cur', header: `Ч ${cur}`, size: 88, meta: { align: 'right' } }),
@@ -34,8 +35,8 @@ function diffColumns(cur: string, target: string) {
       size: 80,
       meta: { align: 'right', headerTitle: `Часы ${cur} минус часы ${target}` },
     }),
-    col.accessor((r) => teacherNames(r.currentTeachers), { id: 'curT', header: `Преподаватели ${cur}`, size: 224 }),
-    col.accessor((r) => teacherNames(r.targetTeachers), { id: 'targetT', header: `Преподаватели ${target}`, size: 224 }),
+    col.accessor((r) => teacherNames(r.currentTeachers), { id: 'curT', header: `Преподаватели ${cur}`, size: 224, meta: { wrap: true } }),
+    col.accessor((r) => teacherNames(r.targetTeachers), { id: 'targetT', header: `Преподаватели ${target}`, size: 224, meta: { wrap: true } }),
   ];
 }
 
@@ -89,6 +90,7 @@ export function DiffPage() {
         data={rows}
         columns={columns}
         getRowId={rowId}
+        alignTop
         empty={data?.rows.length ? 'Нет строк по фильтру' : 'В обоих годах нет записей'}
         activeId={open ? rowId(open) : null}
         onActiveChange={(row) => set({ row })}

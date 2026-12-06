@@ -4,7 +4,7 @@
 import { Fragment, useEffect, useId, type KeyboardEvent, type ReactNode } from 'react';
 import { cx } from '@/lib/cx';
 import { formatHours, formatMoney, formatNumber, formatSigned, formatWage } from '@/lib/format';
-import { jobLabel } from '@/lib/labels';
+import { jobLabel, jobShort } from '@/lib/labels';
 import { Tag, WarnTag } from '@/ui/StatusBadge';
 import { deviation, deviationHint, goneLabel, totalHours, type Calculations, type TeacherRow } from './view';
 
@@ -83,7 +83,8 @@ export function CalcTable({
       <table aria-label={label} className="w-full min-w-[1272px] table-fixed border-separate border-spacing-0 text-base">
         <colgroup>
           <col />
-          {[72, 56, 56, 56, 56, 56, 56, 76, 90, 76, 224, 56, 56, 96].map((width, i) => (
+          {/* ширины под самые длинные значения: итоги кафедры пятизначные и жирные */}
+          {[64, 64, 64, 64, 64, 64, 64, 68, 88, 76, 224, 64, 64, 96].map((width, i) => (
             <col key={i} style={{ width }} />
           ))}
         </colgroup>
@@ -167,7 +168,7 @@ export function CalcTable({
                     {active && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-accent" />}
                     <span className="relative flex min-w-0 items-center gap-2">
                       <span className={cx('truncate', gone && 'line-through')}>{renderName(r)}</span>
-                      <span className="shrink-0 text-sm text-muted">{jobLabel[r.job]}</span>
+                      <span className="shrink-0 text-sm text-muted">{jobShort[r.job]}</span>
                       {gone && (
                         <Tag tone="muted" title={gone.title}>
                           {gone.label}
