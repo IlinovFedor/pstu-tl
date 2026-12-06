@@ -1,6 +1,7 @@
 // Подписи enum схемы. Единственное место, где enum превращается в русский текст.
 import type {
   ClassroomRequirement,
+  ImportCellErrorCode,
   LogEntityType,
   LogSetKind,
   RecordIssue,
@@ -161,3 +162,23 @@ export function studyFormOf(groupType: S<'StudentGroupType'> | 'асп'): StudyF
   if (groupType === 'асп') return 'postgraduate';
   return groupType === 'б' || groupType === 'с' || groupType === 'м' ? 'fullTime' : 'partTime';
 }
+
+/** Ошибки ячеек шахматки (ImportCellError.code). Значение ячейки показывается рядом, в подписи его нет */
+export const importCellErrorLabel: Record<ImportCellErrorCode, string> = {
+  ErrMissingColumn: 'Нет обязательной колонки',
+  ErrUnknownDepartment: 'Кафедры нет на листе «КафедраMap» или она отличается от других листов',
+  ErrUnexpectedJob: 'Не распознана должность преподавателя',
+  ErrUnknownTeacher: 'Преподавателя колонки нет на листе «КафедраMap»',
+  ErrEmptyDiscipline: 'Не указана дисциплина',
+  ErrUnparsableGroupCell: 'Не удалось разобрать группу',
+  ErrUnexpectedGroupType: 'Неизвестный тип группы',
+  ErrUnexpectedSubgroup: 'Подгруппа может быть только пустой, 1 или 2',
+  ErrUnexpectedRecordType: 'Неизвестный вид занятий',
+  ErrUnparsableNumber: 'Нужно целое неотрицательное число',
+  ErrUnexpectedRequirement: 'Неизвестное требование к аудитории',
+  ErrUnknownBuilding: 'Корпуса нет на листе «КорпусMap»',
+  ErrUnknownClassroom: 'Аудитории нет в этом корпусе на листе «КорпусMap»',
+  ErrIncompleteClassroom: 'Корпус и аудитория указываются вместе',
+  ErrDuplicateTeacherColumn: 'Преподаватель уже есть в другой колонке',
+  ErrTeacherNotFound: 'Пользователь в системе не преподаватель',
+};

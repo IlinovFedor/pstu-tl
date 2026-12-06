@@ -1,6 +1,7 @@
-// Ошибки ячеек шахматки из ответа 400 ImportError. Коды показываются как в схеме: русских подписей в общем слое нет.
+// Ошибки ячеек шахматки из ответа 400 ImportError
 import type { ImportCellError } from '@/api/queries/files';
 import { formatNumber } from '@/lib/format';
+import { importCellErrorLabel } from '@/lib/labels';
 
 const th = 'sticky top-0 h-7 truncate border-b border-border bg-surface px-2 text-left text-sm font-medium text-muted';
 const td = 'h-7 border-b border-border px-2 align-middle';
@@ -29,8 +30,8 @@ export function CellErrors({ cells }: { cells: ImportCellError[] }) {
                 <td className={`${td} truncate`} title={c.value}>
                   {c.value || '—'}
                 </td>
-                <td className={`${td} truncate`} title={c.code}>
-                  {c.code}
+                <td className={`${td} truncate`} title={importCellErrorLabel[c.code]}>
+                  {importCellErrorLabel[c.code]}
                 </td>
               </tr>
             ))}

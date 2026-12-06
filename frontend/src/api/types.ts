@@ -16,6 +16,7 @@ export type RecordIssue = S<'RecordIssue'>;
 export type Subgroup = RecordRequest['subgroup'];
 export type TeacherHours = S<'TeacherHours'>;
 export type ClassroomRequirement = S<'ClassroomRequirement'>;
+export type ImportCellErrorCode = S<'ImportCellErrorCode'>;
 export type PlanHours = S<'PlanHours'>;
 export type Term = S<'Term'>;
 export type StudyForm = S<'StudyForm'>;
