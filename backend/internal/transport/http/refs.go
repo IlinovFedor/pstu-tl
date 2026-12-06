@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"time"
 	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
@@ -21,21 +22,44 @@ func newLazyIndex[M interface{ ID() uuid.UUID }](load func(ctx context.Context) 
 	return &lazyIndex[M]{load: load}
 }
 
-// find сущность id и есть ли она
-func (l *lazyIndex[M]) find(ctx context.Context, id uuid.UUID) (M, bool, error) {
+// all все сущности справочника по id
+func (l *lazyIndex[M]) all(ctx context.Context) (map[uuid.UUID]M, error) {
 	if l.byID == nil {
 		items, err := l.load(ctx)
 		if err != nil {
-			var zero M
-			return zero, false, err
+			return nil, err
 		}
 		l.byID = make(map[uuid.UUID]M, len(items))
 		for _, item := range items {
 			l.byID[item.ID()] = item
 		}
 	}
-	item, ok := l.byID[id]
+	return l.byID, nil
+}
+
+// find сущность id и есть ли она
+func (l *lazyIndex[M]) find(ctx context.Context, id uuid.UUID) (M, bool, error) {
+	byID, err := l.all(ctx)
+	if err != nil {
+		var zero M
+		return zero, false, err
+	}
+	item, ok := byID[id]
 	return item, ok, nil
+}
+
+// addDeleted добавляет в deleted id удалённых сущностей справочника l
+func addDeleted[M interface {
+	ID() uuid.UUID
+	DeletedAt() *time.Time
+}](ctx context.Context, l *lazyIndex[M], deleted models.DeletedIDs) error {
+	byID, err := l.all(ctx)
+	for id, item := range byID {
+		if item.DeletedAt() != nil {
+			deleted[id] = true
+		}
+	}
+	return err
 }
 
 // get сущность id; нет её - ошибка (ссылки держат FK, так что это сбой, а не ошибка запроса)
@@ -74,6 +98,7 @@ type refs struct {
 	groups          *lazyIndex[models.Group]
 	users           *lazyIndex[models.User]
 	years           *lazyIndex[models.Year]
+	deleted         models.DeletedIDs
 }
 
 func (h *Handler) refs() *refs {
@@ -111,43 +136,58 @@ func (h *Handler) refs() *refs {
 
 func (r *refs) faculty(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
 	item, err := r.faculties.get(ctx, id)
-	return api.EntityRef{ID: id, Name: item.Name()}, err
+	return entityRef(id, item.Name(), item.DeletedAt()), err
 }
 
 func (r *refs) department(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
 	item, err := r.departments.get(ctx, id)
-	return api.EntityRef{ID: id, Name: item.Name()}, err
+	return entityRef(id, item.Name(), item.DeletedAt()), err
 }
 
 func (r *refs) building(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
 	item, err := r.buildings.get(ctx, id)
-	return api.EntityRef{ID: id, Name: item.Name()}, err
+	return entityRef(id, item.Name(), item.DeletedAt()), err
 }
 
 func (r *refs) classroom(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
 	item, err := r.classrooms.get(ctx, id)
-	return api.EntityRef{ID: id, Name: item.Name()}, err
+	return entityRef(id, item.Name(), item.DeletedAt()), err
 }
 
 func (r *refs) specialization(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
 	item, err := r.specializations.get(ctx, id)
-	return api.EntityRef{ID: id, Name: item.Name()}, err
+	return entityRef(id, item.Name(), item.DeletedAt()), err
 }
 
 func (r *refs) discipline(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
 	item, err := r.disciplines.get(ctx, id)
-	return api.EntityRef{ID: id, Name: item.Name()}, err
+	return entityRef(id, item.Name(), item.DeletedAt()), err
 }
 
 func (r *refs) user(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
 	item, err := r.users.get(ctx, id)
-	return api.EntityRef{ID: id, Name: item.Name()}, err
+	return entityRef(id, item.Name(), item.DeletedAt()), err
 }
 
-// userDeleted удалён ли пользователь; для мягких ошибок записи (models.RecordData.Issues)
-func (r *refs) userDeleted(ctx context.Context, id uuid.UUID) (bool, error) {
-	item, err := r.users.get(ctx, id)
-	return item.DeletedAt() != nil, err
+// deletedIDs удалённые дисциплины, группы, аудитории и пользователи - ссылки записей, для мягких ошибок
+// (models.RecordData.Issues)
+func (r *refs) deletedIDs(ctx context.Context) (models.DeletedIDs, error) {
+	if r.deleted != nil {
+		return r.deleted, nil
+	}
+	deleted := models.DeletedIDs{}
+	for _, add := range []func() error{
+		func() error { return addDeleted(ctx, r.disciplines, deleted) },
+		func() error { return addDeleted(ctx, r.groups, deleted) },
+		func() error { return addDeleted(ctx, r.classrooms, deleted) },
+		func() error { return addDeleted(ctx, r.users, deleted) },
+	} {
+		if err := add(); err != nil {
+			return nil, err
+		}
+	}
+	r.deleted = deleted
+	return deleted, nil
 }
 
 // year номер года; name в EntityRef года - номер строкой
@@ -157,7 +197,7 @@ func (r *refs) year(ctx context.Context, id uuid.UUID) (models.Year, error) {
 
 func (r *refs) yearRef(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
 	item, err := r.years.get(ctx, id)
-	return api.EntityRef{ID: id, Name: strconv.Itoa(item.Name())}, err
+	return entityRef(id, strconv.Itoa(item.Name()), item.DeletedAt()), err
 }
 
 // groupDisplayName имя группы для показа по состоянию data (models.GroupData.DisplayName)
@@ -191,5 +231,5 @@ func (r *refs) group(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
 		return api.EntityRef{}, err
 	}
 	name, err := r.groupDisplayName(ctx, item.Data())
-	return api.EntityRef{ID: id, Name: name}, err
+	return entityRef(id, name, item.DeletedAt()), err
 }

@@ -1,5 +1,6 @@
 // Таблица записей: чекбокс, (дисциплина), группы с подгруппой и меткой формы, студенты, семестр, вид,
-// распределено/план, назначения, статус. Общая для «Дисциплин» и «Преподавателей».
+// распределено/план, назначения, статус. Общая для «Дисциплин» и «Преподавателей». Записи приходят
+// с удалёнными внизу (view.deletedLast), блок удалённых отделён линией.
 import { useMemo } from 'react';
 import { createColumnHelper } from '@tanstack/react-table';
 import type { RecordResponse } from '@/api/types';
@@ -7,8 +8,8 @@ import { formatHours, formatNumber } from '@/lib/format';
 import { recordIssueShort, recordIssueText, recordTypeLabel, recordTypeShort } from '@/lib/labels';
 import { cx } from '@/lib/cx';
 import { DataTable } from '@/ui/DataTable';
-import { CompleteMark, FlagTag, FormTag, RemainTag, Tag, WarnTag } from '@/ui/StatusBadge';
-import { assignmentLabel, remainder, subgroupShort, useDeletedTeachers, useGroupForms } from './view';
+import { CompleteMark, FlagTag, FormTag, RefName, RemainTag, Tag, WarnTag } from '@/ui/StatusBadge';
+import { assignmentLabel, remainder, subgroupShort, useGroupForms } from './view';
 
 const col = createColumnHelper<RecordResponse>();
 
@@ -43,7 +44,10 @@ export function RecordsTable({
   emptyAction?: React.ReactNode;
 }) {
   const formOf = useGroupForms();
-  const deleted = useDeletedTeachers();
+  const firstDeleted = useMemo(() => {
+    const i = records?.findIndex((r) => r.deletedAt) ?? -1;
+    return i > 0 ? records![i].id : undefined;
+  }, [records]);
 
   const columns = useMemo(
     () => [
@@ -52,7 +56,11 @@ export function RecordsTable({
             col.accessor((r) => r.discipline.name, {
               id: 'discipline',
               header: 'Дисциплина',
-              cell: (c) => <Struck on={!!c.row.original.deletedAt}>{c.getValue()}</Struck>,
+              cell: (c) => (
+                <Struck on={!!c.row.original.deletedAt}>
+                  <RefName r={c.row.original.discipline} />
+                </Struck>
+              ),
             }),
           ]
         : []),
@@ -66,7 +74,15 @@ export function RecordsTable({
           const forms = [...new Set(r.groups.map((g) => formOf(g.group.id)))];
           return (
             <span className="flex min-w-0 items-center gap-1" title={text}>
-              <Struck on={!!r.deletedAt}>{text}</Struck>
+              <Struck on={!!r.deletedAt}>
+                {r.groups.map((g, i) => (
+                  <span key={g.group.id}>
+                    {i > 0 && ', '}
+                    <RefName r={g.group} />
+                  </span>
+                ))}
+                {r.subgroup ? ` ${subgroupShort(r.subgroup)}` : ''}
+              </Struck>
               {forms.map((f) => (
                 <FormTag key={f} form={f} />
               ))}
@@ -109,7 +125,7 @@ export function RecordsTable({
           return r.teachers.map((t, i) => (
             <span key={t.teacherId + i}>
               {i > 0 && ', '}
-              <span title={deleted.has(t.teacherId) ? 'Преподаватель удалён' : undefined} className={cx(deleted.has(t.teacherId) && 'text-muted line-through')}>{t.teacher?.name}</span>{' '}
+              <RefName r={t.teacher} />{' '}
               <span className="tnum">{formatNumber(t.hours)}</span>
               {t.isExtra && <span className="text-muted"> доп</span>}
             </span>
@@ -123,7 +139,7 @@ export function RecordsTable({
         cell: (c) => <RecordStatus r={c.row.original} />,
       }),
     ],
-    [showDiscipline, formOf, deleted],
+    [showDiscipline, formOf],
   );
 
   return (
@@ -145,7 +161,7 @@ export function RecordsTable({
       selected={selected}
       onSelectedChange={onSelectedChange}
       rowMarker={(r) => (r.issues.length ? 'warn' : null)}
-      rowClassName={(r) => (r.deletedAt ? 'text-muted' : undefined)}
+      rowClassName={(r) => cx(r.deletedAt && 'text-muted', r.id === firstDeleted && '[&>td]:border-t-2 [&>td]:border-t-rule')}
     />
   );
 }

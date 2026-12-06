@@ -4,11 +4,12 @@ import { clone, db, find, recordResponse, userRef, visibleRecords } from '../db'
 import { API, json, latency, notFound } from '../http';
 
 export const handlers = [
-  http.get(`${API}/years/:yearId/disciplines`, async ({ params }) => {
+  http.get(`${API}/years/:yearId/disciplines`, async ({ params, request }) => {
     await latency();
     const yearId = params.yearId as string;
     if (!find(db.years, yearId)) return notFound('unknownYear');
-    const ids = new Set(visibleRecords(yearId, () => true).map((r) => r.disciplineId));
+    const showDeleted = new URL(request.url).searchParams.get('showDeleted') === 'true';
+    const ids = new Set(visibleRecords(yearId, () => true, showDeleted).map((r) => r.disciplineId));
     const out = db.disciplines
       .filter((d) => ids.has(d.id))
       .map((d) => {
@@ -22,6 +23,8 @@ export const handlers = [
           distributedHoursTotal: live.reduce((s, r) => s + r.distributedHours, 0),
           isComplete: live.every((r) => r.isComplete),
           hasErrors: recs.some((r) => r.issues.length > 0),
+          hasDeleted: db.records.some((r) => r.yearId === yearId && r.disciplineId === d.id && r.deletedAt),
+          hasFlagged: recs.some((r) => r.flagged),
           teachers: [...teachers].map(([id, name]) => ({ id, name })),
         };
       })
@@ -29,13 +32,14 @@ export const handlers = [
     return json(out);
   }),
 
-  http.get(`${API}/years/:yearId/disciplines/:disciplineId`, async ({ params }) => {
+  http.get(`${API}/years/:yearId/disciplines/:disciplineId`, async ({ params, request }) => {
     await latency();
     const yearId = params.yearId as string;
     const d = find(db.disciplines, params.disciplineId as string);
     if (!find(db.years, yearId)) return notFound('unknownYear');
     if (!d) return notFound('unknownDiscipline');
-    const records = visibleRecords(yearId, (r) => r.disciplineId === d.id).map(recordResponse);
+    const showDeleted = new URL(request.url).searchParams.get('showDeleted') === 'true';
+    const records = visibleRecords(yearId, (r) => r.disciplineId === d.id, showDeleted).map(recordResponse);
     const planHours: PlanHours = {};
     const distributedHours: PlanHours = {};
     for (const r of records) {

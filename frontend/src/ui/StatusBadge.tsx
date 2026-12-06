@@ -90,3 +90,9 @@ export function Deleted({ children, deleted }: { children: ReactNode; deleted: b
     </span>
   );
 }
+
+/** Имя связанной сущности (`EntityRef` или объект справочника); удалённая зачёркнута — одинаково везде */
+export function RefName({ r }: { r: { name: string; deletedAt: string | null } | null | undefined }) {
+  if (!r) return <>?</>;
+  return <Deleted deleted={!!r.deletedAt}>{r.name}</Deleted>;
+}

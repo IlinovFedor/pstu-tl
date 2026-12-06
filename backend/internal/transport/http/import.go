@@ -158,7 +158,7 @@ func (h *Handler) RestoreImportedFile(ctx context.Context, params api.RestoreImp
 func fileImportLogChange(l models.Log[models.FileImportData]) api.FileImportLogChange {
 	res := api.FileImportLogChange{
 		EntityType: api.LogEntityTypeFileImport,
-		Entity:     api.EntityRef{ID: l.EntityID(), Name: l.New().Name()},
+		Entity:     entityRef(l.EntityID(), l.New().Name(), l.New().DeletedAt()),
 		Prev:       api.NilFileImportData{Null: true},
 		New:        fileImportData(l.New()),
 	}

@@ -197,3 +197,38 @@ func UndistributedCalculation(year YearData, records []LoadRecord) Calculation {
 	c.CalculatedWage = shareOf(c.mainHours(), year.WageNormalHours())
 	return c
 }
+
+// TeacherRow строка сводной ведомости ППС: преподаватель и его калькуляция
+type TeacherRow struct {
+	Teacher     User
+	Calculation Calculation
+}
+
+// TeachersSummary сводная ведомость ППС года
+type TeachersSummary struct {
+	// Rows преподаватели, попавшие в ведомость (TeacherInYear), в порядке teachers
+	Rows []TeacherRow
+	// Tiers итоги по уровню должности (UserRole.WageTier), индекс - уровень 1..3
+	Tiers [4]Calculation
+	// Overall итог по всем строкам
+	Overall Calculation
+	// Undistributed нераспределённые часы года (UndistributedCalculation)
+	Undistributed Calculation
+}
+
+// YearTeachersSummary сводная ведомость ППС года year по преподавателям teachers (удалённые тоже)
+// и записям года records
+func YearTeachersSummary(year YearData, teachers []User, records []LoadRecord) TeachersSummary {
+	s := TeachersSummary{Undistributed: UndistributedCalculation(year, records)}
+	for _, t := range teachers {
+		if !TeacherInYear(t.ID(), t.Data(), records) {
+			continue
+		}
+		c := TeacherCalculation(year, t.ID(), t.Data(), records)
+		tier := t.Role().WageTier()
+		s.Tiers[tier] = s.Tiers[tier].Add(c)
+		s.Overall = s.Overall.Add(c)
+		s.Rows = append(s.Rows, TeacherRow{Teacher: t, Calculation: c})
+	}
+	return s
+}

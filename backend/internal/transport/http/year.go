@@ -92,7 +92,7 @@ func (h *Handler) RestoreYear(ctx context.Context, params api.RestoreYearParams)
 func yearLogChange(l models.Log[models.YearData]) api.YearLogChange {
 	res := api.YearLogChange{
 		EntityType: api.LogEntityTypeYear,
-		Entity:     api.EntityRef{ID: l.EntityID(), Name: strconv.Itoa(l.New().Name())},
+		Entity:     entityRef(l.EntityID(), strconv.Itoa(l.New().Name()), l.New().DeletedAt()),
 		Prev:       api.NilYearData{Null: true},
 		New:        yearData(l.New()),
 	}

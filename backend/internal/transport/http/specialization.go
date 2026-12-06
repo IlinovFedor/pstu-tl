@@ -70,7 +70,7 @@ func (h *Handler) RestoreSpecialization(ctx context.Context, params api.RestoreS
 func specializationLogChange(l models.Log[models.SpecializationData]) api.SpecializationLogChange {
 	res := api.SpecializationLogChange{
 		EntityType: api.LogEntityTypeSpecialization,
-		Entity:     api.EntityRef{ID: l.EntityID(), Name: l.New().Name()},
+		Entity:     entityRef(l.EntityID(), l.New().Name(), l.New().DeletedAt()),
 		Prev:       api.NilSpecializationData{Null: true},
 		New:        specializationData(l.New()),
 	}

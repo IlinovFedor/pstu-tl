@@ -71,22 +71,14 @@ func (h *Handler) GetYearTeachers(ctx context.Context, params api.GetYearTeacher
 	if err != nil {
 		return nil, err
 	}
-	yd := yl.year.Data()
-	var tiers [4]models.Calculation
-	var overall models.Calculation
-	res := &api.GetYearTeachersOK{SummaryTeachers: []api.GetYearTeachersOKSummaryTeachersItem{}}
-	for _, t := range teachers {
-		if !models.TeacherInYear(t.ID(), t.Data(), yl.load) {
-			continue
-		}
-		c := models.TeacherCalculation(yd, t.ID(), t.Data(), yl.load)
-		tiers[t.Data().Role().WageTier()] = tiers[t.Data().Role().WageTier()].Add(c)
-		overall = overall.Add(c)
-		u, err := userResponse(&t)
+	sum := models.YearTeachersSummary(yl.year.Data(), teachers, yl.load)
+	res := &api.GetYearTeachersOK{SummaryTeachers: make([]api.GetYearTeachersOKSummaryTeachersItem, 0, len(sum.Rows))}
+	for _, row := range sum.Rows {
+		u, err := userResponse(&row.Teacher)
 		if err != nil {
 			return nil, err
 		}
-		ac := apiCalculations(c)
+		ac := apiCalculations(row.Calculation)
 		res.SummaryTeachers = append(res.SummaryTeachers, api.GetYearTeachersOKSummaryTeachersItem{
 			ID: u.ID, Name: u.Name, Role: u.Role, DepartmentId: u.DepartmentId, Wage: u.Wage, Login: u.Login,
 			DeletedAt: u.DeletedAt, HasPassword: u.HasPassword,
@@ -98,11 +90,11 @@ func (h *Handler) GetYearTeachers(ctx context.Context, params api.GetYearTeacher
 			PartTimeCostYearly: ac.PartTimeCostYearly, WageDiffHours: ac.WageDiffHours,
 		})
 	}
-	res.SummaryTier1 = apiCalculations(tiers[1])
-	res.SummaryTier2 = apiCalculations(tiers[2])
-	res.SummaryTier3 = apiCalculations(tiers[3])
-	res.SummaryOverall = apiCalculations(overall)
-	res.SummaryIncomplete = apiCalculations(models.UndistributedCalculation(yd, yl.load))
+	res.SummaryTier1 = apiCalculations(sum.Tiers[1])
+	res.SummaryTier2 = apiCalculations(sum.Tiers[2])
+	res.SummaryTier3 = apiCalculations(sum.Tiers[3])
+	res.SummaryOverall = apiCalculations(sum.Overall)
+	res.SummaryIncomplete = apiCalculations(sum.Undistributed)
 	return res, nil
 }
 
@@ -170,63 +162,31 @@ func (h *Handler) GetYearDisciplines(ctx context.Context, params api.GetYearDisc
 	if err != nil {
 		return nil, err
 	}
-	type summary struct {
-		item     api.GetYearDisciplinesOKItem
-		teachers map[uuid.UUID]bool
+	deleted, err := r.deletedIDs(ctx)
+	if err != nil {
+		return nil, err
 	}
-	byID := map[uuid.UUID]*summary{}
-	var order []uuid.UUID
-	for i := range yl.records {
-		d := yl.records[i].Data()
-		if !d.ShownInYear() {
-			continue
-		}
-		s, ok := byID[d.DisciplineID()]
-		if !ok {
-			discipline, err := r.disciplines.get(ctx, d.DisciplineID())
-			if err != nil {
-				return nil, err
-			}
-			dr := disciplineResponse(&discipline)
-			s = &summary{
-				item: api.GetYearDisciplinesOKItem{
-					ID: dr.ID, Name: dr.Name, DeletedAt: dr.DeletedAt, IsComplete: true, Teachers: []api.EntityRef{},
-				},
-				teachers: map[uuid.UUID]bool{},
-			}
-			byID[d.DisciplineID()] = s
-			order = append(order, d.DisciplineID())
-		}
-		issues, err := recordIssuesOf(ctx, r, d)
+	summaries := models.YearDisciplines(yl.records, deleted, showDeleted(params.ShowDeleted))
+	res := make(api.GetYearDisciplinesOKApplicationJSON, 0, len(summaries))
+	for _, sum := range summaries {
+		discipline, err := r.disciplines.get(ctx, sum.DisciplineID)
 		if err != nil {
 			return nil, err
 		}
-		s.item.HasErrors = s.item.HasErrors || len(issues) > 0
-		if d.DeletedAt() != nil {
-			continue
+		teachers, err := mapSlice(sum.TeacherIDs, func(id uuid.UUID) (api.EntityRef, error) { return r.user(ctx, id) })
+		if err != nil {
+			return nil, err
 		}
-		s.item.PlanHoursTotal += d.Hours()
-		s.item.DistributedHoursTotal += d.DistributedHours()
-		s.item.IsComplete = s.item.IsComplete && d.IsComplete()
-		for _, t := range d.Teachers() {
-			if s.teachers[t.TeacherID()] {
-				continue
-			}
-			s.teachers[t.TeacherID()] = true
-			ref, err := r.user(ctx, t.TeacherID())
-			if err != nil {
-				return nil, err
-			}
-			s.item.Teachers = append(s.item.Teachers, ref)
-		}
-	}
-	res := make(api.GetYearDisciplinesOKApplicationJSON, 0, len(order))
-	for _, id := range order {
-		s := byID[id]
-		slices.SortFunc(s.item.Teachers, func(a, b api.EntityRef) int {
+		slices.SortFunc(teachers, func(a, b api.EntityRef) int {
 			return cmp.Or(cmp.Compare(a.Name, b.Name), a.ID.Compare(b.ID))
 		})
-		res = append(res, s.item)
+		dr := disciplineResponse(&discipline)
+		res = append(res, api.GetYearDisciplinesOKItem{
+			ID: dr.ID, Name: dr.Name, DeletedAt: dr.DeletedAt,
+			PlanHoursTotal: sum.PlanHours, DistributedHoursTotal: sum.DistributedHours,
+			IsComplete: sum.IsComplete, HasErrors: sum.HasErrors, HasDeleted: sum.HasDeleted, HasFlagged: sum.HasFlagged,
+			Teachers: teachers,
+		})
 	}
 	slices.SortFunc(res, func(a, b api.GetYearDisciplinesOKItem) int {
 		return cmp.Or(cmp.Compare(a.Name, b.Name), a.ID.Compare(b.ID))
@@ -244,19 +204,14 @@ func (h *Handler) GetRecordsByYearAndDiscipline(ctx context.Context, params api.
 	if err != nil {
 		return nil, err
 	}
-	plan, distributed := map[models.RecordType]int{}, map[models.RecordType]int{}
 	res := &api.GetRecordsByYearAndDisciplineOK{
 		Discipline: *disciplineResponse(discipline),
 		Records:    []api.RecordResponse{},
 	}
 	for i := range yl.records {
 		d := yl.records[i].Data()
-		if d.DisciplineID() != discipline.ID() || !d.ShownInYear() {
+		if d.DisciplineID() != discipline.ID() || !d.ShownInYear(showDeleted(params.ShowDeleted)) {
 			continue
-		}
-		if d.DeletedAt() == nil {
-			plan[d.RecordType()] += d.Hours()
-			distributed[d.RecordType()] += d.DistributedHours()
 		}
 		rec, err := recordResponse(ctx, r, &yl.records[i])
 		if err != nil {
@@ -264,6 +219,7 @@ func (h *Handler) GetRecordsByYearAndDiscipline(ctx context.Context, params api.
 		}
 		res.Records = append(res.Records, rec)
 	}
+	plan, distributed := models.DisciplineHours(yl.records, discipline.ID())
 	if res.PlanHours, err = planHours(plan); err != nil {
 		return nil, err
 	}

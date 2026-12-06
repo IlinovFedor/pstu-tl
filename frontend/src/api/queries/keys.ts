@@ -14,8 +14,9 @@ export const keys = {
   me: ['auth', 'me'] as const,
   years: (showDeleted = false) => ['years', 'list', { showDeleted }] as const,
   year: (yearId: string) => ['years', yearId] as const,
-  yearDisciplines: (yearId: string) => ['years', yearId, 'disciplines'] as const,
-  disciplineRecords: (yearId: string, disciplineId: string) => ['years', yearId, 'disciplines', disciplineId] as const,
+  yearDisciplines: (yearId: string, showDeleted = false) => ['years', yearId, 'disciplines', { showDeleted }] as const,
+  disciplineRecords: (yearId: string, disciplineId: string, showDeleted = false) =>
+    ['years', yearId, 'disciplines', disciplineId, { showDeleted }] as const,
   /** Последнее известное состояние записи; его читают автосохранения, чтобы не затереть соседнюю правку */
   record: (yearId: string, recordId: string) => ['years', yearId, 'records', recordId] as const,
   recordHistory: (yearId: string, recordId: string) => ['years', yearId, 'records', recordId, 'history'] as const,

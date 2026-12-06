@@ -70,7 +70,7 @@ func (h *Handler) RestoreDiscipline(ctx context.Context, params api.RestoreDisci
 func disciplineLogChange(l models.Log[models.DisciplineData]) api.DisciplineLogChange {
 	res := api.DisciplineLogChange{
 		EntityType: api.LogEntityTypeDiscipline,
-		Entity:     api.EntityRef{ID: l.EntityID(), Name: l.New().Name()},
+		Entity:     entityRef(l.EntityID(), l.New().Name(), l.New().DeletedAt()),
 		Prev:       api.NilDisciplineData{Null: true},
 		New:        disciplineData(l.New()),
 	}

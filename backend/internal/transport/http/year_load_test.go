@@ -35,6 +35,8 @@ type yearDiscipline struct {
 	DistributedHoursTotal int         `json:"distributedHoursTotal"`
 	IsComplete            bool        `json:"isComplete"`
 	HasErrors             bool        `json:"hasErrors"`
+	HasDeleted            bool        `json:"hasDeleted"`
+	HasFlagged            bool        `json:"hasFlagged"`
 	Teachers              []entityRef `json:"teachers"`
 }
 
@@ -67,6 +69,7 @@ func TestYearLoad(t *testing.T) {
 	teacher3 := createWith(t, c, "/users", map[string]any{"name": "Васильев В. В.", "role": "associateProfessor", "departmentId": t1.DepartmentID, "wage": 1})
 	idle := createWith(t, c, "/users", map[string]any{"name": "Григорьев Г. Г.", "role": "assistant", "departmentId": t1.DepartmentID, "wage": 1})
 	physics := createRef(t, c, "/disciplines", "Физика")
+	chemistry := createRef(t, c, "/disciplines", "Химия")
 
 	// Математика: лекция очников 40 ч (30 + 6 доп.), лаба заочников 10 ч, удалённая запись с распределением
 	createRecord(t, c, e.year, e.request(40, assign(e.teacher2, 6, true), assign(e.teacher1, 30, false)))
@@ -75,8 +78,17 @@ func TestYearLoad(t *testing.T) {
 	createRecord(t, c, e.year, lab)
 	deleted := createRecord(t, c, e.year, e.request(4, assign(e.teacher2, 4, false)))
 	c.do(http.MethodDelete, "/records/"+deleted.ID, nil).expect(t, http.StatusNoContent, nil)
-	// Физика: практика без распределения 8 ч во 2 сем, лекция 2 ч удалённого потом преподавателя
+	// и удалённая помеченная запись без распределения: скрыта, её пометка не в счёт
+	hidden := e.request(3)
+	hidden["recordType"], hidden["flagged"] = "practice", true
+	c.do(http.MethodDelete, "/records/"+createRecord(t, c, e.year, hidden).ID, nil).expect(t, http.StatusNoContent, nil)
+	// Химия: только удалённая запись без распределения
+	gone := e.request(5)
+	gone["disciplineId"] = chemistry
+	c.do(http.MethodDelete, "/records/"+createRecord(t, c, e.year, gone).ID, nil).expect(t, http.StatusNoContent, nil)
+	// Физика: помеченная практика без распределения 8 ч во 2 сем, лекция 2 ч удалённого потом преподавателя
 	practice := e.request(8)
+	practice["flagged"] = true
 	practice["disciplineId"], practice["term"], practice["recordType"] = physics, 2, "practice"
 	createRecord(t, c, e.year, practice)
 	lecture := e.request(2, assign(teacher3, 2, false))
@@ -141,12 +153,18 @@ func TestYearLoad(t *testing.T) {
 	}
 	math1, phys := disciplines[0], disciplines[1]
 	if math1.ID != e.discipline || math1.PlanHoursTotal != 50 || math1.DistributedHoursTotal != 46 || math1.IsComplete ||
-		!math1.HasErrors || len(math1.Teachers) != 2 || math1.Teachers[0].ID != e.teacher1 || math1.Teachers[1].ID != e.teacher2 {
+		!math1.HasErrors || !math1.HasDeleted || math1.HasFlagged || len(math1.Teachers) != 2 || math1.Teachers[0].ID != e.teacher1 || math1.Teachers[1].ID != e.teacher2 {
 		t.Fatalf("Математика: %+v", math1)
 	}
 	if phys.ID != physics || phys.PlanHoursTotal != 10 || phys.DistributedHoursTotal != 2 || phys.IsComplete ||
-		!phys.HasErrors || len(phys.Teachers) != 1 || phys.Teachers[0].ID != teacher3 {
+		!phys.HasErrors || phys.HasDeleted || !phys.HasFlagged || len(phys.Teachers) != 1 || phys.Teachers[0].ID != teacher3 {
 		t.Fatalf("Физика: %+v", phys)
+	}
+	var withDeleted []yearDiscipline
+	c.do(http.MethodGet, "/years/"+e.year+"/disciplines?showDeleted=true", nil).expect(t, http.StatusOK, &withDeleted)
+	if len(withDeleted) != 3 || withDeleted[1].ID != physics || withDeleted[2].ID != chemistry ||
+		!withDeleted[2].HasDeleted || withDeleted[2].HasErrors || !withDeleted[2].IsComplete || withDeleted[2].PlanHoursTotal != 0 {
+		t.Fatalf("disciplines with deleted: %+v", withDeleted)
 	}
 
 	var byDiscipline struct {
@@ -160,6 +178,10 @@ func TestYearLoad(t *testing.T) {
 		len(byDiscipline.PlanHours) != 2 || byDiscipline.PlanHours["lecture"] != 40 || byDiscipline.PlanHours["lab"] != 10 ||
 		len(byDiscipline.DistributedHours) != 2 || byDiscipline.DistributedHours["lecture"] != 36 || byDiscipline.DistributedHours["lab"] != 10 {
 		t.Fatalf("by discipline: %+v", byDiscipline)
+	}
+	c.do(http.MethodGet, "/years/"+e.year+"/disciplines/"+e.discipline+"?showDeleted=true", nil).expect(t, http.StatusOK, &byDiscipline)
+	if len(byDiscipline.Records) != 4 || byDiscipline.PlanHours["lecture"] != 40 || len(byDiscipline.PlanHours) != 2 {
+		t.Fatalf("by discipline with deleted: %+v", byDiscipline)
 	}
 	c.do(http.MethodGet, "/years/"+e.year+"/disciplines/"+unknownID, nil).expectError(t, http.StatusNotFound, "unknownDiscipline")
 	var other struct {

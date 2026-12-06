@@ -70,7 +70,7 @@ func (h *Handler) RestoreFaculty(ctx context.Context, params api.RestoreFacultyP
 func facultyLogChange(l models.Log[models.FacultyData]) api.FacultyLogChange {
 	res := api.FacultyLogChange{
 		EntityType: api.LogEntityTypeFaculty,
-		Entity:     api.EntityRef{ID: l.EntityID(), Name: l.New().Name()},
+		Entity:     entityRef(l.EntityID(), l.New().Name(), l.New().DeletedAt()),
 		Prev:       api.NilFacultyData{Null: true},
 		New:        facultyData(l.New()),
 	}

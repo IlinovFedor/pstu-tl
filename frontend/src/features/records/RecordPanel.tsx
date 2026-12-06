@@ -15,7 +15,7 @@ import { HistoryDrawer } from '@/ui/HistoryDrawer';
 import { Icon } from '@/ui/Icon';
 import { MenuButton } from '@/ui/Menu';
 import { SaveIndicator, useSaveStatus } from '@/ui/save';
-import { CompleteMark, RemainTag, Tag, WarnTag } from '@/ui/StatusBadge';
+import { CompleteMark, RefName, RemainTag, Tag, WarnTag } from '@/ui/StatusBadge';
 import { useToast } from '@/ui/Toast';
 import { remainder, recordTitle } from './view';
 
@@ -106,7 +106,7 @@ export const RecordPanel = forwardRef<
       <header className="flex h-9 shrink-0 items-center gap-3 px-3">
         <h2 className="text-md font-bold">Запись</h2>
         <span className="min-w-0 truncate text-muted" title={recordTitle(r)}>
-          {r.discipline.name} · {recordTitle(r)}
+          <RefName r={r.discipline} /> · {recordTitle(r)}
         </span>
         {r.deletedAt && <Tag tone="muted">удалена</Tag>}
         <div className="ml-auto flex shrink-0 items-center gap-2">

@@ -265,9 +265,9 @@ func (r RecordData) HasTeacher(id uuid.UUID) bool {
 }
 
 // ShownInYear запись попадает в выборки года (дисциплины года, записи дисциплины): живая или удалённая
-// с распределением
-func (r RecordData) ShownInYear() bool {
-	return r.deletedAt == nil || len(r.teachers) > 0
+// с распределением (это мягкая ошибка, её не прячем); с showDeleted - и удалённая без распределения
+func (r RecordData) ShownInYear(showDeleted bool) bool {
+	return showDeleted || r.deletedAt == nil || len(r.teachers) > 0
 }
 
 func (r RecordData) IsFlagged() bool {

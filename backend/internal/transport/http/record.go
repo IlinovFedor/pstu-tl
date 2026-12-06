@@ -55,6 +55,9 @@ var classroomRequirements = []struct {
 
 var recordIssues = newEnumMap(map[api.RecordIssue]models.RecordIssue{
 	api.RecordIssueOverDistributed:               models.RecordIssueOverDistributed,
+	api.RecordIssueDeletedDiscipline:             models.RecordIssueDeletedDiscipline,
+	api.RecordIssueDeletedGroup:                  models.RecordIssueDeletedGroup,
+	api.RecordIssueDeletedClassroom:              models.RecordIssueDeletedClassroom,
 	api.RecordIssueDeletedTeacher:                models.RecordIssueDeletedTeacher,
 	api.RecordIssueDeletedRecordWithDistribution: models.RecordIssueDeletedRecordWithDistribution,
 })
@@ -198,16 +201,11 @@ func recordData(ctx context.Context, r *refs, d models.RecordData) (api.RecordDa
 
 // recordIssuesOf мягкие ошибки записи (models.RecordData.Issues) в API
 func recordIssuesOf(ctx context.Context, r *refs, d models.RecordData) ([]api.RecordIssue, error) {
-	deleted := make(map[uuid.UUID]bool)
-	for _, t := range d.Teachers() {
-		v, err := r.userDeleted(ctx, t.TeacherID())
-		if err != nil {
-			return nil, err
-		}
-		deleted[t.TeacherID()] = v
+	deleted, err := r.deletedIDs(ctx)
+	if err != nil {
+		return nil, err
 	}
-	issues := d.Issues(func(id uuid.UUID) bool { return deleted[id] })
-	return mapSlice(issues, recordIssues.api)
+	return mapSlice(d.Issues(deleted), recordIssues.api)
 }
 
 // recordResponse ответ по записи: связанные сущности с именами, курс групп в году записи, распределённые
@@ -402,7 +400,7 @@ func recordLogChange(ctx context.Context, r *refs, l models.Log[models.RecordDat
 	}
 	res := api.RecordLogChange{
 		EntityType: api.LogEntityTypeRecord,
-		Entity:     api.EntityRef{ID: l.EntityID(), Name: name},
+		Entity:     entityRef(l.EntityID(), name, l.New().DeletedAt()),
 		Prev:       api.NilRecordData{Null: true},
 		New:        newData,
 	}

@@ -14,6 +14,7 @@ import {
   termLabel,
 } from '@/lib/labels';
 import { cx } from '@/lib/cx';
+import { RefName } from './StatusBadge';
 
 /** Подписи полей состояний (`*Data`) всех сущностей */
 const fieldLabel: Record<string, string> = {
@@ -169,7 +170,9 @@ export function LogChangeView({ change, showEntity }: { change: LogChange; showE
       {showEntity && (
         <div className="flex items-baseline gap-2">
           <span className="text-sm text-muted">{entityTypeLabel[change.entityType]}</span>
-          <span className="truncate font-medium">{change.entity.name}</span>
+          <span className="truncate font-medium">
+            <RefName r={change.entity} />
+          </span>
         </div>
       )}
       {headline && <div className="text-muted">{headline}</div>}

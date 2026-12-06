@@ -70,7 +70,7 @@ func (h *Handler) RestoreDepartment(ctx context.Context, params api.RestoreDepar
 func departmentLogChange(l models.Log[models.DepartmentData]) api.DepartmentLogChange {
 	res := api.DepartmentLogChange{
 		EntityType: api.LogEntityTypeDepartment,
-		Entity:     api.EntityRef{ID: l.EntityID(), Name: l.New().Name()},
+		Entity:     entityRef(l.EntityID(), l.New().Name(), l.New().DeletedAt()),
 		Prev:       api.NilDepartmentData{Null: true},
 		New:        departmentData(l.New()),
 	}

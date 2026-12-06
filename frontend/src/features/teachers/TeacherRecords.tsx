@@ -6,7 +6,7 @@ import { BatchActions } from '@/features/records/BatchActions';
 import { RecordPanel, type RecordPanelHandle } from '@/features/records/RecordPanel';
 import { RecordPlanForm, type PlanFormState } from '@/features/records/RecordPlanForm';
 import { RecordsTable } from '@/features/records/RecordsTable';
-import { compareRecords, matchRecord, quickSelects } from '@/features/records/view';
+import { compareRecords, deletedLast, matchRecord, quickSelects } from '@/features/records/view';
 import { Button } from '@/ui/Button';
 import { SearchInput } from '@/ui/fields';
 import { CalcTable } from './CalcTable';
@@ -44,7 +44,10 @@ export function TeacherRecords({
   useEffect(focusTable, []);
 
   const all = useMemo(
-    () => [...data.records].sort((a, b) => a.discipline.name.localeCompare(b.discipline.name, 'ru') || compareRecords(a, b)),
+    () =>
+      [...data.records].sort(
+        (a, b) => deletedLast(a, b) || a.discipline.name.localeCompare(b.discipline.name, 'ru') || compareRecords(a, b),
+      ),
     [data.records],
   );
   const rows = useMemo(() => all.filter((r) => matchRecord(r, filter)), [all, filter]);

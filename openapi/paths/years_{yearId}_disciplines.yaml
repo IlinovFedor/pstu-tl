@@ -8,13 +8,21 @@ parameters:
 get:
   operationId: GetYearDisciplines
   summary: Получить список дисциплин в году
-  description: Дополнительно отображаются назначенные преподаватели, ошибочность и завершенность
+  description: Дополнительно отображаются назначенные преподаватели, ошибочность, завершенность, наличие удалённых и помеченных записей
+  parameters:
+    - name: showDeleted
+      in: query
+      required: false
+      description: Вернуть и дисциплины, у которых в году остались только удалённые записи без распределения
+      schema:
+        type: boolean
+        default: false
   tags:
     - Year's disciplines
   responses:
     '200':
       description: |
-        Дисциплины, у которых в году есть живые записи или удалённые записи с непустым распределением (иначе удалённую запись с распределением не подсветить). Удалённая дисциплина справочника тоже отдаётся по этому правилу, с `deletedAt`. Порядок - по названию; `teachers` - по имени
+        Дисциплины, у которых в году есть живые записи или удалённые записи с непустым распределением (иначе удалённую запись с распределением не подсветить); с `showDeleted` - все дисциплины, у которых в году есть хоть одна запись. Удалённая дисциплина справочника тоже отдаётся по этому правилу, с `deletedAt`. Признаки и суммы от `showDeleted` не зависят. Порядок - по названию; `teachers` - по имени
       content:
         application/json:
           schema:
@@ -28,6 +36,8 @@ get:
                     - distributedHoursTotal
                     - isComplete
                     - hasErrors
+                    - hasDeleted
+                    - hasFlagged
                     - teachers
                   properties:
                     planHoursTotal:
@@ -41,6 +51,12 @@ get:
                       type: boolean
                     hasErrors:
                       description: Есть что подсветить - хотя бы у одной записи дисциплины из ответа `/years/{yearId}/disciplines/{disciplineId}` (живой или удалённой с распределением) непустые `issues`. Пометка `flagged` сюда не входит. Недораспределение сюда не входит, его показывает `isComplete`
+                      type: boolean
+                    hasDeleted:
+                      description: У дисциплины в году есть удалённые записи, с распределением или без
+                      type: boolean
+                    hasFlagged:
+                      description: Хотя бы у одной записи дисциплины из ответа `/years/{yearId}/disciplines/{disciplineId}` без `showDeleted` (живой или удалённой с распределением) стоит пометка `flagged`
                       type: boolean
                     teachers:
                       description: Преподаватели с часами в живых записях дисциплины в году, без повторов

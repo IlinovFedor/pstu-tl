@@ -9,6 +9,7 @@ import { IconButton } from './Button';
 import { EmptyState, ErrorState, SkeletonRows } from './DataState';
 import { Icon } from './Icon';
 import { LogChangeView } from './LogChangeView';
+import { RefName } from './StatusBadge';
 
 export function HistoryDrawer({
   isOpen,
@@ -62,7 +63,9 @@ export function HistoryDrawer({
             <div className="mb-1 flex items-baseline gap-2 text-sm">
               <span className="tnum text-muted">{formatDateTime(timeFromUuidV7(e.logSet.id))}</span>
               <span className="font-medium">{logSetKindLabel[e.logSet.kind]}</span>
-              <span className="ml-auto truncate text-muted">{e.logSet.author.name}</span>
+              <span className="ml-auto truncate text-muted">
+                <RefName r={e.logSet.author} />
+              </span>
             </div>
             <LogChangeView change={e} />
           </article>

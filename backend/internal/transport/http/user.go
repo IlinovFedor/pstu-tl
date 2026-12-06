@@ -213,7 +213,7 @@ func userLogChange(l models.Log[models.UserData]) (api.UserLogChange, error) {
 	}
 	res := api.UserLogChange{
 		EntityType: api.LogEntityTypeUser,
-		Entity:     api.EntityRef{ID: l.EntityID(), Name: l.New().Name()},
+		Entity:     entityRef(l.EntityID(), l.New().Name(), l.New().DeletedAt()),
 		Prev:       api.NilUserData{Null: true},
 		New:        newData,
 	}

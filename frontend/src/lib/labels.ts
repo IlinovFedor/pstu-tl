@@ -138,12 +138,18 @@ export const requirements = Object.keys(requirementShort) as ClassroomRequiremen
 /** Мягкие ошибки записи — коротко для таблицы и полностью из описания RecordIssue */
 export const recordIssueShort: Record<RecordIssue, string> = {
   overDistributed: 'перераспределено',
+  deletedDiscipline: 'удалённая дисциплина',
+  deletedGroup: 'удалённая группа',
+  deletedClassroom: 'удалённая аудитория',
   deletedTeacher: 'удалённый преподаватель',
   deletedRecordWithDistribution: 'удалена с часами',
 };
 
 export const recordIssueText: Record<RecordIssue, string> = {
   overDistributed: 'Распределено больше часов, чем в записи.',
+  deletedDiscipline: 'Дисциплина записи удалена из справочника.',
+  deletedGroup: 'Группа записи удалена из справочника.',
+  deletedClassroom: 'Аудитория записи удалена из справочника.',
   deletedTeacher:
     'Часть часов назначена удалённому преподавателю. Они считаются в нагрузке, пока назначение не снимут.',
   deletedRecordWithDistribution:

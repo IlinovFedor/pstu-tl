@@ -259,7 +259,8 @@ func TestRecords(t *testing.T) {
 	c.do(http.MethodDelete, "/records/"+created.ID, nil).expect(t, http.StatusNoContent, nil)
 	c.do(http.MethodDelete, "/records/"+created.ID, nil).expectError(t, http.StatusBadRequest, "badRequest")
 	got = getRecord(t, c, created.ID)
-	if got.DeletedAt == nil || !slices.Equal(got.Issues, []string{"deletedTeacher", "deletedRecordWithDistribution"}) {
+	// у удалённой записи ссылки на удалённое не проверяются
+	if got.DeletedAt == nil || !slices.Equal(got.Issues, []string{"deletedRecordWithDistribution"}) {
 		t.Fatalf("deleted record: %+v", got)
 	}
 	var list []record
@@ -426,4 +427,66 @@ func TestRecordsBatch(t *testing.T) {
 		expectError(t, http.StatusNotFound, "teacherNotFound")
 	c.do(http.MethodPut, "/records/batch", map[string]any{"recordIds": []string{r1.ID, unknownID}, "setFlagged": true}).
 		expectError(t, http.StatusNotFound, "unknownRecord")
+}
+
+// ref ссылка с признаком удаления; entityRef в остальных тестах его не сравнивает
+type ref struct {
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	DeletedAt *string `json:"deletedAt"`
+}
+
+// TestRecordDeletedRefs ссылки записи на удалённые сущности справочников: мягкие ошибки и deletedAt в ссылках
+func TestRecordDeletedRefs(t *testing.T) {
+	c := newClient(t)
+	e := newRecordEnv(t, c)
+	body := e.request(10, assign(e.teacher1, 10, false))
+	body["groups"], body["classroomId"] = []string{e.group1, e.group2}, e.classroom
+	created := createRecord(t, c, e.year, body)
+	if !slices.Equal(created.Issues, []string{}) {
+		t.Fatalf("live refs: %+v", created.Issues)
+	}
+	for _, path := range []string{"/disciplines/" + e.discipline, "/groups/" + e.group1, "/classrooms/" + e.classroom, "/users/" + e.teacher1} {
+		c.do(http.MethodDelete, path, nil).expect(t, http.StatusNoContent, nil)
+	}
+
+	var got struct {
+		Discipline ref `json:"discipline"`
+		Groups     []struct {
+			Group ref `json:"group"`
+		} `json:"groups"`
+		Classroom ref `json:"classroom"`
+		Teachers  []struct {
+			Teacher ref `json:"teacher"`
+		} `json:"teachers"`
+		Issues []string `json:"issues"`
+	}
+	c.do(http.MethodGet, "/records/"+created.ID, nil).expect(t, http.StatusOK, &got)
+	if !slices.Equal(got.Issues, []string{"deletedDiscipline", "deletedGroup", "deletedClassroom", "deletedTeacher"}) {
+		t.Fatalf("issues: %v", got.Issues)
+	}
+	deleted := map[string]bool{}
+	for _, g := range got.Groups {
+		deleted[g.Group.ID] = g.Group.DeletedAt != nil
+	}
+	if got.Discipline.DeletedAt == nil || got.Classroom.DeletedAt == nil || got.Teachers[0].Teacher.DeletedAt == nil ||
+		!deleted[e.group1] || deleted[e.group2] {
+		t.Fatalf("refs: %+v", got)
+	}
+
+	var disciplines []struct {
+		ID        string  `json:"id"`
+		DeletedAt *string `json:"deletedAt"`
+		HasErrors bool    `json:"hasErrors"`
+	}
+	c.do(http.MethodGet, "/years/"+e.year+"/disciplines", nil).expect(t, http.StatusOK, &disciplines)
+	if len(disciplines) != 1 || disciplines[0].DeletedAt == nil || !disciplines[0].HasErrors {
+		t.Fatalf("disciplines: %+v", disciplines)
+	}
+
+	c.do(http.MethodDelete, "/records/"+created.ID, nil).expect(t, http.StatusNoContent, nil)
+	c.do(http.MethodGet, "/records/"+created.ID, nil).expect(t, http.StatusOK, &got)
+	if !slices.Equal(got.Issues, []string{"deletedRecordWithDistribution"}) {
+		t.Fatalf("deleted record issues: %v", got.Issues)
+	}
 }

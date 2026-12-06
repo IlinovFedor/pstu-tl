@@ -83,7 +83,7 @@ func (h *Handler) RestoreClassroom(ctx context.Context, params api.RestoreClassr
 func classroomLogChange(l models.Log[models.ClassroomData]) api.ClassroomLogChange {
 	res := api.ClassroomLogChange{
 		EntityType: api.LogEntityTypeClassroom,
-		Entity:     api.EntityRef{ID: l.EntityID(), Name: l.New().Name()},
+		Entity:     entityRef(l.EntityID(), l.New().Name(), l.New().DeletedAt()),
 		Prev:       api.NilClassroomData{Null: true},
 		New:        classroomData(l.New()),
 	}

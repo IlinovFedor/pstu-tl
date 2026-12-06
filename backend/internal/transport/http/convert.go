@@ -2,6 +2,8 @@ package httptransport
 
 import (
 	"context"
+	"time"
+	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 	"github.com/IlinovFedor/pstu-tl/internal/transport/http/api"
@@ -57,4 +59,9 @@ func mapSlice[T, R any](items []T, f func(T) (R, error)) ([]R, error) {
 // showDeleted значение параметра showDeleted, по умолчанию false
 func showDeleted(p api.OptBool) bool {
 	return p.Or(false)
+}
+
+// entityRef ссылка на сущность с именем; deletedAt - удалена ли она (у ссылок журнала - после изменения)
+func entityRef(id uuid.UUID, name string, deletedAt *time.Time) api.EntityRef {
+	return api.EntityRef{ID: id, Name: name, DeletedAt: api.NewNilDateTimeFromPtr(deletedAt)}
 }

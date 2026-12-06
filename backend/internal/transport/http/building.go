@@ -70,7 +70,7 @@ func (h *Handler) RestoreBuilding(ctx context.Context, params api.RestoreBuildin
 func buildingLogChange(l models.Log[models.BuildingData]) api.BuildingLogChange {
 	res := api.BuildingLogChange{
 		EntityType: api.LogEntityTypeBuilding,
-		Entity:     api.EntityRef{ID: l.EntityID(), Name: l.New().Name()},
+		Entity:     entityRef(l.EntityID(), l.New().Name(), l.New().DeletedAt()),
 		Prev:       api.NilBuildingData{Null: true},
 		New:        buildingData(l.New()),
 	}

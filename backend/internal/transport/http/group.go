@@ -212,7 +212,7 @@ func groupLogChange(ctx context.Context, r *refs, l models.Log[models.GroupData]
 	}
 	res := api.GroupLogChange{
 		EntityType: api.LogEntityTypeGroup,
-		Entity:     api.EntityRef{ID: l.EntityID(), Name: name},
+		Entity:     entityRef(l.EntityID(), name, l.New().DeletedAt()),
 		Prev:       api.NilGroupData{Null: true},
 		New:        newData,
 	}

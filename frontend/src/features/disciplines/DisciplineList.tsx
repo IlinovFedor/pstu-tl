@@ -1,8 +1,9 @@
-// Список дисциплин года (~300px): поиск, фильтры «нераспределённые» и «с ошибками» со счётчиками,
-// в строке — название, распределено/план, преподаватели и статус. Стрелки переключают дисциплину.
+// Список дисциплин года (~300px): поиск, фильтры «нераспределённые», «с ошибками», «с удалёнными»,
+// «помеченные» со счётчиками (вместе — через И), «Показать удалённые». В строке — название,
+// распределено/план, преподаватели и значки тех же признаков. Стрелки переключают дисциплину.
 import { useMemo } from 'react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Flag, Trash2 } from 'lucide-react';
 import type { YearDiscipline } from '@/api/types';
 import { formatNumber } from '@/lib/format';
 import { cx } from '@/lib/cx';
@@ -17,13 +18,26 @@ const col = createColumnHelper<YearDiscipline>();
 /** Фамилия из «Иванов И. И.» — в списке дисциплин места мало */
 const surname = (name: string) => name.split(' ')[0];
 
-export type ListFilter = { q: string; incomplete: boolean; errors: boolean };
+export type ListFilter = { q: string; incomplete: boolean; errors: boolean; withDeleted: boolean; flagged: boolean };
+
+/** Признаки дисциплины под фильтры списка */
+const marks = {
+  incomplete: (d: YearDiscipline) => !d.isComplete,
+  errors: (d: YearDiscipline) => d.hasErrors,
+  withDeleted: (d: YearDiscipline) => d.hasDeleted,
+  flagged: (d: YearDiscipline) => d.hasFlagged,
+};
+
+const filters = [
+  { id: 'incomplete', label: 'Нераспр.', title: 'Есть нераспределённые часы' },
+  { id: 'errors', label: 'С ошибками', title: 'Есть мягкие ошибки в записях' },
+  { id: 'withDeleted', label: 'С удалёнными', title: 'Есть удалённые записи, с распределением или без' },
+  { id: 'flagged', label: 'Помеченные', title: 'Есть помеченные записи' },
+] as const;
 
 export function filterDisciplines(list: YearDiscipline[], f: ListFilter) {
   const q = f.q.trim().toLowerCase();
-  return list.filter(
-    (d) => (!q || d.name.toLowerCase().includes(q)) && (!f.incomplete || !d.isComplete) && (!f.errors || d.hasErrors),
-  );
+  return list.filter((d) => (!q || d.name.toLowerCase().includes(q)) && filters.every(({ id }) => !f[id] || marks[id](d)));
 }
 
 export function DisciplineList({
@@ -33,6 +47,8 @@ export function DisciplineList({
   onRetry,
   filter,
   onFilterChange,
+  showDeleted,
+  onShowDeletedChange,
   activeId,
   onActiveChange,
   onOpen,
@@ -43,16 +59,15 @@ export function DisciplineList({
   onRetry: () => void;
   filter: ListFilter;
   onFilterChange: (f: Partial<ListFilter>) => void;
+  showDeleted: boolean;
+  onShowDeletedChange: (v: boolean) => void;
   activeId: string | null;
   onActiveChange: (id: string) => void;
   onOpen: (id: string) => void;
 }) {
   const rows = useMemo(() => (data ? filterDisciplines(data, filter) : undefined), [data, filter]);
   const counts = useMemo(
-    () => ({
-      incomplete: data?.filter((d) => !d.isComplete).length ?? 0,
-      errors: data?.filter((d) => d.hasErrors).length ?? 0,
-    }),
+    () => Object.fromEntries(filters.map(({ id }) => [id, data?.filter(marks[id]).length ?? 0])) as Record<keyof typeof marks, number>,
     [data],
   );
 
@@ -68,14 +83,25 @@ export function DisciplineList({
                 {formatNumber(d.distributedHoursTotal)}
                 <span className="text-muted">/{formatNumber(d.planHoursTotal)}</span>
               </span>
-              <span className="flex w-4 shrink-0 justify-center">
+              <span className="flex shrink-0 items-center gap-0.5">
+                {d.hasDeleted && (
+                  <span className="flex text-muted" title="Есть удалённые записи">
+                    <Icon as={Trash2} size={12} aria-label="Есть удалённые записи" aria-hidden={false} />
+                  </span>
+                )}
+                {d.hasFlagged && (
+                  <Tag tone="flag" title="Есть помеченные записи" className="px-0.5">
+                    <Icon as={Flag} size={12} aria-label="Есть помеченные записи" aria-hidden={false} />
+                  </Tag>
+                )}
                 {d.hasErrors ? (
                   <Tag tone="warn" title="Есть мягкие ошибки в записях" className="px-0.5">
                     <Icon as={AlertTriangle} size={12} aria-label="Есть ошибки" aria-hidden={false} />
                   </Tag>
-                ) : d.isComplete ? (
-                  <CompleteMark />
-                ) : null}
+                ) : (
+                  // без живых записей (только удалённые) распределять нечего - не ✓
+                  d.isComplete && d.planHoursTotal > 0 && <CompleteMark />
+                )}
               </span>
             </div>
             <div className="truncate text-sm text-muted">{d.teachers.map((t) => surname(t.name)).join(', ') || 'не назначены'}</div>
@@ -97,14 +123,20 @@ export function DisciplineList({
       toolbar={
         <div className="flex w-full flex-col gap-2">
           <SearchInput value={filter.q} onChange={(q) => onFilterChange({ q })} placeholder="Поиск дисциплины" />
-          <div className="flex items-center gap-4">
-            <Checkbox isSelected={filter.incomplete} onChange={(v) => onFilterChange({ incomplete: v })}>
-              Нераспр. <span className="tnum text-muted">{counts.incomplete}</span>
-            </Checkbox>
-            <Checkbox isSelected={filter.errors} onChange={(v) => onFilterChange({ errors: v })}>
-              С ошибками <span className="tnum text-muted">{counts.errors}</span>
-            </Checkbox>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1" role="group" aria-label="Фильтры дисциплин">
+            {filters.map((f) => (
+              <span key={f.id} title={f.title} className="whitespace-nowrap">
+                <Checkbox isSelected={filter[f.id]} onChange={(v) => onFilterChange({ [f.id]: v })}>
+                  {f.label} <span className="tnum text-muted">{counts[f.id]}</span>
+                </Checkbox>
+              </span>
+            ))}
           </div>
+          <span title="Удалённые записи без распределения и дисциплины, у которых остались только такие записи. Удалённые записи с распределением видны всегда: это ошибка">
+            <Checkbox isSelected={showDeleted} onChange={onShowDeletedChange}>
+              Показать удалённые
+            </Checkbox>
+          </span>
         </div>
       }
     >

@@ -1,5 +1,5 @@
-// Правая часть экрана «Дисциплины»: шапка дисциплины, быстрые выборы и массовые действия, таблица записей,
-// панель активной записи и форма плана.
+// Правая часть экрана «Дисциплины»: шапка дисциплины, быстрые выборы и массовые действия, таблица записей
+// (удалённые — блоком внизу), панель активной записи и форма плана. «Показать удалённые» — в списке дисциплин.
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useDisciplineRecords } from '@/api/queries/disciplines';
@@ -11,7 +11,7 @@ import { BatchActions } from '@/features/records/BatchActions';
 import { RecordPanel, type RecordPanelHandle } from '@/features/records/RecordPanel';
 import { RecordPlanForm, type PlanFormState } from '@/features/records/RecordPlanForm';
 import { RecordsTable } from '@/features/records/RecordsTable';
-import { compareRecords, matchRecord, quickSelects } from '@/features/records/view';
+import { compareRecords, deletedLast, matchRecord, quickSelects } from '@/features/records/view';
 import { Button } from '@/ui/Button';
 import { ErrorState } from '@/ui/DataState';
 import { SearchInput } from '@/ui/fields';
@@ -26,6 +26,8 @@ export const DisciplineDetail = forwardRef<
   {
     yearId: string;
     disciplineId: string;
+    /** и удалённые записи без распределения; удалённые с распределением видны всегда */
+    showDeleted: boolean;
     recordId: string | undefined;
     onRecordChange: (id: string | undefined) => void;
     filter: string;
@@ -36,10 +38,10 @@ export const DisciplineDetail = forwardRef<
     onGoToDiscipline: (disciplineId: string, recordId: string) => void;
   }
 >(function DisciplineDetail(
-  { yearId, disciplineId, recordId, onRecordChange, filter, onFilterChange, panelCollapsed, onTogglePanel, onGoToDiscipline },
+  { yearId, disciplineId, showDeleted, recordId, onRecordChange, filter, onFilterChange, panelCollapsed, onTogglePanel, onGoToDiscipline },
   ref,
 ) {
-  const q = useDisciplineRecords(yearId, disciplineId);
+  const q = useDisciplineRecords(yearId, disciplineId, showDeleted);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [planForm, setPlanForm] = useState<PlanFormState>(null);
   const tableWrap = useRef<HTMLDivElement>(null);
@@ -48,7 +50,10 @@ export const DisciplineDetail = forwardRef<
   const focusTable = () => tableWrap.current?.querySelector<HTMLElement>('[role=grid]')?.focus();
   useImperativeHandle(ref, () => ({ focusTable }));
 
-  const all = useMemo(() => (q.data ? [...q.data.records].sort(compareRecords) : undefined), [q.data]);
+  const all = useMemo(
+    () => (q.data ? [...q.data.records].sort((a, b) => deletedLast(a, b) || compareRecords(a, b)) : undefined),
+    [q.data],
+  );
   const rows = useMemo(() => all?.filter((r) => matchRecord(r, filter)), [all, filter]);
   const active = all?.find((r) => r.id === recordId);
   const selectedRecords = all?.filter((r) => selected.has(r.id)) ?? [];
