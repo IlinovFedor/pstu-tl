@@ -1,7 +1,7 @@
 // Автозаполнение и автоудаление: выбор преподавателей, подтверждение с перечислением, итог операции.
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { useTeachers } from '@/api/queries/common';
+import { useYearTeacherItems } from '@/api/queries/staff';
 import { useYearTeachers } from '@/api/queries/teachers';
 import { useAutofill, useAutoremove } from '@/api/queries/year';
 import type { LogSet, YearResponse } from '@/api/types';
@@ -12,17 +12,9 @@ import { ErrorState, FormError } from '@/ui/DataState';
 import type { ComboItem } from '@/ui/EntityCombo';
 import { Checkbox, Field, Select } from '@/ui/fields';
 import { Panel } from '@/ui/Panel';
+import { totalHours } from '@/features/teachers/view';
 import { TeacherPicker } from './TeacherPicker';
 import { otherYears, previousYear } from './view';
-
-function useTeacherItems() {
-  const teachers = useTeachers();
-  const items = useMemo<ComboItem[]>(
-    () => (teachers.data ?? []).map((t) => ({ id: t.id, name: t.name, deleted: !!t.deletedAt })),
-    [teachers.data],
-  );
-  return { items, error: teachers.error, refetch: teachers.refetch };
-}
 
 const names = (items: ComboItem[], ids: string[]) => ids.map((id) => items.find((i) => i.id === id)?.name ?? '?');
 
@@ -41,7 +33,8 @@ function Result({ yearId, logSet }: { yearId: string; logSet: LogSet | undefined
 }
 
 export function AutofillSection({ year, years }: { year: YearResponse; years: YearResponse[] }) {
-  const { items, error, refetch } = useTeacherItems();
+  // часы переносятся только преподавателям состава этого года
+  const { items, error, refetch } = useYearTeacherItems(year.id);
   const autofill = useAutofill(year.id);
   const confirm = useConfirm();
   const [source, setSource] = useState<string | null>(() => previousYear(years, year.id));
@@ -71,7 +64,14 @@ export function AutofillSection({ year, years }: { year: YearResponse; years: Ye
   return (
     <Panel aria-label="Автозаполнение" title="Автозаполнение" className="flex-1 border-l border-l-border" bodyClassName="scroll-y px-3 pb-3">
       <div className="flex flex-col gap-3">
-        <p className="text-muted">Переносит назначения преподавателей из записей другого года в записи этого года одной операцией.</p>
+        <p className="text-muted">
+          Переносит назначения преподавателей из записей другого года в записи этого года одной операцией. Часы получают
+          только преподаватели{' '}
+          <Link to="/years/$yearId/staff" params={{ yearId: year.id }} className="text-accent hover:text-hover">
+            состава этого года
+          </Link>
+          .
+        </p>
         {error != null && <ErrorState error={error} onRetry={() => void refetch()} />}
         <Field label="Год-источник" hint={sources.length ? undefined : 'Других годов нет'}>
           <Select
@@ -95,7 +95,7 @@ export function AutofillSection({ year, years }: { year: YearResponse; years: Ye
               autofill.reset();
             }}
           >
-            Все преподаватели
+            Все преподаватели состава года
           </Checkbox>
           <TeacherPicker
             label="Преподаватели для автозаполнения"
@@ -121,25 +121,15 @@ export function AutofillSection({ year, years }: { year: YearResponse; years: Ye
 }
 
 export function AutoremoveSection({ year }: { year: YearResponse }) {
-  const { items } = useTeacherItems();
+  const { items } = useYearTeacherItems(year.id);
   const sheet = useYearTeachers(year.id);
   const autoremove = useAutoremove(year.id);
   const confirm = useConfirm();
   const [picked, setPicked] = useState<string[]>([]);
 
   // часы выбранных в этом году — объём операции для подтверждения
-  const rows = sheet.data?.summaryTeachers.filter((t) => picked.includes(t.id));
-  const hours = rows?.reduce(
-    (s, t) =>
-      s +
-      t.fullTimeHoursTerm1 +
-      t.fullTimeHoursTerm2 +
-      t.postgraduateHoursTerm1 +
-      t.postgraduateHoursTerm2 +
-      t.partTimeHoursTerm1 +
-      t.partTimeHoursTerm2,
-    0,
-  );
+  const rows = sheet.data?.summaryTeachers.filter((t) => picked.includes(t.userId));
+  const hours = rows?.reduce((s, t) => s + totalHours(t), 0);
 
   const run = async () => {
     const ok = await confirm({

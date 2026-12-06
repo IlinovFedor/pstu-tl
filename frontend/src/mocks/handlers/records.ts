@@ -1,6 +1,6 @@
 import { http } from 'msw';
 import type { RecordRequest } from '@/api/types';
-import { addLogSet, change, db, find, historyOf, isTeacher, nowIso, recordData, recordName, recordResponse, type DbRecord } from '../db';
+import { addLogSet, change, db, find, historyOf, isTeacherIn, nowIso, recordData, recordName, recordResponse, type DbRecord } from '../db';
 import { newId } from '../ids';
 import { API, apiError, boolParam, json, latency, noContent, notFound } from '../http';
 
@@ -12,14 +12,11 @@ type BatchBody = {
   setFlagged?: boolean;
 };
 
-/** Проверка тела записи — только то, что в описаниях схемы ведёт к 404 */
-function checkRecord(body: RecordRequest) {
+/** Проверка тела записи — только то, что в описаниях схемы ведёт к 404. Преподаватели — из состава года записи */
+function checkRecord(body: RecordRequest, yearId: string) {
   if (!find(db.disciplines, body.disciplineId)) return notFound('unknownDiscipline');
   for (const g of body.groups) if (!find(db.groups, g)) return notFound('unknownGroup');
-  for (const t of body.teachers) {
-    const u = find(db.users, t.teacherId);
-    if (!u || !isTeacher(u)) return notFound('teacherNotFound');
-  }
+  for (const t of body.teachers) if (!isTeacherIn(yearId, t.teacherId)) return notFound('teacherNotFound');
   if (body.classroomId && !find(db.classrooms, body.classroomId)) return notFound('unknownClassroom');
   return null;
 }
@@ -41,13 +38,10 @@ export const handlers = [
     if (b.assignTeacherId === undefined && !b.clearTeachers && b.setFlagged === undefined)
       return apiError(400, 'badRequest', 'nothing to do');
     if (b.assignTeacherId && b.clearTeachers) return apiError(400, 'badRequest', 'assign and clear together');
-    if (b.assignTeacherId) {
-      const u = find(db.users, b.assignTeacherId);
-      if (!u || !isTeacher(u)) return notFound('teacherNotFound');
-    }
     const recs = [...new Set(b.recordIds)].map((id) => find(db.records, id));
     if (recs.some((r) => !r)) return notFound('unknownRecord');
     if (new Set(recs.map((r) => r!.yearId)).size > 1) return apiError(400, 'badRequest', 'records from different years');
+    if (b.assignTeacherId && !isTeacherIn(recs[0]!.yearId, b.assignTeacherId)) return notFound('teacherNotFound');
     const changes = [];
     for (const r of recs as DbRecord[]) {
       const prev = recordData(r);
@@ -72,7 +66,7 @@ export const handlers = [
     const yearId = params.yearId as string;
     if (!find(db.years, yearId)) return notFound('unknownYear');
     const body = strip((await request.json()) as RecordRequest);
-    const bad = checkRecord(body);
+    const bad = checkRecord(body, yearId);
     if (bad) return bad;
     const r: DbRecord = { ...body, id: newId(), yearId, deletedAt: null };
     db.records.push(r);
@@ -91,7 +85,7 @@ export const handlers = [
     const r = find(db.records, params.recordId as string);
     if (!r) return notFound('unknownRecord');
     const body = strip((await request.json()) as RecordRequest);
-    const bad = checkRecord(body);
+    const bad = checkRecord(body, r.yearId);
     if (bad) return bad;
     const prev = recordData(r);
     Object.assign(r, body);

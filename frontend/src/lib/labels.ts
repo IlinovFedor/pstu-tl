@@ -3,6 +3,7 @@ import type {
   ClassroomRequirement,
   GroupType,
   ImportCellErrorCode,
+  Job,
   LogEntityType,
   LogSetKind,
   RecordIssue,
@@ -57,8 +58,15 @@ export const recordTypeLabel: Record<RecordType, string> = {
 /** Порядок видов занятий — как в enum схемы */
 export const recordTypes = Object.keys(recordTypeShort) as RecordType[];
 
+/** Вид учётки (UserRole) */
 export const roleLabel: Record<UserRole, string> = {
+  system: 'Система',
   admin: 'Администратор',
+  user: 'Пользователь',
+};
+
+/** Должность в составе года (Job) */
+export const jobLabel: Record<Job, string> = {
   dispatcher: 'Диспетчер',
   assistant: 'Ассистент',
   seniorLecturer: 'Ст. преподаватель',
@@ -66,18 +74,13 @@ export const roleLabel: Record<UserRole, string> = {
   professor: 'Профессор',
   departmentHead: 'Зав. кафедрой',
   dean: 'Декан',
-  system: 'Система',
 };
 
-/** Роли-должности: такие пользователи — преподаватели (описание UserRole) */
-export const teacherRoles: UserRole[] = [
-  'assistant',
-  'seniorLecturer',
-  'associateProfessor',
-  'professor',
-  'departmentHead',
-  'dean',
-];
+/** Порядок должностей в списках выбора: диспетчер, затем преподавательские по старшинству */
+export const jobs = Object.keys(jobLabel) as Job[];
+
+/** Преподавательская должность: есть ставка, назначаются часы (описание Job) */
+export const isTeacherJob = (job: Job) => job !== 'dispatcher';
 
 export const logSetKindLabel: Record<LogSetKind, string> = {
   create: 'Создание',
@@ -104,6 +107,7 @@ export const entityTypeLabel: Record<LogEntityType, string> = {
   group: 'Группа',
   user: 'Пользователь',
   year: 'Год',
+  yearTeacher: 'Состав года',
   record: 'Запись',
   fileImport: 'Файл импорта',
 };
@@ -129,6 +133,7 @@ export const recordIssueShort: Record<RecordIssue, string> = {
   deletedGroup: 'удалённая группа',
   deletedClassroom: 'удалённая аудитория',
   deletedTeacher: 'удалённый преподаватель',
+  deletedYearTeacher: 'убран из состава',
   deletedRecordWithDistribution: 'удалена с часами',
 };
 
@@ -138,7 +143,9 @@ export const recordIssueText: Record<RecordIssue, string> = {
   deletedGroup: 'Группа записи удалена из справочника.',
   deletedClassroom: 'Аудитория записи удалена из справочника.',
   deletedTeacher:
-    'Часть часов назначена удалённому преподавателю. Они считаются в нагрузке, пока назначение не снимут.',
+    'Часть часов назначена удалённому пользователю. Они считаются в нагрузке, пока назначение не снимут.',
+  deletedYearTeacher:
+    'Часть часов назначена человеку, убранному из состава года. Они считаются в нагрузке, пока назначение не снимут или человека не вернут в состав.',
   deletedRecordWithDistribution:
     'Запись удалена, а назначения преподавателей у неё есть. Эти часы не считаются в нагрузке, пока запись не восстановят или назначения не снимут.',
 };
@@ -188,9 +195,9 @@ export function studyFormOf(groupType: GroupType): StudyForm {
 /** Ошибки ячеек шахматки (ImportCellError.code). Значение ячейки показывается рядом, в подписи его нет */
 export const importCellErrorLabel: Record<ImportCellErrorCode, string> = {
   missingColumn: 'Нет обязательной колонки',
-  unknownDepartment: 'Кафедры нет на листе «КафедраMap» или она отличается от других листов',
-  unexpectedJob: 'Не распознана должность преподавателя',
-  unknownTeacher: 'Преподавателя колонки нет на листе «КафедраMap»',
+  unexpectedJob: 'Не распознана должность в заголовке колонки преподавателя',
+  conflictingJob: 'У преподавателя разные должности в заголовках колонок',
+  unknownTeacher: 'Часы в колонке преподавателя без имени в заголовке',
   emptyDiscipline: 'Не указана дисциплина',
   unparsableGroupCell: 'Не удалось разобрать группу',
   unexpectedGroupType: 'Неизвестный тип группы',
@@ -202,5 +209,4 @@ export const importCellErrorLabel: Record<ImportCellErrorCode, string> = {
   unknownClassroom: 'Аудитории нет в этом корпусе на листе «КорпусMap»',
   incompleteClassroom: 'Корпус и аудитория указываются вместе',
   duplicateTeacherColumn: 'Преподаватель уже есть в другой колонке',
-  teacherNotFound: 'Пользователь в системе не преподаватель',
 };

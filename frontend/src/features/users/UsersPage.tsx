@@ -6,11 +6,10 @@ import { useQuery } from '@tanstack/react-query';
 import { createColumnHelper } from '@tanstack/react-table';
 import { History, KeyRound, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { describeError, isApiError } from '@/api/errors';
-import { useCatalog, useMe, usersQuery } from '@/api/queries/common';
+import { useMe, usersQuery } from '@/api/queries/common';
 import { useResetPasswords, useToggleUser, useUserHistory, type IssuedPassword } from '@/api/queries/users';
 import type { UserResponse } from '@/api/types';
-import { formatNumber, formatWage, plural } from '@/lib/format';
-import { roleLabel } from '@/lib/labels';
+import { formatNumber, plural } from '@/lib/format';
 import { Button, IconButton } from '@/ui/Button';
 import { CatalogLayout } from '@/ui/CatalogLayout';
 import { useConfirm } from '@/ui/ConfirmDialog';
@@ -20,69 +19,44 @@ import { Checkbox, SearchInput } from '@/ui/fields';
 import { HistoryDrawer } from '@/ui/HistoryDrawer';
 import { Icon } from '@/ui/Icon';
 import { SaveIndicator, useSaveStatus, type SaveState } from '@/ui/save';
-import { Deleted, RefName, Tag, WarnTag } from '@/ui/StatusBadge';
+import { Deleted, Tag, WarnTag } from '@/ui/StatusBadge';
 import { useToast } from '@/ui/Toast';
 import { CreateForm } from './CreateForm';
 import { EditForm } from './EditForm';
-import { isReadOnlyUser, isTeacherRole } from './form';
 import { ChangePasswordDialog, IssuedDialog } from './PasswordDialogs';
 
 const route = getRouteApi('/users');
 const col = createColumnHelper<UserResponse>();
 
-function useColumns() {
-  const departments = useCatalog('departments', true);
-  return useMemo(() => {
-    const byId = new Map(departments.data?.map((d) => [d.id, d]));
-    return [
-      col.accessor('name', {
-        header: 'ФИО',
-        cell: ({ row: { original: u } }) => (
-          <span className="flex items-center gap-2">
-            <span className="truncate">
-              <Deleted deleted={!!u.deletedAt}>{u.name}</Deleted>
-            </span>
-            {u.deletedAt && <Tag tone="muted">удалён</Tag>}
-          </span>
-        ),
-      }),
-      col.accessor('login', { header: 'Логин', size: 150 }),
-      col.accessor((u) => roleLabel[u.role], { id: 'role', header: 'Роль', size: 150 }),
-      // значения accessor кэшируются в строке, поэтому имя кафедры берётся в cell: справочник может прийти позже
-      col.display({
-        id: 'department',
-        header: 'Кафедра',
-        size: 100,
-        cell: ({ row: { original: u } }) => {
-          if (!u.departmentId) return '—';
-          const d = byId.get(u.departmentId);
-          return d ? <RefName r={d} /> : '…';
-        },
-      }),
-      col.accessor((u) => (u.wage === null ? '—' : formatWage(u.wage)), {
-        id: 'wage',
-        header: 'Ставка',
-        size: 90,
-        meta: { align: 'right' },
-      }),
-      col.accessor((u) => (u.hasPassword ? 'есть' : 'нет'), {
-        id: 'password',
-        header: 'Пароль',
-        size: 80,
-        meta: { headerTitle: 'Без пароля войти нельзя' },
-        cell: ({ getValue }) => <span className={getValue() === 'нет' ? 'font-medium' : 'text-muted'}>{getValue()}</span>,
-      }),
-    ];
-  }, [departments.data]);
-}
+const columns = [
+  col.accessor('name', {
+    header: 'ФИО',
+    cell: ({ row: { original: u } }) => (
+      <span className="flex items-center gap-2">
+        <span className="truncate">
+          <Deleted deleted={!!u.deletedAt}>{u.name}</Deleted>
+        </span>
+        {u.deletedAt && <Tag tone="muted">удалён</Tag>}
+      </span>
+    ),
+  }),
+  col.accessor('login', { header: 'Логин', size: 180 }),
+  col.accessor((u) => (u.hasPassword ? 'есть' : 'нет'), {
+    id: 'password',
+    header: 'Пароль',
+    size: 80,
+    meta: { headerTitle: 'Без пароля войти нельзя' },
+    cell: ({ getValue }) => <span className={getValue() === 'нет' ? 'font-medium' : 'text-muted'}>{getValue()}</span>,
+  }),
+];
 
 /** «Не сохранено · Повторить» в карточке: SaveIndicator в одну строку и в 360px не помещается */
 function SaveError({ state }: { state: SaveState }) {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-2">
       <WarnTag>Не сохранено</WarnTag>
-      {/* отказы по логину и роли объяснены у самого поля */}
-      {!isApiError(state.error, 'duplicateLogin') && !isApiError(state.error, 'teacherHasHours') && (
+      {/* отказы по логину и имени объяснены у самого поля */}
+      {!isApiError(state.error, 'duplicateLogin') && !isApiError(state.error, 'duplicateName') && (
         <span title={describeError(state.error).detail ?? undefined}>{describeError(state.error).text}</span>
       )}
       {state.retry && (
@@ -107,13 +81,11 @@ export function UsersPage() {
       ?.filter(
         (u) =>
           (showDeleted || !u.deletedAt) &&
-          (!search.teachers || isTeacherRole(u.role)) &&
           (!search.nopass || !u.hasPassword) &&
           `${u.name}\n${u.login}`.toLocaleLowerCase('ru').includes(needle),
       )
       .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-  }, [all.data, q, showDeleted, search.teachers, search.nopass]);
-  const columns = useColumns();
+  }, [all.data, q, showDeleted, search.nopass]);
   const selected = search.new ? undefined : all.data?.find((u) => u.id === search.id);
 
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -146,14 +118,14 @@ export function UsersPage() {
       title: `${verb} пользователя`,
       text: restore
         ? `Восстановить пользователя «${u.name}».`
-        : `Удалить пользователя «${u.name}». Он не сможет войти, его часы останутся в записях. Восстановить можно здесь же: «Показать удалённые».`,
+        : `Удалить пользователя «${u.name}». Он не сможет войти, его строки в составах годов и часы в записях останутся. Восстановить можно здесь же: «Показать удалённые».`,
       action: verb,
     });
     if (ok) toggle.mutate(u, { onError: (e) => toast.error(e, restore ? 'Не восстановлен' : 'Не удалён') });
   };
 
-  // удалённым, admin и «Системе» сервер временный пароль не выдаёт и отклоняет весь запрос
-  const eligible = picked.filter((u) => !u.deletedAt && u.role !== 'admin' && !isReadOnlyUser(u));
+  // удалённым сервер временный пароль не выдаёт и отклоняет весь запрос; служебных в списке нет
+  const eligible = picked.filter((u) => !u.deletedAt);
   const resetPasswords = async () => {
     const skipped = picked.length - eligible.length;
     const n = eligible.length;
@@ -169,7 +141,7 @@ export function UsersPage() {
             {eligible.slice(0, 5).map((u) => u.name).join(', ')}
             {n > 5 && ` и ещё ${n - 5}`}
           </p>
-          {skipped > 0 && <p className="mt-2">Пропущены удалённые и администраторы: {skipped}.</p>}
+          {skipped > 0 && <p className="mt-2">Пропущены удалённые: {skipped}.</p>}
           {eligible.some((u) => u.id === me.data?.id) && <p className="mt-2">В списке вы сами: ваш пароль тоже сменится.</p>}
         </>
       ),
@@ -188,7 +160,7 @@ export function UsersPage() {
     );
   };
 
-  const filtered = !!(q || search.teachers || search.nopass);
+  const filtered = !!(q || search.nopass);
 
   return (
     <>
@@ -203,9 +175,6 @@ export function UsersPage() {
         toolbar={
           <>
             <SearchInput className="w-56" placeholder="ФИО или логин" value={q} onChange={(v) => set({ q: v || undefined })} />
-            <Checkbox isSelected={!!search.teachers} onChange={(v) => set({ teachers: v || undefined })}>
-              Только преподаватели
-            </Checkbox>
             <Checkbox isSelected={!!search.nopass} onChange={(v) => set({ nopass: v || undefined })}>
               Без пароля
             </Checkbox>
@@ -226,7 +195,7 @@ export function UsersPage() {
                 <Button variant="quiet" onPress={() => setChecked(new Set())}>
                   Снять выбор
                 </Button>
-                {!eligible.length && <span className="text-muted">Удалённым и служебным пользователям пароль не выдаётся.</span>}
+                {!eligible.length && <span className="text-muted">Удалённым пользователям пароль не выдаётся.</span>}
               </div>
             )}
           </>
@@ -263,22 +232,15 @@ export function UsersPage() {
               <IconButton label="История" onPress={() => set({ history: true })}>
                 <Icon as={History} />
               </IconButton>
-              {!isReadOnlyUser(selected) && (
-                <IconButton label={selected.deletedAt ? 'Восстановить' : 'Удалить'} onPress={() => void toggleUser(selected)}>
-                  <Icon as={selected.deletedAt ? RotateCcw : Trash2} />
-                </IconButton>
-              )}
+              <IconButton label={selected.deletedAt ? 'Восстановить' : 'Удалить'} onPress={() => void toggleUser(selected)}>
+                <Icon as={selected.deletedAt ? RotateCcw : Trash2} />
+              </IconButton>
             </>
           )
         }
         form={
           search.new ? (
             <CreateForm onCancel={() => set({ new: undefined })} onCreated={open} />
-          ) : selected && isReadOnlyUser(selected) ? (
-            <p className="text-muted">
-              Служебный пользователь: автор операций, которые выполняет сама система. Его нельзя править, удалить или
-              выдать ему пароль.
-            </p>
           ) : selected ? (
             <div ref={card} className="flex flex-col gap-3">
               {save.state.status === 'error' && <SaveError state={save.state} />}

@@ -1,7 +1,7 @@
 // Импорт, экспорт и отчёты. Данные года импорт не меняет — только список файлов и ленту операций.
 import { http, HttpResponse } from 'msw';
 import type { LogSetKind, S } from '@/api/types';
-import { addLogSet, change, clone, db, find, isTeacher, nowIso, userRef, userResponse } from '../db';
+import { addLogSet, change, clone, db, find, nowIso, userRef, yearTeacherResponse } from '../db';
 import { newId, SEED, uuid7 } from '../ids';
 import { API, apiError, boolParam, json, latency, noContent, notFound } from '../http';
 
@@ -42,9 +42,10 @@ const fileNotFound = () => notFound('fileNotFound');
 /** Отчёты не привязаны к году в схеме — мок относит имеющиеся к текущему */
 const reportYear = new Map(db.reports.map((r) => [r.id, SEED.year as string]));
 
-function reportList(files: S<'FileReportResponse'>[]) {
-  const ids = new Set(files.map((f) => f.teacherId));
-  return { files: clone(files), teachers: db.users.filter((u) => ids.has(u.id)).map(userResponse) };
+/** Файлы и преподаватели состава года (строки, в том числе убранные: по ним подписаны файлы) */
+function reportList(yearId: string, files: S<'FileReportResponse'>[]) {
+  const teachers = db.yearTeachers.filter((t) => t.yearId === yearId && t.job !== 'dispatcher').map(yearTeacherResponse);
+  return { files: clone(files), teachers };
 }
 
 /** Удаление и восстановление файлов экспорта и отчётов */
@@ -86,7 +87,7 @@ export const handlers = [
         { sheet: 'Осенний семестр', cell: 'M12', value: '18,5,0', code: 'unparsableNumber' },
         { sheet: 'Осенний семестр', cell: 'F27', value: 'ЭТФ АСУ -2x-1б', code: 'unparsableGroupCell' },
         { sheet: 'Весенний семестр', cell: 'H8', value: 'Семинар', code: 'unexpectedRecordType' },
-        { sheet: 'Весенний семестр', cell: 'AB44', value: '12', code: 'teacherNotFound' },
+        { sheet: 'Весенний семестр', cell: 'AB3', value: 'Проф. Иванов И. И.', code: 'conflictingJob' },
       ];
       return apiError(400, 'invalidFileData', 'invalid file data', { cells });
     }
@@ -143,7 +144,8 @@ export const handlers = [
 
   http.get(`${API}/years/:yearId/reports`, async ({ params, request }) => {
     await latency();
-    return json(reportList(live(db.reports.filter((r) => reportYear.get(r.id) === params.yearId), request.url)));
+    const yearId = params.yearId as string;
+    return json(reportList(yearId, live(db.reports.filter((r) => reportYear.get(r.id) === yearId), request.url)));
   }),
   http.post(`${API}/years/:yearId/reports`, async ({ params, request }) => {
     await latency();
@@ -152,13 +154,14 @@ export const handlers = [
     const include = q.getAll('include');
     const exclude = q.getAll('exclude');
     const surname = (name: string) => name.split(' ')[0];
-    const teachers = db.users.filter(
-      (u) =>
-        isTeacher(u) &&
-        !u.deletedAt &&
-        (!include.length || include.includes(surname(u.name))) &&
-        !exclude.includes(surname(u.name)),
-    );
+    // живые преподаватели состава года
+    const teachers = db.yearTeachers
+      .filter((t) => t.yearId === yearId && t.job !== 'dispatcher' && !t.deletedAt)
+      .map((t) => find(db.users, t.userId)!)
+      .filter(
+        (u) =>
+          !u.deletedAt && (!include.length || include.includes(surname(u.name))) && !exclude.includes(surname(u.name)),
+      );
     const files: S<'FileReportResponse'>[] = [];
     for (const t of teachers) {
       const old = db.reports.find((r) => r.teacherId === t.id && !r.deletedAt && reportYear.get(r.id) === yearId);
@@ -169,7 +172,7 @@ export const handlers = [
       reportYear.set(created.id, yearId);
       files.push(created);
     }
-    return json(reportList(files), 201);
+    return json(reportList(yearId, files), 201);
   }),
   http.get(`${API}/years/:yearId/reports/download-zip`, () => blob('reports.zip')),
   http.delete(`${API}/reports/:fileId`, ({ params }) => setDeleted(db.reports, params.fileId as string, true)),

@@ -7,6 +7,9 @@ export type S<K extends keyof Schemas> = Schemas[K];
 export type ErrorCode = S<'ErrorCode'>;
 export type UserResponse = S<'UserResponse'>;
 export type UserRole = S<'UserRole'>;
+export type Job = S<'Job'>;
+/** Строка состава года: человек в году с должностью и ставкой */
+export type YearTeacher = S<'YearTeacherResponse'>;
 export type YearResponse = S<'YearResponse'>;
 export type RecordResponse = S<'RecordResponse'>;
 export type RecordRequest = S<'RecordRequest'>;

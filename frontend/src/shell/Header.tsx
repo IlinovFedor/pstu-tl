@@ -13,6 +13,7 @@ import { lastYear, useCurrentYearId } from './year';
 const tabs = [
   { to: '/years/$yearId/disciplines/{-$disciplineId}', label: 'Дисциплины', match: 'disciplines' },
   { to: '/years/$yearId/teachers', label: 'Преподаватели', match: 'teachers' },
+  { to: '/years/$yearId/staff', label: 'Состав', match: 'staff' },
   { to: '/years/$yearId/files', label: 'Файлы', match: 'files' },
   { to: '/years/$yearId/log', label: 'Журнал', match: 'log' },
 ] as const;

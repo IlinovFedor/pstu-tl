@@ -1,8 +1,8 @@
 // Отчёты по преподавателям: форма и список файлов DOCX, «Скачать всё zip».
 import { useState } from 'react';
 import { Archive } from 'lucide-react';
-import { useTeachers } from '@/api/queries/common';
 import { useCreateReports, useDownload, useReports, useToggleReport, type ReportFileResponse } from '@/api/queries/files';
+import { useYearTeacherItems } from '@/api/queries/staff';
 import { formatDate, formatDateTime, plural, timeFromUuidV7 } from '@/lib/format';
 import { Button } from '@/ui/Button';
 import { useConfirm } from '@/ui/ConfirmDialog';
@@ -16,7 +16,7 @@ import { SurnamePicker } from './SurnamePicker';
 
 export function ReportsSection({ yearId, showDeleted }: { yearId: string; showDeleted: boolean }) {
   const reports = useReports(yearId, showDeleted);
-  const teachers = useTeachers();
+  const teachers = useYearTeacherItems(yearId);
   const create = useCreateReports(yearId);
   const toggle = useToggleReport(yearId);
   const download = useDownload(yearId);
@@ -28,11 +28,11 @@ export function ReportsSection({ yearId, showDeleted }: { yearId: string; showDe
   const [isProject, setProject] = useState(false);
   const [overwrite, setOverwrite] = useState(false);
 
-  const names = new Map(reports.data?.teachers.map((t) => [t.id, t.name]));
+  const names = new Map(reports.data?.teachers.map((t) => [t.userId, t.user.name]));
   const list = reports.data && [...reports.data.files].sort((a, b) => b.id.localeCompare(a.id));
   const latest = list?.find((f) => !f.deletedAt);
   const latestAt = latest && timeFromUuidV7(latest.id);
-  const teacherList = [...(teachers.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+  const teacherList = teachers.items;
 
   const submit = async () => {
     if (overwrite) {
