@@ -1,15 +1,18 @@
 // Метки статусов. Статус никогда не передаётся одним цветом: всегда иконка или текст.
 import type { ReactNode } from 'react';
 import { AlertTriangle, Check, Flag } from 'lucide-react';
+import type { GroupType, StudyForm } from '@/api/types';
 import { cx } from '@/lib/cx';
+import { groupTypeShort, studyFormLabel, studyFormOf } from '@/lib/labels';
 import { Icon } from './Icon';
 
-type Tone = 'warn' | 'flag' | 'part' | 'outline' | 'muted';
+type Tone = 'warn' | 'flag' | 'part' | 'pg' | 'outline' | 'muted';
 
 const tones: Record<Tone, string> = {
   warn: 'bg-warn text-on-warn',
   flag: 'bg-flag text-on-flag',
   part: 'bg-tag-part text-on-tag',
+  pg: 'bg-tag-pg text-on-tag-pg',
   outline: 'border border-border text-text',
   muted: 'border border-border text-muted',
 };
@@ -64,22 +67,20 @@ export function FlagTag({ children, title = 'Помечено: требует в
   );
 }
 
-/** Метка формы обучения: «З» заочники (tag-part), «А» аспирантура (контур); у очников метки нет */
-export function FormTag({ form }: { form: 'fullTime' | 'partTime' | 'postgraduate' }) {
-  if (form === 'partTime')
-    return (
-      <Tag tone="part" title="Заочная форма" className="px-1">
-        З
-      </Tag>
-    );
-  if (form === 'postgraduate')
-    return (
-      <Tag tone="outline" title="Аспирантура" className="px-1">
-        А
-      </Tag>
-    );
-  return null;
+/** Тип группы («б», «бз», «асп») перед её названием. Цвет — по форме обучения: очники контуром,
+ *  заочники tag-part, аспирантура tag-pg. Ширина постоянная, чтобы названия в столбце шли ровно;
+ *  пока тип неизвестен (справочник грузится), на месте метки пусто той же ширины */
+export function GroupTypeTag({ type }: { type: GroupType | undefined }) {
+  if (!type) return <span className="w-10 shrink-0" aria-hidden />;
+  const form = studyFormOf(type);
+  return (
+    <Tag tone={formTone[form]} title={studyFormLabel[form]} className="w-10 justify-center">
+      {groupTypeShort[type]}
+    </Tag>
+  );
 }
+
+const formTone: Record<StudyForm, Tone> = { fullTime: 'outline', partTime: 'part', postgraduate: 'pg' };
 
 /** Удалённое: muted, зачёркнуто */
 export function Deleted({ children, deleted }: { children: ReactNode; deleted: boolean }) {

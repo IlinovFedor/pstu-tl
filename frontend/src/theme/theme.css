@@ -23,6 +23,8 @@
   --ui-on-flag: var(--pstu-space-gray);
   --ui-tag-part: var(--pstu-lilac);
   --ui-on-tag: var(--pstu-space-gray);
+  --ui-tag-pg: var(--pstu-blue);
+  --ui-on-tag-pg: var(--pstu-white);
   --ui-focus: rgba(0, 47, 231, 0.3);
   /* активная строка таблицы и выделение */
   --ui-selected: var(--pstu-space-gray-8);
@@ -49,6 +51,8 @@
   --ui-on-flag: var(--pstu-space-gray);
   --ui-tag-part: var(--pstu-lilac);
   --ui-on-tag: var(--pstu-space-gray);
+  --ui-tag-pg: var(--pstu-blue);
+  --ui-on-tag-pg: var(--pstu-white);
   --ui-focus: rgba(150, 138, 225, 0.6);
   --ui-selected: var(--pstu-white-12);
   --ui-overlay: var(--pstu-space-gray-56);
@@ -75,6 +79,8 @@
   --color-on-flag: var(--ui-on-flag);
   --color-tag-part: var(--ui-tag-part);
   --color-on-tag: var(--ui-on-tag);
+  --color-tag-pg: var(--ui-tag-pg);
+  --color-on-tag-pg: var(--ui-on-tag-pg);
   --color-focus: var(--ui-focus);
   --color-selected: var(--ui-selected);
   --color-overlay: var(--ui-overlay);

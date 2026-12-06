@@ -203,6 +203,12 @@ export function studyFormOf(groupType: GroupType): StudyForm {
   return groupTypeForm[groupType];
 }
 
+export const studyFormLabel: Record<StudyForm, string> = {
+  fullTime: 'Очная форма',
+  partTime: 'Заочная форма',
+  postgraduate: 'Аспирантура',
+};
+
 /** Ошибки ячеек шахматки (ImportCellError.code). Значение ячейки показывается рядом, в подписи его нет */
 export const importCellErrorLabel: Record<ImportCellErrorCode, string> = {
   missingColumn: 'Нет обязательной колонки',
