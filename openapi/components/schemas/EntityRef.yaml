@@ -1,11 +1,21 @@
-description: Ссылка на связанную сущность с именем для показа, клиенту не нужно искать имя в справочниках. У групп `name` - `displayName` группы (`ЭТФ АСУ -21-1б`)
+description: |
+  Ссылка на связанную сущность с именем для показа, клиенту не нужно искать имя в справочниках. У групп `name` - `displayName` группы (`ЭТФ АСУ-21-1б`).
+
+  Удалённая сущность приходит с `deletedAt`, клиент оформляет её как удалённое. В журнале (`entity` изменения) `deletedAt` - состояние сущности после этого изменения, в остальных ответах - текущее
 type: object
 required:
   - id
   - name
+  - deletedAt
 properties:
   id:
     type: string
     format: uuid
   name:
     type: string
+  deletedAt:
+    description: Время удаления сущности; `null`, если она не удалена
+    type:
+      - string
+      - 'null'
+    format: date-time

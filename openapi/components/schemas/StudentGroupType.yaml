@@ -1,11 +1,12 @@
-description: Тип группы студентов и магистров. У аспирантов тип `асп`
+description: Тип группы студентов и магистров; в комментарии суффикс в имени группы (з - заочная, оз - очно-заочная, у - ускоренная). У аспирантов тип `postgraduate`
 type: string
 enum:
-  - б
-  - бз
-  - бзу
-  - с
-  - сз
-  - сзу
-  - м
-  - мз
+  - bachelor # б
+  - bachelorPartTime # бз
+  - bachelorPartTimeAccelerated # бзу
+  - bachelorEvening # боз
+  - bachelorEveningAccelerated # бозу
+  - specialist # с
+  - master # м
+  - masterPartTime # мз
+  - masterEvening # моз

@@ -1,7 +1,8 @@
 // Описание семи справочников: названия и поля `*Request` схемы. Форма и таблица общие, различия — только здесь.
 import type { CatalogEntity, CatalogRequest } from '@/api/queries/catalog';
 import type { CatalogKind } from '@/api/queries/keys';
-import type { S } from '@/api/types';
+import type { GroupType } from '@/api/types';
+import { groupTypeShort, groupTypes } from '@/lib/labels';
 
 export type Value = string | number | null;
 export type Values = Record<string, Value>;
@@ -10,7 +11,7 @@ export type FieldDef = { key: string; label: string; hint?: string } & (
   | { type: 'text' }
   | { type: 'int'; min?: number; max?: number }
   | { type: 'ref'; ref: CatalogKind }
-  | { type: 'enum'; options: readonly string[] }
+  | { type: 'enum'; options: readonly string[]; optionLabel?: Record<string, string> }
 );
 
 export type KindSpec = {
@@ -31,8 +32,7 @@ const nameOnly = (title: string, newTitle: string, accusative: string): KindSpec
   fields: () => [{ key: 'name', label: 'Название', type: 'text' }],
 });
 
-const studentTypes = ['б', 'бз', 'бзу', 'с', 'сз', 'сзу', 'м', 'мз'] satisfies S<'StudentGroupType'>[];
-const groupType: FieldDef = { key: 'groupType', label: 'Тип группы', type: 'enum', options: [...studentTypes, 'асп'] };
+const groupType: FieldDef = { key: 'groupType', label: 'Тип группы', type: 'enum', options: groupTypes, optionLabel: groupTypeShort };
 const enrollment: FieldDef = {
   key: 'yearOfEnrollment',
   label: 'Год набора',
@@ -60,9 +60,9 @@ export const specs: Record<CatalogKind, KindSpec> = {
     title: 'Группы',
     newTitle: 'Новая группа',
     accusative: 'группу',
-    defaults: { groupType: 'б' },
+    defaults: { groupType: 'bachelor' satisfies GroupType },
     fields: (v) =>
-      v.groupType === 'асп'
+      v.groupType === ('postgraduate' satisfies GroupType)
         ? [
             groupType,
             { key: 'specializationId', label: 'Программа', type: 'ref', ref: 'specializations' },

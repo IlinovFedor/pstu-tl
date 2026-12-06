@@ -164,7 +164,7 @@ func TestServicesImportReplacePlan(t *testing.T) {
 	distribute(byHours[20][0], models.NewTeacherHours(sidorov, 20, false))
 
 	// удаление шахматки помечает созданные ею записи удалёнными с распределением
-	_, err = s.imports.DeleteFile(ctx, a.ID())
+	_, err = s.logSets.DeleteFile(ctx, a.ID())
 	mustNoErr(t, err)
 	live, err := s.records.GetRecords(ctx, yearID, false)
 	mustNoErr(t, err)
@@ -194,7 +194,7 @@ func TestServicesImportReplacePlan(t *testing.T) {
 	}
 
 	// старую не восстановить, пока жива новая
-	_, err = s.imports.RestoreFile(ctx, a.ID())
+	_, err = s.logSets.RestoreFile(ctx, a.ID())
 	wantErr(t, err, models.ErrLiveFileExists)
 
 	data, name, err := s.imports.GetFileData(ctx, b.ID())
@@ -225,7 +225,7 @@ func TestServicesImportTeacherHours(t *testing.T) {
 	if len(records) != 1 || len(records[0].Teachers()) != 0 {
 		t.Fatalf("records = %+v", records)
 	}
-	_, err = s.imports.DeleteFile(ctx, first.ID())
+	_, err = s.logSets.DeleteFile(ctx, first.ID())
 	mustNoErr(t, err)
 
 	second, _, err := s.imports.ImportFile(ctx, yearID, []byte("a"), "с часами.xlsm", true)
@@ -268,7 +268,7 @@ func TestServicesImportRealFiles(t *testing.T) {
 	mustNoErr(t, err)
 	before, err := s.records.GetRecords(ctx, year.ID(), false)
 	mustNoErr(t, err)
-	_, err = s.imports.DeleteFile(ctx, first.ID())
+	_, err = s.logSets.DeleteFile(ctx, first.ID())
 	mustNoErr(t, err)
 	_, _, err = s.imports.ImportFile(ctx, year.ID(), filled, "Кафедра_ИТАС_2023-06-08.xlsm", true)
 	mustNoErr(t, err)

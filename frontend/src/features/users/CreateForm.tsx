@@ -13,7 +13,7 @@ export function CreateForm({ onCancel, onCreated }: { onCancel: () => void; onCr
   const [password, setPassword] = useState('');
   const [touched, setTouched] = useState(false);
   const errors = touched ? draftErrors(draft, false) : {};
-  const duplicate = isApiError(create.error, 'codeDuplicateLogin');
+  const duplicate = isApiError(create.error, 'duplicateLogin');
 
   const patch = (p: Partial<Draft>) => {
     create.reset();

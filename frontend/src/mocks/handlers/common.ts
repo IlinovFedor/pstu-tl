@@ -46,6 +46,6 @@ export const handlers = [
   http.get(`${API}/years/:yearId`, async ({ params }) => {
     await latency();
     const y = find(db.years, params.yearId as string);
-    return (y ? json(clone(y)) : notFound('codeUnknownYear'));
+    return (y ? json(clone(y)) : notFound('unknownYear'));
   }),
 ];

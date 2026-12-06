@@ -1,7 +1,7 @@
 // Представление записи: подписи групп и назначений, остаток, фильтр и порядок. Общее для «Дисциплин» и «Преподавателей».
 import { useMemo } from 'react';
-import { useCatalog, useTeachers } from '@/api/queries/common';
-import type { RecordResponse, StudyForm } from '@/api/types';
+import { useCatalog } from '@/api/queries/common';
+import type { RecordResponse, StudyForm, Subgroup } from '@/api/types';
 import { formatHours } from '@/lib/format';
 import { recordTypeLabel, recordTypes, recordTypeShort, studyFormOf, subgroupLabel } from '@/lib/labels';
 
@@ -15,14 +15,8 @@ export function useGroupForms(): (groupId: string) => StudyForm {
   }, [groups.data]);
 }
 
-/** id удалённых преподавателей — их назначения зачёркнуты (issue deletedTeacher) */
-export function useDeletedTeachers(): ReadonlySet<string> {
-  const teachers = useTeachers();
-  return useMemo(() => new Set((teachers.data ?? []).filter((t) => t.deletedAt).map((t) => t.id)), [teachers.data]);
-}
-
 /** «п1» / «п2» — подгруппа; у обеих подгрупп пусто */
-export const subgroupShort = (s: 0 | 1 | 2) => (s === 0 ? '' : `п${s}`);
+export const subgroupShort = (s: Subgroup) => (s === 0 ? '' : `п${s}`);
 
 /** «АСУ-23-1б · подгр. 1 · Лаб · 32 ч» — заголовок панели записи */
 export function recordTitle(r: RecordResponse): string {
@@ -56,6 +50,9 @@ export function matchRecord(r: RecordResponse, q: string): boolean {
 }
 
 const typeOrder = new Map(recordTypes.map((t, i) => [t, i]));
+
+/** Удалённые записи — общим блоком внизу списка */
+export const deletedLast = (a: RecordResponse, b: RecordResponse) => Number(!!a.deletedAt) - Number(!!b.deletedAt);
 
 /** Порядок записей: семестр, вид как в шахматке, группа, подгруппа */
 export function compareRecords(a: RecordResponse, b: RecordResponse): number {

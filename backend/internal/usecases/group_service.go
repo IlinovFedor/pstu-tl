@@ -8,7 +8,9 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-// GroupService CRUD групп студентов и аспирантов. Каждый вызов, который пишет, - один LogSet без года
+// GroupService CRUD групп студентов и аспирантов. Каждый вызов, который пишет, - один LogSet без года.
+// Факультет, специальность и кафедра группы должны существовать (models.ErrUnknown* из репозитория);
+// удалённые допустимы
 type GroupService struct {
 	transactor Transactor
 	repo       GroupRepository
@@ -88,12 +90,15 @@ func (s *GroupService) DeleteGroup(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-func (s *GroupService) RestoreGroup(ctx context.Context, id uuid.UUID) error {
-	_, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownGroup)
-	return err
+func (s *GroupService) RestoreGroup(ctx context.Context, id uuid.UUID) (*models.Group, error) {
+	data, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownGroup)
+	if err != nil {
+		return nil, err
+	}
+	return models.NewGroup(id, data), nil
 }
 
 // GetHistory история группы
 func (s *GroupService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.GroupData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownGroup)
 }

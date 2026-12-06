@@ -1,0 +1,11 @@
+# Генерация HTTP-сервера по openapi/ (ogen). Спека из нескольких файлов, ссылки между ними ogen читает сам
+parser:
+  allow_remote: true
+generator:
+  features:
+    enable:
+      - paths/server
+      - ogen/unimplemented
+      - schema/optional_pointers
+      - format/stdlib_uuid
+    disable_all: true

@@ -1,5 +1,7 @@
 // Экран «Дисциплины»: master-detail. Слева список дисциплин года, справа записи выбранной дисциплины.
-// Состояние экрана — в URL: дисциплина в path, поиск, фильтры, активная запись и фильтр записей в search.
+// Состояние экрана — в URL: дисциплина в path, поиск, фильтры, «Показать удалённые», активная запись и фильтр
+// записей в search. «Показать удалённые» один на экран: дисциплину, у которой остались только удалённые
+// записи без распределения, иначе было бы не открыть.
 import { useRef, useState } from 'react';
 import { getRouteApi } from '@tanstack/react-router';
 import { useYearDisciplines } from '@/api/queries/disciplines';
@@ -14,11 +16,18 @@ export function DisciplinesPage() {
   const { yearId, disciplineId } = route.useParams();
   const search = route.useSearch();
   const navigate = route.useNavigate();
-  const list = useYearDisciplines(yearId);
+  const showDeleted = !!search.deleted;
+  const list = useYearDisciplines(yearId, showDeleted);
   const detail = useRef<DisciplineDetailHandle>(null);
   const [panelCollapsed, setPanelCollapsed] = useState(false);
 
-  const filter: ListFilter = { q: search.q ?? '', incomplete: !!search.incomplete, errors: !!search.errors };
+  const filter: ListFilter = {
+    q: search.q ?? '',
+    incomplete: !!search.incomplete,
+    errors: !!search.errors,
+    withDeleted: !!search.withDeleted,
+    flagged: !!search.flagged,
+  };
 
   const setFilter = (p: Partial<ListFilter>) =>
     void navigate({
@@ -27,14 +36,26 @@ export function DisciplinesPage() {
         q: (p.q ?? s.q) || undefined,
         incomplete: (p.incomplete ?? s.incomplete) || undefined,
         errors: (p.errors ?? s.errors) || undefined,
+        withDeleted: (p.withDeleted ?? s.withDeleted) || undefined,
+        flagged: (p.flagged ?? s.flagged) || undefined,
       }),
       replace: true,
     });
 
+  const setShowDeleted = (v: boolean) => void navigate({ search: (s) => ({ ...s, deleted: v || undefined }), replace: true });
+
   const selectDiscipline = (id: string, recordId?: string) =>
     void navigate({
       params: { yearId, disciplineId: id },
-      search: (s) => ({ q: s.q, incomplete: s.incomplete, errors: s.errors, record: recordId }),
+      search: (s) => ({
+        q: s.q,
+        incomplete: s.incomplete,
+        errors: s.errors,
+        withDeleted: s.withDeleted,
+        flagged: s.flagged,
+        deleted: s.deleted,
+        record: recordId,
+      }),
       replace: true,
     });
 
@@ -47,6 +68,8 @@ export function DisciplinesPage() {
         onRetry={() => void list.refetch()}
         filter={filter}
         onFilterChange={setFilter}
+        showDeleted={showDeleted}
+        onShowDeletedChange={setShowDeleted}
         activeId={disciplineId ?? null}
         onActiveChange={(id) => selectDiscipline(id)}
         onOpen={() => detail.current?.focusTable()}
@@ -57,6 +80,7 @@ export function DisciplinesPage() {
           ref={detail}
           yearId={yearId}
           disciplineId={disciplineId}
+          showDeleted={showDeleted}
           recordId={search.record}
           onRecordChange={(record) => void navigate({ search: (s) => ({ ...s, record }), replace: true })}
           filter={search.rq ?? ''}

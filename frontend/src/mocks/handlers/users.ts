@@ -10,7 +10,7 @@ const data = ({ id: _id, password: _password, hasPassword: _has, ...rest }: DbUs
 const log = (op: 'create' | 'update' | 'delete' | 'restore', u: DbUser, prev: unknown) =>
   addLogSet(op, null, [change('user', { id: u.id, name: u.name }, prev, data(u))]);
 
-const missing = () => notFound('codeUnknownUser');
+const missing = () => notFound('unknownUser');
 const normalizeName = (s: string) => s.trim().replace(/\s+/g, ' ');
 const loginTaken = (login: string, id?: string) => db.users.some((u) => u.login === login && u.id !== id);
 
@@ -31,7 +31,7 @@ function makeLogin(name: string) {
 }
 
 /** «Система» только читается: любая правка - 400 */
-const readOnly = () => apiError(400, 'codeBadRequest', 'system user is read-only');
+const readOnly = () => apiError(400, 'badRequest', 'system user is read-only');
 
 function toggle(id: string, deletedAt: string | null) {
   const u = find(db.users, id);
@@ -49,7 +49,7 @@ export const handlers = [
     const ids = [...new Set(userIds)];
     const users = ids.map((id) => find(db.users, id));
     if (users.some((u) => !u)) return missing();
-    if (!ids.length || users.some((u) => u!.deletedAt || u!.role === 'admin' || u!.role === 'system')) return apiError(400, 'codeBadRequest');
+    if (!ids.length || users.some((u) => u!.deletedAt || u!.role === 'admin' || u!.role === 'system')) return apiError(400, 'badRequest');
     return json(
       (users as DbUser[]).map((u) => {
         u.password = Math.random().toString(36).slice(2, 10);
@@ -63,8 +63,8 @@ export const handlers = [
     const body = (await request.json()) as S<'UserCreateRequest'>;
     const name = normalizeName(body.name);
     const login = body.login ?? makeLogin(name);
-    if (body.role === 'admin' || body.role === 'system') return apiError(400, 'codeBadRequest', 'role is not assignable');
-    if (loginTaken(login)) return apiError(409, 'codeDuplicateLogin', `login ${login} is taken`);
+    if (body.role === 'admin' || body.role === 'system') return apiError(400, 'badRequest', 'role is not assignable');
+    if (loginTaken(login)) return apiError(409, 'duplicateLogin', `login ${login} is taken`);
     const u: DbUser = {
       id: newId(),
       name,
@@ -86,12 +86,12 @@ export const handlers = [
     if (!u) return missing();
     if (u.role === 'system') return readOnly();
     const body = (await request.json()) as S<'UserRequest'>;
-    if (body.role === 'system') return apiError(400, 'codeBadRequest', 'role is not assignable');
-    if (body.role === 'admin' && u.role !== 'admin') return apiError(400, 'codeBadRequest', 'admin role is not assignable');
-    if (loginTaken(body.login, u.id)) return apiError(409, 'codeDuplicateLogin', `login ${body.login} is taken`);
+    if (body.role === 'system') return apiError(400, 'badRequest', 'role is not assignable');
+    if (body.role === 'admin' && u.role !== 'admin') return apiError(400, 'badRequest', 'admin role is not assignable');
+    if (loginTaken(body.login, u.id)) return apiError(409, 'duplicateLogin', `login ${body.login} is taken`);
     const hasHours = db.records.some((r) => r.teachers.some((t) => t.teacherId === u.id));
     if (isTeacher(u) && body.role === 'dispatcher' && hasHours) {
-      return apiError(409, 'codeTeacherHasHours', 'user has hours in records');
+      return apiError(409, 'teacherHasHours', 'user has hours in records');
     }
     const prev = data(u);
     Object.assign(u, { ...body, name: normalizeName(body.name) });
@@ -115,7 +115,7 @@ export const handlers = [
     if (!u) return missing();
     if (u.role === 'system') return readOnly();
     const { newPassword } = (await request.json()) as { newPassword: string };
-    if (!newPassword) return apiError(400, 'codeBadRequest');
+    if (!newPassword) return apiError(400, 'badRequest');
     u.password = newPassword;
     u.hasPassword = true;
     return json(userResponse(u));

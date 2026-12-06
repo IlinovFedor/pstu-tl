@@ -42,8 +42,8 @@ export function EditForm({ user, track }: { user: UserResponse; track: <T>(fn: (
           return next;
         });
       } catch (error) {
-        if (isApiError(error, 'codeDuplicateLogin')) setRejected({ field: 'login', error });
-        if (isApiError(error, 'codeTeacherHasHours')) {
+        if (isApiError(error, 'duplicateLogin')) setRejected({ field: 'login', error });
+        if (isApiError(error, 'teacherHasHours')) {
           setRejected({ field: 'role', error });
           // роль не принята: возвращаем серверные роль, кафедру и ставку, иначе они уедут со следующей правкой
           setPending({});

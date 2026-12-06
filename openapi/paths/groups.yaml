@@ -25,6 +25,7 @@ get:
 post:
   summary: Создать группу
   operationId: CreateGroup
+  description: Одна операция `create` без года. Специальность, факультет (у студентов) и кафедра (у аспирантов) должны существовать, удалённые допустимы; иначе 404 `unknownSpecialization`, `unknownFaculty`, `unknownDepartment`. Занятый ключ группы - 409 `duplicateName`
   tags:
     - Catalog groups
   requestBody:
@@ -47,5 +48,9 @@ post:
       $ref: ../components/responses/Unauthorized.yaml
     '403':
       $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '409':
+      $ref: ../components/responses/Conflict.yaml
     '500':
       $ref: ../components/responses/InternalServerError.yaml

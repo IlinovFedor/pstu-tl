@@ -1,5 +1,8 @@
 version: '3'
 
+# .env.local - локальные переопределения (не в git), .env - значения по умолчанию для разработки
+dotenv: ['.env.local', '.env']
+
 includes:
   backend:
     taskfile: backend/Taskfile.yml

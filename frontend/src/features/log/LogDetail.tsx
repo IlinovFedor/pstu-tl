@@ -14,6 +14,7 @@ import { LogChangeView } from '@/ui/LogChangeView';
 import { Panel } from '@/ui/Panel';
 import { useToast } from '@/ui/Toast';
 import { groupChanges, logTime } from './view';
+import { RefName } from '@/ui/StatusBadge';
 
 /** Импорт может затронуть тысячи записей, поэтому изменения выводятся порциями */
 const PAGE = 100;
@@ -155,7 +156,9 @@ export function LogDetail({
                 </h3>
                 {shown.map((c) => (
                   <article key={c.entity.id} className="border-b border-border px-3 py-2">
-                    <h4 className="mb-1 font-medium break-words">{c.entity.name}</h4>
+                    <h4 className="mb-1 font-medium break-words">
+                      <RefName r={c.entity} />
+                    </h4>
                     <LogChangeView change={c} />
                   </article>
                 ))}

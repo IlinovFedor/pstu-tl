@@ -53,12 +53,15 @@ func (s *SpecializationService) DeleteSpecialization(ctx context.Context, id uui
 	return err
 }
 
-func (s *SpecializationService) RestoreSpecialization(ctx context.Context, id uuid.UUID) error {
-	_, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownSpecialization)
-	return err
+func (s *SpecializationService) RestoreSpecialization(ctx context.Context, id uuid.UUID) (*models.Specialization, error) {
+	data, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownSpecialization)
+	if err != nil {
+		return nil, err
+	}
+	return models.NewSpecialization(id, data), nil
 }
 
 // GetHistory история специальности
 func (s *SpecializationService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.SpecializationData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownSpecialization)
 }

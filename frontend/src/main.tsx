@@ -8,6 +8,9 @@ import { queryClient, router } from './router';
 import './index.css';
 
 async function start() {
+  // TODO: убрать, когда появится вход (POST /auth/login ставит куку сам). Сервер требует куку session
+  // по спеке, но пока не проверяет её значение
+  document.cookie = 'session=dev; path=/; SameSite=Lax';
   // pnpm dev:mock — MSW в браузере. Код экранов от режима не зависит
   if (import.meta.env.VITE_MOCK === '1') {
     const { worker } = await import('./mocks/browser');

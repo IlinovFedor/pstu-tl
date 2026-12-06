@@ -1,12 +1,14 @@
 // Подписи enum схемы. Единственное место, где enum превращается в русский текст.
 import type {
   ClassroomRequirement,
+  GroupType,
+  ImportCellErrorCode,
   LogEntityType,
   LogSetKind,
   RecordIssue,
   RecordType,
-  S,
   StudyForm,
+  Subgroup,
   UserRole,
 } from '@/api/types';
 
@@ -136,19 +138,25 @@ export const requirements = Object.keys(requirementShort) as ClassroomRequiremen
 /** Мягкие ошибки записи — коротко для таблицы и полностью из описания RecordIssue */
 export const recordIssueShort: Record<RecordIssue, string> = {
   overDistributed: 'перераспределено',
+  deletedDiscipline: 'удалённая дисциплина',
+  deletedGroup: 'удалённая группа',
+  deletedClassroom: 'удалённая аудитория',
   deletedTeacher: 'удалённый преподаватель',
   deletedRecordWithDistribution: 'удалена с часами',
 };
 
 export const recordIssueText: Record<RecordIssue, string> = {
   overDistributed: 'Распределено больше часов, чем в записи.',
+  deletedDiscipline: 'Дисциплина записи удалена из справочника.',
+  deletedGroup: 'Группа записи удалена из справочника.',
+  deletedClassroom: 'Аудитория записи удалена из справочника.',
   deletedTeacher:
     'Часть часов назначена удалённому преподавателю. Они считаются в нагрузке, пока назначение не снимут.',
   deletedRecordWithDistribution:
     'Запись удалена, а назначения преподавателей у неё есть. Эти часы не считаются в нагрузке, пока запись не восстановят или назначения не снимут.',
 };
 
-export const subgroupLabel: Record<0 | 1 | 2, string> = {
+export const subgroupLabel: Record<Subgroup, string> = {
   0: 'обе подгруппы',
   1: 'подгр. 1',
   2: 'подгр. 2',
@@ -156,8 +164,56 @@ export const subgroupLabel: Record<0 | 1 | 2, string> = {
 
 export const termLabel: Record<1 | 2, string> = { 1: '1 семестр', 2: '2 семестр' };
 
+/** Тип группы, коротко — суффикс в имени группы (комментарии к StudentGroupType) */
+export const groupTypeShort: Record<GroupType, string> = {
+  bachelor: 'б',
+  bachelorPartTime: 'бз',
+  bachelorPartTimeAccelerated: 'бзу',
+  bachelorEvening: 'боз',
+  bachelorEveningAccelerated: 'бозу',
+  specialist: 'с',
+  master: 'м',
+  masterPartTime: 'мз',
+  masterEvening: 'моз',
+  postgraduate: 'асп',
+};
+
+export const groupTypes = Object.keys(groupTypeShort) as GroupType[];
+
 /** Форма обучения по типу группы (описание StudyForm) */
-export function studyFormOf(groupType: S<'StudentGroupType'> | 'асп'): StudyForm {
-  if (groupType === 'асп') return 'postgraduate';
-  return groupType === 'б' || groupType === 'с' || groupType === 'м' ? 'fullTime' : 'partTime';
+const groupTypeForm: Record<GroupType, StudyForm> = {
+  bachelor: 'fullTime',
+  bachelorPartTime: 'partTime',
+  bachelorPartTimeAccelerated: 'partTime',
+  bachelorEvening: 'partTime',
+  bachelorEveningAccelerated: 'partTime',
+  specialist: 'fullTime',
+  master: 'fullTime',
+  masterPartTime: 'partTime',
+  masterEvening: 'partTime',
+  postgraduate: 'postgraduate',
+};
+
+export function studyFormOf(groupType: GroupType): StudyForm {
+  return groupTypeForm[groupType];
 }
+
+/** Ошибки ячеек шахматки (ImportCellError.code). Значение ячейки показывается рядом, в подписи его нет */
+export const importCellErrorLabel: Record<ImportCellErrorCode, string> = {
+  missingColumn: 'Нет обязательной колонки',
+  unknownDepartment: 'Кафедры нет на листе «КафедраMap» или она отличается от других листов',
+  unexpectedJob: 'Не распознана должность преподавателя',
+  unknownTeacher: 'Преподавателя колонки нет на листе «КафедраMap»',
+  emptyDiscipline: 'Не указана дисциплина',
+  unparsableGroupCell: 'Не удалось разобрать группу',
+  unexpectedGroupType: 'Неизвестный тип группы',
+  unexpectedSubgroup: 'Подгруппа может быть только пустой, 1 или 2',
+  unexpectedRecordType: 'Неизвестный вид занятий',
+  unparsableNumber: 'Нужно целое неотрицательное число',
+  unexpectedRequirement: 'Неизвестное требование к аудитории',
+  unknownBuilding: 'Корпуса нет на листе «КорпусMap»',
+  unknownClassroom: 'Аудитории нет в этом корпусе на листе «КорпусMap»',
+  incompleteClassroom: 'Корпус и аудитория указываются вместе',
+  duplicateTeacherColumn: 'Преподаватель уже есть в другой колонке',
+  teacherNotFound: 'Пользователь в системе не преподаватель',
+};

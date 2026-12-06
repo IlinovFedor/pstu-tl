@@ -6,28 +6,31 @@ import (
 	"uuid"
 )
 
-// GroupType тип группы (б, бз, бзу, с, сз, сзу, м, мз, аспиранты)
+// GroupType тип группы по суффиксу в имени: б, бз, бзу, боз, бозу, с, м, мз, моз; отдельно аспиранты.
+// з - заочная, оз - очно-заочная, у - ускоренная
 type GroupType int
 
 const (
-	GroupTypeBachelorPartTime GroupType = iota
+	GroupTypeBachelor GroupType = iota
+	GroupTypeBachelorPartTime
 	GroupTypeBachelorPartTimeAccelerated
-	GroupTypeBachelor
-	GroupTypeSpecialistPartTime
-	GroupTypeSpecialistPartTimeAccelerated
+	GroupTypeBachelorEvening
+	GroupTypeBachelorEveningAccelerated
 	GroupTypeSpecialist
 	GroupTypeMaster
 	GroupTypeMasterPartTime
+	GroupTypeMasterEvening
 	GroupTypePostgraduate
 )
 
-// StudyForm форма обучения группы
+// StudyForm форма обучения группы. Очно-заочные группы считаются заочными
 func (g GroupType) StudyForm() (StudyForm, error) {
 	switch g {
 	case GroupTypeBachelor, GroupTypeSpecialist, GroupTypeMaster:
 		return StudyFormFullTime, nil
 	case GroupTypeBachelorPartTime, GroupTypeBachelorPartTimeAccelerated,
-		GroupTypeSpecialistPartTime, GroupTypeSpecialistPartTimeAccelerated, GroupTypeMasterPartTime:
+		GroupTypeBachelorEvening, GroupTypeBachelorEveningAccelerated,
+		GroupTypeMasterPartTime, GroupTypeMasterEvening:
 		return StudyFormPartTime, nil
 	case GroupTypePostgraduate:
 		return StudyFormPostgraduate, nil
@@ -36,7 +39,7 @@ func (g GroupType) StudyForm() (StudyForm, error) {
 	}
 }
 
-// StudyForm форма обучения: очная, заочная, аспирантура
+// StudyForm форма обучения: очная, заочная (с очно-заочной), аспирантура
 type StudyForm int
 
 const (
@@ -45,7 +48,7 @@ const (
 	StudyFormPostgraduate
 )
 
-// StudentGroupFields поля студенческой группы `ЭТФ АСУ -21-1б`: факультет и номер
+// StudentGroupFields поля студенческой группы `ЭТФ АСУ-21-1б`: факультет и номер
 type StudentGroupFields struct {
 	facultyID      uuid.UUID
 	sequenceNumber int

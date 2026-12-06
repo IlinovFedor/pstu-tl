@@ -1,0 +1,23 @@
+# PostgreSQL для разработки: task backend:db. Порт из POSTGRES_PORT (.env в корне), данные в volume pgdata.
+# Роли и база создаются скриптами dev/initdb при первом запуске с пустым volume
+name: pstu-tl
+
+services:
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:?POSTGRES_PORT is required}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./dev/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # по TCP: во время initdb временный сервер слушает только сокет, так что healthy - после скриптов
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  pgdata:

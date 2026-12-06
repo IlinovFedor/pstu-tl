@@ -53,12 +53,15 @@ func (s *DisciplineService) DeleteDiscipline(ctx context.Context, id uuid.UUID) 
 	return err
 }
 
-func (s *DisciplineService) RestoreDiscipline(ctx context.Context, id uuid.UUID) error {
-	_, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownDiscipline)
-	return err
+func (s *DisciplineService) RestoreDiscipline(ctx context.Context, id uuid.UUID) (*models.Discipline, error) {
+	data, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownDiscipline)
+	if err != nil {
+		return nil, err
+	}
+	return models.NewDiscipline(id, data), nil
 }
 
 // GetHistory история дисциплины
 func (s *DisciplineService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.DisciplineData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownDiscipline)
 }

@@ -1,4 +1,4 @@
-description: Внутренняя ошибка сервера, `code = codeInternal`
+description: Внутренняя ошибка сервера, `code = internal`
 content:
   application/json:
     schema:

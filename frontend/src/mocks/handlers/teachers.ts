@@ -34,7 +34,7 @@ export const handlers = [
   http.get(`${API}/years/:yearId/teachers`, async ({ params }) => {
     await latency();
     const yearId = params.yearId as string;
-    if (!find(db.years, yearId)) return notFound('codeUnknownYear');
+    if (!find(db.years, yearId)) return notFound('unknownYear');
     const withHours = new Set(
       db.records.filter((r) => r.yearId === yearId && !r.deletedAt).flatMap((r) => r.teachers.map((t) => t.teacherId)),
     );
@@ -56,8 +56,8 @@ export const handlers = [
     await latency();
     const yearId = params.yearId as string;
     const u = find(db.users, params.teacherId as string);
-    if (!find(db.years, yearId)) return notFound('codeUnknownYear');
-    if (!u || !isTeacher(u)) return notFound('codeTeacherNotFound');
+    if (!find(db.years, yearId)) return notFound('unknownYear');
+    if (!u || !isTeacher(u)) return notFound('teacherNotFound');
     const records = visibleRecords(yearId, (r) => r.teachers.some((t) => t.teacherId === u.id)).map(recordResponse);
     return json({ teacher: userResponse(u), calculations: calculations(yearId, u.id), records });
   }),

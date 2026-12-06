@@ -2,6 +2,7 @@
 // десяток операций. В нём есть все статусы: недо- и перераспределение, удалённый преподаватель, удалённая запись
 // с часами, пометки, заочники, аспиранты, доп. нагрузка. Опорные id — SEED в ids.ts.
 import type { LogChange, LogSet, S } from '@/api/types';
+import { groupTypeShort } from '@/lib/labels';
 import type { Db, DbGroup, DbRecord, DbUser, Named } from './db';
 import { KIND, SEED, seedId, uuid7 } from './ids';
 
@@ -82,12 +83,13 @@ const DISCIPLINES = [
   'Методы оптимизации',
   'Научно-исследовательская работа',
   'Технологии программирования', // удалена из справочника, записи остались
+  'Компьютерная графика', // в году только удалённая запись без распределения
 ];
 
 type RecTpl = {
   type: S<'RecordType'>;
   groups: string[];
-  subgroup?: S<'RecordData'>['subgroup'];
+  subgroup?: S<'Subgroup'>;
   students: number;
   hours: number;
   term: S<'Term'>;
@@ -150,12 +152,12 @@ export function seed(): Db {
   }));
 
   const groups: DbGroup[] = [
-    { id: G.asu231, facultyId: FACULTY.etf, specializationId: SPEC.asu, yearOfEnrollment: 2023, sequenceNumber: 1, groupType: 'б', deletedAt: null },
-    { id: G.asu232, facultyId: FACULTY.etf, specializationId: SPEC.asu, yearOfEnrollment: 2023, sequenceNumber: 2, groupType: 'б', deletedAt: null },
-    { id: G.ivt241, facultyId: FACULTY.etf, specializationId: SPEC.ivt, yearOfEnrollment: 2024, sequenceNumber: 1, groupType: 'б', deletedAt: null },
-    { id: G.asu221z, facultyId: FACULTY.etf, specializationId: SPEC.asu, yearOfEnrollment: 2022, sequenceNumber: 1, groupType: 'бз', deletedAt: null },
-    { id: G.pg24, specializationId: SPEC.pg, departmentId: DEP.itas, snr: 'СНР-1', yearOfEnrollment: 2024, groupType: 'асп', deletedAt: null },
-    { id: seedId(KIND.group, 6), facultyId: FACULTY.fpmm, specializationId: SPEC.ris, yearOfEnrollment: 2021, sequenceNumber: 1, groupType: 'м', deletedAt: '2026-09-02T08:00:00Z' },
+    { id: G.asu231, facultyId: FACULTY.etf, specializationId: SPEC.asu, yearOfEnrollment: 2023, sequenceNumber: 1, groupType: 'bachelor', deletedAt: null },
+    { id: G.asu232, facultyId: FACULTY.etf, specializationId: SPEC.asu, yearOfEnrollment: 2023, sequenceNumber: 2, groupType: 'bachelor', deletedAt: null },
+    { id: G.ivt241, facultyId: FACULTY.etf, specializationId: SPEC.ivt, yearOfEnrollment: 2024, sequenceNumber: 1, groupType: 'bachelor', deletedAt: null },
+    { id: G.asu221z, facultyId: FACULTY.etf, specializationId: SPEC.asu, yearOfEnrollment: 2022, sequenceNumber: 1, groupType: 'bachelorPartTime', deletedAt: null },
+    { id: G.pg24, specializationId: SPEC.pg, departmentId: DEP.itas, snr: 'СНР-1', yearOfEnrollment: 2024, groupType: 'postgraduate', deletedAt: null },
+    { id: seedId(KIND.group, 6), facultyId: FACULTY.fpmm, specializationId: SPEC.ris, yearOfEnrollment: 2021, sequenceNumber: 1, groupType: 'master', deletedAt: '2026-09-02T08:00:00Z' },
   ];
 
   const users: DbUser[] = TEACHERS.map(([name, login, role, wage], i) => ({
@@ -275,6 +277,10 @@ export function seed(): Db {
   const net = records.filter((r) => r.disciplineId === seedId(KIND.discipline, 6));
   net[1].teachers = full(6, net[1].hours);
   net[1].deletedAt = '2026-11-02T10:15:00Z';
+  // и удалённая запись без распределения: видна по «Показать удалённые»
+  add(SEED.year, 6, { type: 'practice', groups: [G.asu231], students: 25, hours: 16, term: 2 }, [], { deletedAt: '2026-11-02T10:15:00Z' });
+  // дисциплина, выпавшая из плана: только удалённая запись без распределения
+  add(SEED.year, 21, { type: 'lecture', groups: [G.ivt241], students: 22, hours: 18, term: 1 }, [], { deletedAt: '2026-11-02T10:15:00Z' });
   // пометки
   records.filter((r) => r.disciplineId === seedId(KIND.discipline, 12))[0].flagged = true;
 
@@ -344,7 +350,10 @@ function seedLogSets(db: Db, pick: <X>(xs: X[]) => X): LogSet[] {
   const out: LogSet[] = [];
   let t = Date.UTC(2026, 10, 2, 5, 40);
   const cur = db.records.filter((r) => r.yearId === SEED.year);
-  const author = (id: string) => ({ id, name: db.users.find((u) => u.id === id)!.name });
+  const author = (id: string) => {
+    const u = db.users.find((x) => x.id === id)!;
+    return { id, name: u.name, deletedAt: u.deletedAt };
+  };
   const data = (r: DbRecord): S<'RecordData'> => {
     const { id: _i, yearId: _y, ...d } = structuredClone(r);
     return d;
@@ -353,14 +362,14 @@ function seedLogSets(db: Db, pick: <X>(xs: X[]) => X): LogSet[] {
   const groupName = (id: string) => {
     const g = db.groups.find((x) => x.id === id)!;
     const yy = String(g.yearOfEnrollment % 100).padStart(2, '0');
-    return g.groupType === 'асп'
-      ? `${nm(db.specializations, g.specializationId)} ${nm(db.departments, g.departmentId)} ${g.snr} -${yy}`
-      : `${nm(db.faculties, g.facultyId)} ${nm(db.specializations, g.specializationId)} -${yy}-${g.sequenceNumber}${g.groupType}`;
+    return g.groupType === 'postgraduate'
+      ? `${nm(db.specializations, g.specializationId)} ${nm(db.departments, g.departmentId)} ${g.snr}-${yy}`
+      : `${nm(db.faculties, g.facultyId)} ${nm(db.specializations, g.specializationId)}-${yy}-${g.sequenceNumber}${groupTypeShort[g.groupType]}`;
   };
   const recName = (r: DbRecord) => [nm(db.disciplines, r.disciplineId), ...r.groups.map(groupName)].join(', ');
   const recChange = (r: DbRecord, prev: S<'RecordData'> | null, next = data(r)): LogChange => ({
     entityType: 'record',
-    entity: { id: r.id, name: recName(r) },
+    entity: { id: r.id, name: recName(r), deletedAt: next?.deletedAt ?? null },
     prev,
     new: next,
   });
@@ -373,12 +382,12 @@ function seedLogSets(db: Db, pick: <X>(xs: X[]) => X): LogSet[] {
 
   // справочники, созданные импортом
   push('create', null, [
-    { entityType: 'group', entity: { id: G.pg24, name: '09.06.01 ИТАС СНР-1 -24' }, prev: null, new: structuredClone(db.groups[4]) },
+    { entityType: 'group', entity: { id: G.pg24, name: '09.06.01 ИТАС СНР-1-24', deletedAt: null }, prev: null, new: structuredClone(db.groups[4]) },
   ], seedId(KIND.user, 101));
   // импорт
   const imp = db.imports[0];
   push('import', SEED.year, [
-    { entityType: 'fileImport', entity: { id: imp.id, name: imp.name }, prev: null, new: { name: imp.name, hash: imp.hash, teacherHours: imp.teacherHours, deletedAt: null } },
+    { entityType: 'fileImport', entity: { id: imp.id, name: imp.name, deletedAt: null }, prev: null, new: { name: imp.name, hash: imp.hash, teacherHours: imp.teacherHours, deletedAt: null } },
     ...cur.slice(0, 12).map((r) => recChange(r, null, { ...data(r), teachers: [], flagged: false })),
   ], seedId(KIND.user, 101));
   // массовое назначение
@@ -394,11 +403,11 @@ function seedLogSets(db: Db, pick: <X>(xs: X[]) => X): LogSet[] {
   push('revert', SEED.year, assigned.slice(0, 2).map((r) => recChange(r, { ...data(r), teachers: [] }, data(r))), SEED.dispatcher, wrong.id);
   // справочник: переименование дисциплины
   const d = db.disciplines[10];
-  push('update', null, [{ entityType: 'discipline', entity: { id: d.id, name: d.name }, prev: { name: 'Web-программирование', deletedAt: null }, new: { name: d.name, deletedAt: null } }]);
+  push('update', null, [{ entityType: 'discipline', entity: { id: d.id, name: d.name, deletedAt: null }, prev: { name: 'Web-программирование', deletedAt: null }, new: { name: d.name, deletedAt: null } }]);
   // изменение пользователя
   const u = db.users[7];
   const { password: _p, hasPassword: _h, id: _id, ...ud } = u;
-  push('update', null, [{ entityType: 'user', entity: { id: u.id, name: u.name }, prev: { ...ud, role: 'seniorLecturer' }, new: ud }]);
+  push('update', null, [{ entityType: 'user', entity: { id: u.id, name: u.name, deletedAt: ud.deletedAt }, prev: { ...ud, role: 'seniorLecturer' }, new: ud }]);
   void batch;
   return out;
 }

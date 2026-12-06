@@ -51,7 +51,7 @@ export function TeachersPage() {
     ? [
         { id: 'tier1', label: 'Итого: ассист. и ст. преп.', calc: data.summaryTier1 },
         { id: 'tier2', label: 'Итого: доценты', calc: data.summaryTier2 },
-        { id: 'tier3', label: 'Итого: проф. и зав. каф.', calc: data.summaryTier3 },
+        { id: 'tier3', label: 'Итого: проф., зав. каф. и деканы', calc: data.summaryTier3 },
         { id: 'overall', label: 'Всего', title: 'Все строки ведомости, включая удалённых преподавателей', calc: data.summaryOverall },
         {
           id: 'incomplete',

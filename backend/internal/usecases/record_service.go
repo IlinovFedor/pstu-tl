@@ -30,15 +30,15 @@ type RecordBatch struct {
 // не преподаватель (роль не должность), - models.ErrTeacherNotFound
 type RecordService struct {
 	transactor  Transactor
-	yearRepo    YearRepository
 	recordsRepo RecordsRepository
 	userRepo    UserRepository
 }
 
-func NewRecordService(transactor Transactor, yearRepo YearRepository, recordsRepo RecordsRepository, userRepo UserRepository) *RecordService {
-	return &RecordService{transactor: transactor, yearRepo: yearRepo, recordsRepo: recordsRepo, userRepo: userRepo}
+func NewRecordService(transactor Transactor, recordsRepo RecordsRepository, userRepo UserRepository) *RecordService {
+	return &RecordService{transactor: transactor, recordsRepo: recordsRepo, userRepo: userRepo}
 }
 
+// GetRecords записи года; года нет - models.ErrUnknownYear
 func (s *RecordService) GetRecords(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.Record, error) {
 	return s.recordsRepo.GetRecordsByYear(ctx, yearID, showDeleted)
 }
@@ -49,7 +49,7 @@ func (s *RecordService) GetRecord(ctx context.Context, id uuid.UUID) (*models.Re
 
 // GetHistory история одной записи
 func (s *RecordService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.RecordData], error) {
-	return s.recordsRepo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.recordsRepo, id, models.ErrUnknownRecord)
 }
 
 // ensureTeachersExist проверяет, что пользователи есть и они преподаватели (удалённые тоже подходят)
@@ -73,10 +73,22 @@ func (s *RecordService) ensureTeachersExist(ctx context.Context, ids []uuid.UUID
 	return nil
 }
 
-// ensureRecordTeachersExist проверяет преподавателей назначений записи
-func (s *RecordService) ensureRecordTeachersExist(ctx context.Context, data models.RecordData) error {
+// checkRecord проверяет преподавателей назначений (models.ErrTeacherNotFound): роль внешним ключом не
+// выразить. Один преподаватель дважды с тем же isExtra - models.ErrBadRequest. Год, дисциплину, группы
+// и аудиторию проверяют внешние ключи (models.ErrUnknown* из репозитория; удалённые допустимы)
+func (s *RecordService) checkRecord(ctx context.Context, data models.RecordData) error {
+	type key struct {
+		teacherID uuid.UUID
+		isExtra   bool
+	}
+	seen := map[key]bool{}
 	var ids []uuid.UUID
 	for _, t := range data.Teachers() {
+		k := key{t.TeacherID(), t.IsExtra()}
+		if seen[k] {
+			return fmt.Errorf("%w: teacher %v is assigned twice with isExtra=%v", models.ErrBadRequest, t.TeacherID(), t.IsExtra())
+		}
+		seen[k] = true
 		ids = append(ids, t.TeacherID())
 	}
 	return s.ensureTeachersExist(ctx, ids)
@@ -84,10 +96,7 @@ func (s *RecordService) ensureRecordTeachersExist(ctx context.Context, data mode
 
 // CreateRecord создаёт запись в году; deletedAt данных игнорируется
 func (s *RecordService) CreateRecord(ctx context.Context, yearID uuid.UUID, data models.RecordData) (*models.Record, error) {
-	if _, err := s.yearRepo.GetYear(ctx, yearID); err != nil {
-		return nil, err
-	}
-	if err := s.ensureRecordTeachersExist(ctx, data); err != nil {
+	if err := s.checkRecord(ctx, data); err != nil {
 		return nil, err
 	}
 	data.SetDeletedAt(nil)
@@ -108,7 +117,7 @@ func (s *RecordService) UpdateRecord(ctx context.Context, id uuid.UUID, data mod
 	if err != nil {
 		return nil, err
 	}
-	if err := s.ensureRecordTeachersExist(ctx, data); err != nil {
+	if err := s.checkRecord(ctx, data); err != nil {
 		return nil, err
 	}
 	yearID := record.YearID()

@@ -1,6 +1,7 @@
 // Хранилище мока в памяти и производные поля по формулам из описаний схемы.
 // Мок нужен для глаз: правдоподобно, но не эталон бизнес-логики.
 import type { LogChange, LogEntry, LogSet, LogSetKind, RecordResponse, S, UserResponse } from '@/api/types';
+import { groupTypeShort, studyFormOf } from '@/lib/labels';
 import { newId } from './ids';
 import { seed } from './seed';
 
@@ -44,17 +45,17 @@ export function nameOf(list: Named[], id: string): string {
 }
 
 export function ref(list: Named[], id: string): S<'EntityRef'> {
-  return { id, name: nameOf(list, id) };
+  return { id, name: nameOf(list, id), deletedAt: find(list, id)?.deletedAt ?? null };
 }
 
 // ---------- группы ----------
 
 export function groupDisplayName(g: S<'GroupData'>): string {
   const yy = String(g.yearOfEnrollment % 100).padStart(2, '0');
-  if (g.groupType === 'асп') {
-    return `${nameOf(db.specializations, g.specializationId)} ${nameOf(db.departments, g.departmentId)} ${g.snr} -${yy}`;
+  if (g.groupType === 'postgraduate') {
+    return `${nameOf(db.specializations, g.specializationId)} ${nameOf(db.departments, g.departmentId)} ${g.snr}-${yy}`;
   }
-  return `${nameOf(db.faculties, g.facultyId)} ${nameOf(db.specializations, g.specializationId)} -${yy}-${g.sequenceNumber}${g.groupType}`;
+  return `${nameOf(db.faculties, g.facultyId)} ${nameOf(db.specializations, g.specializationId)}-${yy}-${g.sequenceNumber}${groupTypeShort[g.groupType]}`;
 }
 
 export function groupResponse(g: DbGroup): S<'GroupResponse'> {
@@ -63,8 +64,7 @@ export function groupResponse(g: DbGroup): S<'GroupResponse'> {
 
 export function studyFormOfGroup(groupId: string): S<'StudyForm'> {
   const t = find(db.groups, groupId)?.groupType;
-  if (t === 'асп') return 'postgraduate';
-  return t === 'б' || t === 'с' || t === 'м' ? 'fullTime' : 'partTime';
+  return t ? studyFormOf(t) : 'partTime';
 }
 
 // ---------- пользователи ----------
@@ -78,7 +78,8 @@ export function userResponse(u: DbUser): UserResponse {
 }
 
 export function userRef(id: string): S<'EntityRef'> {
-  return { id, name: find(db.users, id)?.name ?? '?' };
+  const u = find(db.users, id);
+  return { id, name: u?.name ?? '?', deletedAt: u?.deletedAt ?? null };
 }
 
 // ---------- записи ----------
@@ -96,11 +97,18 @@ export function recordName(r: DbRecord): string {
 export function recordResponse(r: DbRecord): RecordResponse {
   const year = find(db.years, r.yearId)!;
   const distributedHours = r.teachers.reduce((s, t) => s + t.hours, 0);
+  const cl = r.classroomId ? find(db.classrooms, r.classroomId) : undefined;
+  // порядок и правила - как в описании RecordIssue: ссылки на удалённое проверяются только у живой записи
   const issues: S<'RecordIssue'>[] = [];
   if (distributedHours > r.hours) issues.push('overDistributed');
-  if (r.teachers.some((t) => find(db.users, t.teacherId)?.deletedAt)) issues.push('deletedTeacher');
-  if (r.deletedAt && r.teachers.length > 0) issues.push('deletedRecordWithDistribution');
-  const cl = r.classroomId ? find(db.classrooms, r.classroomId) : undefined;
+  if (r.deletedAt) {
+    if (r.teachers.length > 0) issues.push('deletedRecordWithDistribution');
+  } else {
+    if (find(db.disciplines, r.disciplineId)?.deletedAt) issues.push('deletedDiscipline');
+    if (r.groups.some((id) => find(db.groups, id)?.deletedAt)) issues.push('deletedGroup');
+    if (cl?.deletedAt) issues.push('deletedClassroom');
+    if (r.teachers.some((t) => find(db.users, t.teacherId)?.deletedAt)) issues.push('deletedTeacher');
+  }
   return {
     id: r.id,
     yearId: r.yearId,
@@ -108,14 +116,14 @@ export function recordResponse(r: DbRecord): RecordResponse {
     discipline: ref(db.disciplines, r.disciplineId),
     groups: r.groups.map((id) => {
       const grp = find(db.groups, id)!;
-      return { group: { id, name: groupDisplayName(grp) }, course: year.name - grp.yearOfEnrollment + 1 };
+      return { group: { id, name: groupDisplayName(grp), deletedAt: grp.deletedAt }, course: year.name - grp.yearOfEnrollment + 1 };
     }),
     subgroup: r.subgroup,
     students: r.students,
     recordType: r.recordType,
     hours: r.hours,
     stream: r.stream,
-    classroom: cl ? { id: cl.id, name: cl.name } : null,
+    classroom: cl ? { id: cl.id, name: cl.name, deletedAt: cl.deletedAt } : null,
     requirements: [...r.requirements],
     comment: r.comment,
     beforeWeek1: r.beforeWeek1,
@@ -131,9 +139,9 @@ export function recordResponse(r: DbRecord): RecordResponse {
   };
 }
 
-/** Записи дисциплины года так, как их отдаёт GetRecordsByYearAndDiscipline: живые и удалённые с распределением */
-export function visibleRecords(yearId: string, pred: (r: DbRecord) => boolean): DbRecord[] {
-  return db.records.filter((r) => r.yearId === yearId && pred(r) && (!r.deletedAt || r.teachers.length > 0));
+/** Записи года в выборках: живые и удалённые с распределением; с showDeleted — все */
+export function visibleRecords(yearId: string, pred: (r: DbRecord) => boolean, showDeleted = false): DbRecord[] {
+  return db.records.filter((r) => r.yearId === yearId && pred(r) && (showDeleted || !r.deletedAt || r.teachers.length > 0));
 }
 
 // ---------- калькуляции ----------
@@ -155,11 +163,11 @@ function emptyCalc(): S<'Calculations'> {
   };
 }
 
-/** Ставочная группа по должности: 1 — ассистенты и ст. преп., 2 — доценты, 3 — профессора и зав. каф. */
+/** Ставочная группа по должности: 1 — ассистенты и ст. преп., 2 — доценты, 3 — профессора, зав. каф. и деканы */
 export function tierOf(role: S<'UserRole'>): 1 | 2 | 3 | null {
   if (role === 'assistant' || role === 'seniorLecturer') return 1;
   if (role === 'associateProfessor') return 2;
-  if (role === 'professor' || role === 'departmentHead') return 3;
+  if (role === 'professor' || role === 'departmentHead' || role === 'dean') return 3;
   return null;
 }
 
@@ -216,13 +224,15 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 // ---------- журнал ----------
 
 /** Изменение одной сущности для LogSet */
+/** Изменение журнала; deletedAt ссылки - состояние после изменения (next) */
 export function change<T extends LogChange['entityType']>(
   entityType: T,
-  entity: S<'EntityRef'>,
+  entity: { id: string; name: string },
   prev: unknown,
   next: unknown,
 ): LogChange {
-  return { entityType, entity, prev: clone(prev), new: clone(next) } as LogChange;
+  const deletedAt = (next as { deletedAt?: string | null } | null)?.deletedAt ?? null;
+  return { entityType, entity: { ...entity, deletedAt }, prev: clone(prev), new: clone(next) } as LogChange;
 }
 
 /** Добавляет операцию в ленту от имени текущего пользователя */

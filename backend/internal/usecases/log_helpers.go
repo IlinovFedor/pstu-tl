@@ -21,6 +21,20 @@ func inLogSet(ctx context.Context, tx Transactor, kind models.LogSetKind, yearID
 	return tx.WithLogSet(ctx, models.NewLogSet(uuid.NewV7(), uuid.Nil(), kind, yearID, nil), fn)
 }
 
+// entityHistory история сущности id по порядку LogSet; сущности нет - notFound (удалённая есть).
+// Создание сущности пишет лог, поэтому пустая история значит, что сущности нет. Исключение -
+// системный пользователь из миграции, у него истории нет: 404 на неё допустим, он скрыт из списков
+func entityHistory[D any](ctx context.Context, store LogStore[D], id uuid.UUID, notFound error) ([]models.LogEntry[D], error) {
+	logs, err := store.GetEntityLogs(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if len(logs) == 0 {
+		return nil, fmt.Errorf("%w: %v", notFound, id)
+	}
+	return logs, nil
+}
+
 // changeState меняет одну сущность в отдельном LogSet и возвращает её новое состояние.
 // notFound возвращается, если сущности нет
 func changeState[D any](ctx context.Context, tx Transactor, store LogStore[D],

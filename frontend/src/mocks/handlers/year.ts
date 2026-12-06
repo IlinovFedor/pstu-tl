@@ -18,8 +18,8 @@ const logYear = (kind: S<'LogSetKind'>, y: Year, prev: S<'YearData'> | null) =>
 
 function toggle(id: string, deleted: boolean) {
   const y = find(db.years, id);
-  if (!y) return notFound('codeUnknownYear');
-  if (!!y.deletedAt === deleted) return apiError(400, 'codeBadRequest');
+  if (!y) return notFound('unknownYear');
+  if (!!y.deletedAt === deleted) return apiError(400, 'badRequest');
   const prev = yearData(y);
   y.deletedAt = deleted ? nowIso() : null;
   logYear(deleted ? 'delete' : 'restore', y, prev);
@@ -63,7 +63,7 @@ export const handlers = [
   http.put(`${API}/years/:yearId`, async ({ params, request }) => {
     await latency();
     const y = find(db.years, params.yearId as string);
-    if (!y) return notFound('codeUnknownYear');
+    if (!y) return notFound('unknownYear');
     const prev = yearData(y);
     Object.assign(y, (await request.json()) as S<'YearUpdateRequest'>);
     logYear('update', y, prev);
@@ -87,7 +87,7 @@ export const handlers = [
     const yearId = params.yearId as string;
     const q = new URL(request.url).searchParams;
     const source = q.get('sourceYearId') ?? '';
-    if (!find(db.years, yearId) || !find(db.years, source)) return notFound('codeUnknownYear');
+    if (!find(db.years, yearId) || !find(db.years, source)) return notFound('unknownYear');
     const only = q.getAll('teacherIds');
     const from = new Map(alive(source).map((r) => [matchKey(r), r]));
     return apply('autofill', yearId, (r) => {
@@ -100,7 +100,7 @@ export const handlers = [
   http.post(`${API}/years/:yearId/autoremove`, async ({ params, request }) => {
     await latency();
     const yearId = params.yearId as string;
-    if (!find(db.years, yearId)) return notFound('codeUnknownYear');
+    if (!find(db.years, yearId)) return notFound('unknownYear');
     const ids = new URL(request.url).searchParams.getAll('teacherIds');
     return apply('autoremove', yearId, (r) => r.teachers.filter((t) => !ids.includes(t.teacherId)));
   }),
@@ -109,7 +109,7 @@ export const handlers = [
     await latency();
     const cur = find(db.years, params.yearId as string);
     const target = find(db.years, new URL(request.url).searchParams.get('targetYearId') ?? '');
-    if (!cur || !target) return notFound('codeUnknownYear');
+    if (!cur || !target) return notFound('unknownYear');
     const a = alive(cur.id);
     const b = alive(target.id);
     const keys = new Set([...a, ...b].map((r) => `${r.disciplineId}|${r.term}`));
@@ -137,7 +137,7 @@ export const handlers = [
     const q = new URL(request.url).searchParams;
     const cur = find(db.years, params.yearId as string);
     const target = find(db.years, q.get('targetYearId') ?? '');
-    if (!cur || !target) return notFound('codeUnknownYear');
+    if (!cur || !target) return notFound('unknownYear');
     const disciplineId = q.get('disciplineId') ?? '';
     const of = (yearId: string) => alive(yearId).filter((r) => r.disciplineId === disciplineId).map(recordResponse);
     return json({

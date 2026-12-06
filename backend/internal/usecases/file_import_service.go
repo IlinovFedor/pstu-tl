@@ -410,10 +410,12 @@ func (f *FileImportService) applyImportPlan(ctx context.Context, plan importPlan
 	return nil
 }
 
+// GetFiles файлы года; года нет - models.ErrUnknownYear
 func (f *FileImportService) GetFiles(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.FileImport, error) {
 	return f.repos.Files.GetFileImportsByYear(ctx, yearID, showDeleted)
 }
 
+// GetFile файл импорта; нет - models.ErrFileNotFound
 func (f *FileImportService) GetFile(ctx context.Context, id uuid.UUID) (*models.FileImport, error) {
 	return f.repos.Files.GetFileImport(ctx, id)
 }
@@ -431,20 +433,7 @@ func (f *FileImportService) GetFileData(ctx context.Context, id uuid.UUID) ([]by
 	return data, fileImport.Name(), nil
 }
 
-// DeleteFile удаляет файл вместе с его изменениями записей: откатывает LogSet импорта. Созданные импортом
-// записи помечаются удалёнными со своим распределением, сведённые возвращаются к состоянию до импорта.
-// Справочники остаются
-func (f *FileImportService) DeleteFile(ctx context.Context, id uuid.UUID) (*models.LogSet, error) {
-	return f.logSets.DeleteFile(ctx, id)
-}
-
-// RestoreFile восстанавливает файл: откатывает LogSet его последнего удаления. В году уже есть другая
-// живая шахматка - models.ErrLiveFileExists
-func (f *FileImportService) RestoreFile(ctx context.Context, id uuid.UUID) (*models.LogSet, error) {
-	return f.logSets.RestoreFile(ctx, id)
-}
-
-// GetHistory история файла: импорт, удаления и восстановления
+// GetHistory история файла: импорт, удаления и восстановления; нет файла - models.ErrFileNotFound
 func (f *FileImportService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.FileImportData], error) {
-	return f.repos.Files.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, f.repos.Files, id, models.ErrFileNotFound)
 }

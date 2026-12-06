@@ -11,12 +11,14 @@
 | Каталог | Что внутри |
 |---|---|
 | `openapi/` | Контракт HTTP API (OpenAPI 3). Единственный источник API для фронтенда, описания полей задают бизнес-правила. |
-| `backend/` | Go: модели и их валидация (`internal/models`), сервисы (`internal/usecases`), доступ к PostgreSQL на sqlc (`internal/repository`), разбор шахматки (`internal/chess`), хранение байтов файлов (`internal/storage`). |
+| `backend/` | Go: модели и их валидация (`internal/models`), сервисы (`internal/usecases`), доступ к PostgreSQL на sqlc (`internal/repository`), HTTP API на ogen (`internal/transport/http`), разбор шахматки (`internal/chess`), хранение байтов файлов (`internal/storage`), запуск сервера (`cmd/server`). |
 | `backend/migrations/` | Схема БД: SQL-миграции goose, встраиваются в бинарник. |
 | `frontend/` | React + TypeScript: TanStack Router/Query/Table, react-aria-components, Tailwind. Типы API генерируются из `openapi/`. Режим моков (MSW) работает без бэкенда. |
 
-HTTP-слой бэкенда ещё не написан: `cmd/server` — заглушка, фронтенд работает на моках. Разбор РНК
-(`internal/rnk`, читает `.xls` через `internal/xls`) выключен build-тегом и к сервисам не подключён.
+Ручки без сервисов (вход, экспорт, отчёты, автоматизации, сравнение годов) отвечают 501
+`notImplemented`. Вход не сделан: сервер требует куку `session`,
+но не проверяет её, операции пишутся на системного пользователя. Разбор РНК (`internal/rnk`, читает
+`.xls` через `internal/xls`) выключен build-тегом и к сервисам не подключён.
 
 ## Глоссарий
 
@@ -146,21 +148,42 @@ COMMIT; файлы без строки в БД удаляются при зап�
 Нужны Go (версия из `backend/go.mod`), Node.js с pnpm, [go-task](https://taskfile.dev) и Docker
 (интеграционные тесты поднимают `postgres:19` через testcontainers).
 
-Сгенерированный код в git не хранится: запросы sqlc, типы API фронтенда, дерево маршрутов и service
-worker моков создаёт `task gen`. Задачи сборки, тестов и линтеров запускают генерацию сами.
+Сгенерированный код в git не хранится: запросы sqlc, HTTP-сервер ogen, типы API фронтенда, дерево
+маршрутов и service worker моков создаёт `task gen`. Задачи сборки, тестов и линтеров запускают генерацию сами.
 
 ```sh
 task gen                  # весь кодген
 task build                # сборка бэкенда и фронтенда
 task test                 # тесты бэкенда
 task lint                 # gofmt, go vet, tsc, eslint
+task backend:dev          # PostgreSQL в Docker + бэкенд с миграциями
+task frontend:dev         # фронтенд с прокси /api/v1 на бэкенд
 task frontend:dev:mock    # фронтенд на моках, без бэкенда
-task frontend:dev         # фронтенд с прокси /api/v1 на localhost:9774
+task backend:db:down      # остановить PostgreSQL разработки (данные остаются)
+task backend:db:reset     # удалить PostgreSQL разработки вместе с данными
 task --list               # все задачи
 ```
 
-sqlc закреплён в `backend/tools.mod` и запускается как `go tool -modfile=tools.mod sqlc`.
+Для локального запуска достаточно `task backend:dev` и `task frontend:dev` в соседнем терминале (или
+`task dev` в `backend/` и `frontend/`: `.env` из корня подхватывается и так).
+База стартует пустой (только системный пользователь): данные заводятся через UI или импортом шахматки.
 
-В git из корня попадают только `backend/`, `frontend/`, `openapi/`, `README.md` и `Taskfile.yml`
+sqlc и ogen закреплены в `backend/tools.mod` и запускаются как `go tool -modfile=tools.mod <tool>`.
+
+Настройки разработки лежат в `.env` в корне (в git, пароли там только для локальной базы), локальные
+переопределения — в `.env.local` (не в git). Их загружает `Taskfile.yml`, порт бэкенда берёт и прокси
+фронтенда. Сервер (`cmd/server`) читает переменные окружения, значений по умолчанию у него нет:
+
+| Переменная | Что задаёт |
+|---|---|
+| `HTTP_PORT` | Порт сервера, обязательно (в `.env` — 9775). API отвечает под `/api/v1`. |
+| `DATABASE_DSN` | Подключение к PostgreSQL ролью `service`, обязательно. |
+| `MIGRATOR_DSN` | Подключение ролью `migrator`; если задано, при запуске катятся миграции. |
+| `STORAGE_DIR` | Каталог байтов загруженных файлов, обязательно. |
+
+PostgreSQL разработки описан в `backend/compose.yml` (порт `POSTGRES_PORT`); роли `migrator`, `service` и
+базу `pstu` создаёт `backend/dev/initdb` при первом запуске. Вне Docker их надо создать так же заранее.
+
+В git из корня попадают только `backend/`, `frontend/`, `openapi/`, `.env`, `README.md` и `Taskfile.yml`
 (см. `.gitignore`). Документы заказчика, выгрузки и заметки можно держать в корне — они останутся
 локальными.

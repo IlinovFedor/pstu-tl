@@ -331,10 +331,8 @@ func TestRecordsByYear(t *testing.T) {
 	}
 	sameRecord(t, "deleted by year", got[2].Data(), gone.Data())
 
-	got, err = repo.GetRecordsByYear(t.Context(), uuid.NewV7(), true)
-	if err != nil || len(got) != 0 {
-		t.Fatalf("unknown year = %v, %v", got, err)
-	}
+	_, err = repo.GetRecordsByYear(t.Context(), uuid.NewV7(), true)
+	wantErr(t, err, models.ErrUnknownYear)
 }
 
 func TestRecordUsersWithHours(t *testing.T) {

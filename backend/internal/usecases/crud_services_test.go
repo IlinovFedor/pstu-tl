@@ -17,12 +17,16 @@ type testEnv struct {
 	logSets *LogSetService
 }
 
+// testDisciplineID дисциплина записей testRecordData, есть в каждом testEnv
+var testDisciplineID = uuid.NewV7()
+
 func newTestEnv() *testEnv {
 	f := newFakes()
+	f.disciplines.rows[testDisciplineID] = models.NewDisciplineData("Математика", nil)
 	return &testEnv{
 		f:       f,
 		yearID:  f.years.seed(2023),
-		records: NewRecordService(f.tx, f.years, f.records, f.users),
+		records: NewRecordService(f.tx, f.records, f.users),
 		logSets: f.logSetService(),
 	}
 }
@@ -36,7 +40,7 @@ func must(t *testing.T, err error) {
 
 // testRecordData лекционная запись для тестов; hours задаёт её часы, по ним тесты различают состояния
 func testRecordData(hours int) models.RecordData {
-	return models.NewRecordData(models.TermFirst, uuid.NewV7(), nil, models.SubgroupTypeBoth, 10, models.RecordTypeLecture, hours, nil)
+	return models.NewRecordData(models.TermFirst, testDisciplineID, nil, models.SubgroupTypeBoth, 10, models.RecordTypeLecture, hours, nil)
 }
 
 // lectureHours часы записи: метка состояния в тестах
@@ -65,6 +69,27 @@ func (e *testEnv) hours(t *testing.T, id uuid.UUID) int {
 	r, err := e.records.GetRecord(context.Background(), id)
 	must(t, err)
 	return lectureHours(r.Data())
+}
+
+func TestRecord_CheckRefs(t *testing.T) {
+	ctx := context.Background()
+	e := newTestEnv()
+	teacher := e.f.users.seedTeacher()
+	twice := testRecordData(10)
+	twice.SetTeachers([]models.TeacherHours{models.NewTeacherHours(teacher, 5, false), models.NewTeacherHours(teacher, 5, false)})
+	extra := testRecordData(10)
+	extra.SetTeachers([]models.TeacherHours{models.NewTeacherHours(teacher, 5, false), models.NewTeacherHours(teacher, 5, true)})
+	for name, tt := range map[string]struct {
+		data models.RecordData
+		want error
+	}{
+		"teacher twice":      {twice, models.ErrBadRequest},
+		"teacher with extra": {extra, nil},
+	} {
+		if _, err := e.records.CreateRecord(ctx, e.yearID, tt.data); !errors.Is(err, tt.want) {
+			t.Errorf("%s: %v, want %v", name, err, tt.want)
+		}
+	}
 }
 
 func TestRecord_OneLogSetPerCall(t *testing.T) {
@@ -106,9 +131,6 @@ func TestRecord_OneLogSetPerCall(t *testing.T) {
 	}
 	if prev, _ := h[1].Prev(); lectureHours(prev) != 10 || lectureHours(h[1].New()) != 20 {
 		t.Fatal("update log must keep prev and new")
-	}
-	if _, err := e.records.CreateRecord(ctx, uuid.NewV7(), testRecordData(1)); !errors.Is(err, models.ErrUnknownYear) {
-		t.Fatalf("unknown year: %v", err)
 	}
 }
 
@@ -351,16 +373,10 @@ func TestCatalogs_LogSetsWithoutYear(t *testing.T) {
 	e := newTestEnv()
 	us := e.users()
 	dep := e.f.departments.seed()
-	if _, err := us.CreateUser(ctx, teacherData("", "Иванов", uuid.NewV7(), models.WageFull), ""); !errors.Is(err, models.ErrUnknownDepartment) {
-		t.Fatalf("create with unknown department: %v", err)
-	}
 	teacher, err := us.CreateUser(ctx, teacherData("", " Иванов  И. ", dep, models.WageFull), "")
 	must(t, err)
 	if teacher.Name() != "Иванов И." || teacher.Login() != "ivanov.i" || teacher.HasPassword() {
 		t.Fatalf("created teacher: %q %q", teacher.Name(), teacher.Login())
-	}
-	if _, err := us.UpdateUser(ctx, teacher.ID(), teacherData("ivanov.i", "петров", uuid.NewV7(), models.WageHalf)); !errors.Is(err, models.ErrUnknownDepartment) {
-		t.Fatalf("update with unknown department: %v", err)
 	}
 	_, err = us.UpdateUser(ctx, teacher.ID(), teacherData("ivanov.i", "петров", dep, models.WageHalf))
 	must(t, err)
@@ -412,13 +428,16 @@ func TestDepartmentAndGroupServices(t *testing.T) {
 	if list, _ := ds.GetDepartments(ctx, false); len(list) != 0 {
 		t.Fatal("deleted department must be hidden")
 	}
-	must(t, ds.RestoreDepartment(ctx, d.ID()))
+	_, err = ds.RestoreDepartment(ctx, d.ID())
+	must(t, err)
 	if list, _ := ds.GetDepartments(ctx, false); len(list) != 1 {
 		t.Fatal("restored department must be listed")
 	}
 
 	gs := NewGroupService(e.f.tx, e.f.groups)
-	g, err := gs.CreatePostgraduateGroup(ctx, uuid.NewV7(), d.ID(), "снр", 2021)
+	spec := uuid.NewV7()
+	e.f.specializations.rows[spec] = models.NewSpecializationData("ИИС", nil)
+	g, err := gs.CreatePostgraduateGroup(ctx, spec, d.ID(), "снр", 2021)
 	must(t, err)
 	g2, err := gs.UpdatePostgraduateGroup(ctx, g.ID(), g.SpecializationID(), d.ID(), "снр2", 2022)
 	must(t, err)
@@ -449,19 +468,13 @@ func TestBuildingAndClassroomServices(t *testing.T) {
 	b2, err := bs.CreateBuilding(ctx, "Второй")
 	must(t, err)
 
-	cs := NewClassroomService(e.f.tx, e.f.classrooms, e.f.buildings)
-	if _, err := cs.CreateClassroom(ctx, "101", uuid.NewV7()); !errors.Is(err, models.ErrUnknownBuilding) {
-		t.Fatalf("classroom in unknown building: %v", err)
-	}
+	cs := NewClassroomService(e.f.tx, e.f.classrooms)
 	c, err := cs.CreateClassroom(ctx, "101", b.ID())
 	must(t, err)
 	c2, err := cs.UpdateClassroom(ctx, c.ID(), "102", b2.ID())
 	must(t, err)
 	if c2.Name() != "102" || c2.BuildingID() != b2.ID() {
 		t.Fatal("classroom update failed")
-	}
-	if _, err := cs.UpdateClassroom(ctx, c.ID(), "103", uuid.NewV7()); !errors.Is(err, models.ErrUnknownBuilding) {
-		t.Fatalf("move classroom to unknown building: %v", err)
 	}
 	if _, err := cs.UpdateClassroom(ctx, uuid.NewV7(), "103", b.ID()); !errors.Is(err, models.ErrUnknownClassroom) {
 		t.Fatalf("update unknown classroom: %v", err)
@@ -471,7 +484,8 @@ func TestBuildingAndClassroomServices(t *testing.T) {
 	if list, _ := cs.GetClassrooms(ctx, false); len(list) != 0 {
 		t.Fatal("deleted classroom must be hidden")
 	}
-	must(t, cs.RestoreClassroom(ctx, c.ID()))
+	_, err = cs.RestoreClassroom(ctx, c.ID())
+	must(t, err)
 	if list, _ := cs.GetClassrooms(ctx, false); len(list) != 1 {
 		t.Fatal("restored classroom must be listed")
 	}

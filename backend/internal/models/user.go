@@ -43,6 +43,11 @@ func (r UserRole) IsAdminOrDispatcher() bool {
 	return r == UserRoleAdmin || r == UserRoleDispatcher
 }
 
+// IsService служебная роль (admin, system): такие пользователи не показываются в списке пользователей
+func (r UserRole) IsService() bool {
+	return r == UserRoleAdmin || r == UserRoleSystem
+}
+
 // hasNoDepartment роль без кафедры
 func (r UserRole) hasNoDepartment() bool {
 	return r == UserRoleAdmin || r == UserRoleSystem

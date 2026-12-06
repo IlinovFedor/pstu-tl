@@ -3,6 +3,7 @@ package usecases
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"slices"
 	"uuid"
@@ -27,28 +28,48 @@ type IssuedPassword struct {
 // не меняет никак - models.ErrBadRequest, см. checkNotSystem. Несуществующая кафедра - models.ErrUnknownDepartment;
 // удалённая кафедра подходит
 type UserService struct {
-	transactor     Transactor
-	repo           UserRepository
-	departmentRepo DepartmentRepository
-	recordsRepo    RecordsRepository
-	hasher         PasswordHasher
+	transactor  Transactor
+	repo        UserRepository
+	recordsRepo RecordsRepository
+	hasher      PasswordHasher
 }
 
-func NewUserService(transactor Transactor, repo UserRepository, departmentRepo DepartmentRepository, recordsRepo RecordsRepository, hasher PasswordHasher) *UserService {
-	return &UserService{transactor: transactor, repo: repo, departmentRepo: departmentRepo, recordsRepo: recordsRepo, hasher: hasher}
+func NewUserService(transactor Transactor, repo UserRepository, recordsRepo RecordsRepository, hasher PasswordHasher) *UserService {
+	return &UserService{transactor: transactor, repo: repo, recordsRepo: recordsRepo, hasher: hasher}
 }
 
+// GetUsers пользователи по фильтру; служебные (admin, system) только с filter.WithService
 func (s *UserService) GetUsers(ctx context.Context, filter UserFilter) ([]models.User, error) {
-	return s.repo.GetUsers(ctx, filter)
+	users, err := s.repo.GetUsers(ctx, filter)
+	if err != nil || filter.WithService {
+		return users, err
+	}
+	return slices.DeleteFunc(users, func(u models.User) bool { return u.Role().IsService() }), nil
 }
 
 func (s *UserService) GetUser(ctx context.Context, id uuid.UUID) (*models.User, error) {
 	return s.repo.GetUser(ctx, id)
 }
 
+// GetTeacher пользователь id, если он преподаватель (удалённый тоже). Нет такого пользователя или он
+// не преподаватель - models.ErrTeacherNotFound
+func (s *UserService) GetTeacher(ctx context.Context, id uuid.UUID) (*models.User, error) {
+	user, err := s.repo.GetUser(ctx, id)
+	if errors.Is(err, models.ErrUnknownUser) {
+		return nil, fmt.Errorf("%w: %v", models.ErrTeacherNotFound, id)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !user.Role().IsTeacher() {
+		return nil, fmt.Errorf("%w: %v", models.ErrTeacherNotFound, id)
+	}
+	return user, nil
+}
+
 // GetHistory история пользователя; смена пароля видна как LogSet password_change без изменений
 func (s *UserService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.UserData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownUser)
 }
 
 // CreateUser создаёт пользователя. Пустой login генерируется из имени (models.LoginBase, первый свободный);
@@ -135,12 +156,20 @@ func (s *UserService) DeleteUser(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-func (s *UserService) RestoreUser(ctx context.Context, id uuid.UUID) error {
+func (s *UserService) RestoreUser(ctx context.Context, id uuid.UUID) (*models.User, error) {
 	if err := checkNotSystem(id); err != nil {
-		return err
+		return nil, err
 	}
-	_, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownUser)
-	return err
+	data, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownUser)
+	if err != nil {
+		return nil, err
+	}
+	user, err := s.repo.GetUser(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	user.SetData(data)
+	return user, nil
 }
 
 // ChangePassword ставит пароль пользователю в LogSet password_change без видимых изменений (хеша в логе нет).
@@ -237,17 +266,9 @@ func (s *UserService) setPasswordHashes(ctx context.Context, hashes map[uuid.UUI
 	return err
 }
 
-// validate данные пользователя и существование кафедры
+// validate данные пользователя; кафедру проверяет внешний ключ (models.ErrUnknownDepartment из репозитория)
 func (s *UserService) validate(ctx context.Context, data models.UserData) error {
-	if err := data.Validate(); err != nil {
-		return err
-	}
-	if dep := data.DepartmentID(); dep != nil {
-		if _, err := s.departmentRepo.GetDepartment(ctx, *dep); err != nil {
-			return err
-		}
-	}
-	return nil
+	return data.Validate()
 }
 
 // hash пустой пароль - пустой хеш (пароля нет)

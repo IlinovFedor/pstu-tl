@@ -4,8 +4,8 @@ import { createColumnHelper } from '@tanstack/react-table';
 import type { CatalogEntity } from '@/api/queries/catalog';
 import { useCatalog } from '@/api/queries/common';
 import type { CatalogKind } from '@/api/queries/keys';
-import { studyFormOf } from '@/lib/labels';
-import { Deleted, FormTag, Tag } from '@/ui/StatusBadge';
+import { groupTypeShort, studyFormOf } from '@/lib/labels';
+import { Deleted, FormTag, RefName, Tag } from '@/ui/StatusBadge';
 import { entityName } from './spec';
 
 const col = createColumnHelper<CatalogEntity>();
@@ -25,7 +25,10 @@ const nameColumn = (header: string) =>
     ),
   });
 
-const Name = ({ text }: { text: string }) => <span title={text}>{text}</span>;
+/** Ссылка на другой справочник: удалённое зачёркнуто, ошибкой не считается */
+const Name = ({ item }: { item: { name: string; deletedAt: string | null } | undefined }) => (
+  <span title={item?.name}>{item ? <RefName r={item} /> : '…'}</span>
+);
 
 export function useColumns(kind: CatalogKind) {
   const faculties = useCatalog('faculties', true);
@@ -33,26 +36,31 @@ export function useColumns(kind: CatalogKind) {
   const specializations = useCatalog('specializations', true);
 
   return useMemo(() => {
-    const nameIn = (list: { id: string; name: string }[] | undefined, id: string) => list?.find((x) => x.id === id)?.name ?? '…';
+    const itemIn = <T extends { id: string }>(list: T[] | undefined, id: string) => list?.find((x) => x.id === id);
 
     if (kind === 'classrooms') {
       return [
         nameColumn('Название'),
-        col.accessor((x) => ('building' in x ? x.building.name : ''), { id: 'building', header: 'Корпус', size: 240 }),
+        col.accessor((x) => ('building' in x ? x.building.name : ''), {
+          id: 'building',
+          header: 'Корпус',
+          size: 240,
+          cell: ({ row: { original: x } }) => ('building' in x ? <RefName r={x.building} /> : null),
+        }),
       ];
     }
     if (kind === 'groups') {
       return [
         nameColumn('Группа'),
-        col.accessor((x) => ('groupType' in x ? x.groupType : ''), { id: 'type', header: 'Тип', size: 56 }),
+        col.accessor((x) => ('groupType' in x ? groupTypeShort[x.groupType] : ''), { id: 'type', header: 'Тип', size: 56 }),
         // имена из других справочников — в cell: значения accessor таблица кэширует и после их загрузки не пересчитывает
         col.display({
           id: 'unit',
           header: 'Фак. / кафедра',
           size: 128,
           cell: ({ row: { original: x } }) => {
-            if ('facultyId' in x) return <Name text={nameIn(faculties.data, x.facultyId)} />;
-            return 'snr' in x ? <Name text={nameIn(departments.data, x.departmentId)} /> : null;
+            if ('facultyId' in x) return <Name item={itemIn(faculties.data, x.facultyId)} />;
+            return 'snr' in x ? <Name item={itemIn(departments.data, x.departmentId)} /> : null;
           },
         }),
         col.display({
@@ -60,7 +68,7 @@ export function useColumns(kind: CatalogKind) {
           header: 'Специальность',
           size: 128,
           cell: ({ row: { original: x } }) =>
-            'groupType' in x ? <Name text={nameIn(specializations.data, x.specializationId)} /> : null,
+            'groupType' in x ? <Name item={itemIn(specializations.data, x.specializationId)} /> : null,
         }),
         col.accessor((x) => ('yearOfEnrollment' in x ? String(x.yearOfEnrollment) : ''), {
           id: 'year',

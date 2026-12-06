@@ -7,6 +7,9 @@ VALUES (@id, @name, @wage_normal_hours, @ext_hourly_wage_tier1, @ext_hourly_wage
 -- name: GetYear :one
 SELECT * FROM year WHERE id = @id;
 
+-- name: YearExists :one
+SELECT EXISTS (SELECT 1 FROM year WHERE id = @id);
+
 -- name: GetYears :many
 SELECT * FROM year WHERE @show_deleted::bool OR deleted_at IS NULL ORDER BY id;
 

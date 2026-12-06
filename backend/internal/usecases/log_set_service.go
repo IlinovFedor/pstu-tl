@@ -209,7 +209,9 @@ func (s *LogSetService) inTx(ctx context.Context, fn func(ctx context.Context) (
 	return res, nil
 }
 
-// DeleteFile удаляет файл импорта: откатывает LogSet его импорта
+// DeleteFile удаляет файл импорта вместе с его изменениями записей: откатывает LogSet его импорта. Созданные
+// импортом записи помечаются удалёнными со своим распределением, сведённые возвращаются к состоянию до
+// импорта. Справочники остаются. Нет файла - models.ErrFileNotFound
 func (s *LogSetService) DeleteFile(ctx context.Context, fileID uuid.UUID) (*models.LogSet, error) {
 	return s.inTx(ctx, func(ctx context.Context) (*models.LogSet, error) {
 		history, err := s.fileHistory(ctx, fileID)
@@ -228,7 +230,8 @@ func (s *LogSetService) DeleteFile(ctx context.Context, fileID uuid.UUID) (*mode
 	})
 }
 
-// RestoreFile восстанавливает файл импорта: откатывает LogSet его последнего удаления
+// RestoreFile восстанавливает файл импорта: откатывает LogSet его последнего удаления. Нет файла -
+// models.ErrFileNotFound, в году уже есть другая живая шахматка - models.ErrLiveFileExists
 func (s *LogSetService) RestoreFile(ctx context.Context, fileID uuid.UUID) (*models.LogSet, error) {
 	return s.inTx(ctx, func(ctx context.Context) (*models.LogSet, error) {
 		history, err := s.fileHistory(ctx, fileID)
@@ -252,7 +255,7 @@ func (s *LogSetService) RestoreFile(ctx context.Context, fileID uuid.UUID) (*mod
 func (s *LogSetService) revertAs(ctx context.Context, target *models.LogSet, kind models.LogSetKind) (*models.LogSet, error) {
 	targetID := target.ID()
 	logSet := models.NewLogSet(uuid.NewV7(), uuid.Nil(), kind, target.YearID(), &targetID)
-	return s.transactor.WithLogSet(ctx, logSet, func(ctx context.Context) error {
+	res, err := s.transactor.WithLogSet(ctx, logSet, func(ctx context.Context) error {
 		for _, revert := range s.reverters {
 			if err := revert(ctx, targetID); err != nil {
 				return err
@@ -260,6 +263,11 @@ func (s *LogSetService) revertAs(ctx context.Context, target *models.LogSet, kin
 		}
 		return s.ensureHoursOnTeachers(ctx, targetID)
 	})
+	// откат пишет prev каждой сущности target, а у target она есть всегда: пустые LogSet не сохраняются
+	if err == nil && res == nil {
+		return nil, fmt.Errorf("revert of log set %v wrote nothing", targetID)
+	}
+	return res, err
 }
 
 // ensureHoursOnTeachers проверяет после отката logSetID, что часы в записях есть только у преподавателей.

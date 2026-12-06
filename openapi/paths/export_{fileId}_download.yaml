@@ -1,10 +1,4 @@
 parameters:
-  - name: yearId
-    in: path
-    required: true
-    schema:
-      type: string
-      format: uuid
   - name: fileId
     in: path
     required: true
@@ -19,6 +13,9 @@ get:
   responses:
     '200':
       description: XLSX файл
+      headers:
+        Content-Disposition:
+          $ref: ../components/headers/ContentDisposition.yaml
       content:
         application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
           schema:

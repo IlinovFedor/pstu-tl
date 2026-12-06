@@ -28,7 +28,7 @@ tasks:
       - pnpm gen:msw
 
   dev:
-    desc: Dev-сервер с прокси на бэкенд (localhost:9774)
+    desc: Dev-сервер с прокси /api/v1 на бэкенд (порт HTTP_PORT из .env)
     deps: [gen]
     cmds:
       - pnpm dev

@@ -13,12 +13,15 @@ export type RecordResponse = S<'RecordResponse'>;
 export type RecordRequest = S<'RecordRequest'>;
 export type RecordType = S<'RecordType'>;
 export type RecordIssue = S<'RecordIssue'>;
-export type Subgroup = RecordRequest['subgroup'];
+export type Subgroup = S<'Subgroup'>;
 export type TeacherHours = S<'TeacherHours'>;
 export type ClassroomRequirement = S<'ClassroomRequirement'>;
+export type ImportCellErrorCode = S<'ImportCellErrorCode'>;
 export type PlanHours = S<'PlanHours'>;
 export type Term = S<'Term'>;
 export type StudyForm = S<'StudyForm'>;
+/** Тип группы: студенческий (StudentGroupType) или аспирантский */
+export type GroupType = S<'StudentGroupType'> | S<'PostgraduateGroupBase'>['groupType'];
 export type GroupResponse = S<'GroupResponse'>;
 export type LogSet = S<'LogSet'>;
 export type LogSetKind = S<'LogSetKind'>;

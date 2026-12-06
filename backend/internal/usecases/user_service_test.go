@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"uuid"
 
@@ -11,7 +12,7 @@ import (
 )
 
 func (e *testEnv) users() *UserService {
-	return NewUserService(e.f.tx, e.f.users, e.f.departments, e.f.records, fakeHasher{})
+	return NewUserService(e.f.tx, e.f.users, e.f.records, fakeHasher{})
 }
 
 // teacherData ассистент; пустой login - сгенерировать
@@ -234,10 +235,11 @@ func TestUser_SystemUserIsReadOnly(t *testing.T) {
 	_, errUpdate := us.UpdateUser(ctx, sys, dispatcherData("robot", "Робот", dep))
 	_, errChange := us.ChangePassword(ctx, sys, "secret")
 	_, errReset := us.ResetPasswords(ctx, []uuid.UUID{sys})
+	_, errRestore := us.RestoreUser(ctx, sys)
 	for name, err := range map[string]error{
 		"update":          errUpdate,
 		"delete":          us.DeleteUser(ctx, sys),
-		"restore":         us.RestoreUser(ctx, sys),
+		"restore":         errRestore,
 		"change password": errChange,
 		"reset passwords": errReset,
 	} {
@@ -247,5 +249,28 @@ func TestUser_SystemUserIsReadOnly(t *testing.T) {
 	}
 	if sets, _ := e.logSets.GetLogSets(ctx, nil); len(sets) != 0 {
 		t.Fatal("rejected changes must not write a log set")
+	}
+}
+
+func TestUser_ListHidesService(t *testing.T) {
+	ctx := context.Background()
+	e := newTestEnv()
+	us := e.users()
+	admin := e.f.users.seed(models.UserRoleAdmin)
+	teacher := e.f.users.seedTeacher()
+	ids := func(filter UserFilter) []uuid.UUID {
+		users, err := us.GetUsers(ctx, filter)
+		must(t, err)
+		var res []uuid.UUID
+		for _, u := range users {
+			res = append(res, u.ID())
+		}
+		return res
+	}
+	if got := ids(UserFilter{ShowDeleted: true}); slices.Contains(got, admin) || !slices.Contains(got, teacher) {
+		t.Fatalf("list: %v", got)
+	}
+	if got := ids(UserFilter{ShowDeleted: true, WithService: true}); !slices.Contains(got, admin) {
+		t.Fatalf("with service: %v", got)
 	}
 }

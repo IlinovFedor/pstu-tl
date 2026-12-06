@@ -53,12 +53,15 @@ func (s *FacultyService) DeleteFaculty(ctx context.Context, id uuid.UUID) error 
 	return err
 }
 
-func (s *FacultyService) RestoreFaculty(ctx context.Context, id uuid.UUID) error {
-	_, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownFaculty)
-	return err
+func (s *FacultyService) RestoreFaculty(ctx context.Context, id uuid.UUID) (*models.Faculty, error) {
+	data, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownFaculty)
+	if err != nil {
+		return nil, err
+	}
+	return models.NewFaculty(id, data), nil
 }
 
 // GetHistory история факультета
 func (s *FacultyService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.FacultyData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownFaculty)
 }

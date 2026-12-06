@@ -87,14 +87,15 @@ func parseTerm(s string) (models.Term, error) {
 
 // groupTypeNames суффиксы названия группы РНК. Аспиранты суффикса не имеют
 var groupTypeNames = map[string]models.GroupType{
-	"б":   models.GroupTypeBachelor,
-	"бз":  models.GroupTypeBachelorPartTime,
-	"бзу": models.GroupTypeBachelorPartTimeAccelerated,
-	"с":   models.GroupTypeSpecialist,
-	"сз":  models.GroupTypeSpecialistPartTime,
-	"сзу": models.GroupTypeSpecialistPartTimeAccelerated,
-	"м":   models.GroupTypeMaster,
-	"мз":  models.GroupTypeMasterPartTime,
+	"б":    models.GroupTypeBachelor,
+	"бз":   models.GroupTypeBachelorPartTime,
+	"бзу":  models.GroupTypeBachelorPartTimeAccelerated,
+	"боз":  models.GroupTypeBachelorEvening,
+	"бозу": models.GroupTypeBachelorEveningAccelerated,
+	"с":    models.GroupTypeSpecialist,
+	"м":    models.GroupTypeMaster,
+	"мз":   models.GroupTypeMasterPartTime,
+	"моз":  models.GroupTypeMasterEvening,
 }
 
 // parseGroupType разбирает суффикс студенческой группы (`б`, `мз`, ...)

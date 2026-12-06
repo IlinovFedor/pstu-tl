@@ -11,12 +11,13 @@ import { ErrorState, SkeletonRows } from '@/ui/DataState';
 import { Select } from '@/ui/fields';
 import { Panel } from '@/ui/Panel';
 import { logKinds, logTime } from './view';
+import { RefName } from '@/ui/StatusBadge';
 
 const col = createColumnHelper<LogSetFeedItem>();
 
 const columns = [
   col.accessor((o) => logTime(o.id), { id: 'time', header: 'Время', size: 136, meta: { className: 'tnum' } }),
-  col.accessor((o) => o.author.name, { id: 'author', header: 'Автор' }),
+  col.accessor((o) => o.author.name, { id: 'author', header: 'Автор', cell: (c) => <RefName r={c.row.original.author} /> }),
   col.accessor((o) => logSetKindLabel[o.kind], { id: 'kind', header: 'Вид', size: 180 }),
   col.accessor('changesCount', {
     header: 'Измен.',

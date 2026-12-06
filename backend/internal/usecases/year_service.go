@@ -7,7 +7,8 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-// YearService CRUD учебных годов. LogSet правки года относится к самому году
+// YearService CRUD учебных годов. LogSet правки года относится к самому году: неизвестный год отсекает
+// внешний ключ LogSet (models.ErrUnknownYear из репозитория)
 type YearService struct {
 	transactor Transactor
 	repo       YearRepository
@@ -64,12 +65,15 @@ func (s *YearService) DeleteYear(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-func (s *YearService) RestoreYear(ctx context.Context, id uuid.UUID) error {
-	_, err := restore(ctx, s.transactor, s.repo, &id, id, models.ErrUnknownYear)
-	return err
+func (s *YearService) RestoreYear(ctx context.Context, id uuid.UUID) (*models.Year, error) {
+	data, err := restore(ctx, s.transactor, s.repo, &id, id, models.ErrUnknownYear)
+	if err != nil {
+		return nil, err
+	}
+	return models.NewYear(id, data), nil
 }
 
 // GetHistory история года
 func (s *YearService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.YearData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownYear)
 }

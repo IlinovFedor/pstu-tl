@@ -38,12 +38,7 @@ allOf:
         items:
           $ref: ./RecordGroupResponse.yaml
       subgroup:
-        description: Колонка «Подгруппа», одна на все группы записи - 0 обе подгруппы, 1 первая, 2 вторая
-        type: integer
-        enum:
-          - 0
-          - 1
-          - 2
+        $ref: ./Subgroup.yaml
       students:
         description: Колонка «Кол. студ.»
         type: integer
@@ -85,7 +80,7 @@ allOf:
         description: Часов во 2-ю неделю после смены расписания
         type: integer
       teachers:
-        description: Назначения преподавателей (колонки преподавателей шахматки), порядок сохраняется
+        description: Назначения преподавателей (колонки преподавателей шахматки). Порядок не зависит от запроса и одинаков при каждом чтении - по имени преподавателя, основная нагрузка раньше доп. нагрузки
         type: array
         items:
           $ref: ./TeacherHours.yaml

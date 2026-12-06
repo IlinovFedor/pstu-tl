@@ -20,7 +20,7 @@ import { Checkbox, SearchInput } from '@/ui/fields';
 import { HistoryDrawer } from '@/ui/HistoryDrawer';
 import { Icon } from '@/ui/Icon';
 import { SaveIndicator, useSaveStatus, type SaveState } from '@/ui/save';
-import { Deleted, Tag, WarnTag } from '@/ui/StatusBadge';
+import { Deleted, RefName, Tag, WarnTag } from '@/ui/StatusBadge';
 import { useToast } from '@/ui/Toast';
 import { CreateForm } from './CreateForm';
 import { EditForm } from './EditForm';
@@ -33,7 +33,7 @@ const col = createColumnHelper<UserResponse>();
 function useColumns() {
   const departments = useCatalog('departments', true);
   return useMemo(() => {
-    const names = new Map(departments.data?.map((d) => [d.id, d.name]));
+    const byId = new Map(departments.data?.map((d) => [d.id, d]));
     return [
       col.accessor('name', {
         header: 'ФИО',
@@ -53,7 +53,11 @@ function useColumns() {
         id: 'department',
         header: 'Кафедра',
         size: 100,
-        cell: ({ row: { original: u } }) => (u.departmentId ? (names.get(u.departmentId) ?? '…') : '—'),
+        cell: ({ row: { original: u } }) => {
+          if (!u.departmentId) return '—';
+          const d = byId.get(u.departmentId);
+          return d ? <RefName r={d} /> : '…';
+        },
       }),
       col.accessor((u) => (u.wage === null ? '—' : formatWage(u.wage)), {
         id: 'wage',
@@ -78,7 +82,7 @@ function SaveError({ state }: { state: SaveState }) {
     <div role="alert" className="flex flex-wrap items-center gap-2">
       <WarnTag>Не сохранено</WarnTag>
       {/* отказы по логину и роли объяснены у самого поля */}
-      {!isApiError(state.error, 'codeDuplicateLogin') && !isApiError(state.error, 'codeTeacherHasHours') && (
+      {!isApiError(state.error, 'duplicateLogin') && !isApiError(state.error, 'teacherHasHours') && (
         <span title={describeError(state.error).detail ?? undefined}>{describeError(state.error).text}</span>
       )}
       {state.retry && (

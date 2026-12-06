@@ -1,11 +1,12 @@
 // Изменение одной сущности в операции: было → стало по полям. Общий для истории (HistoryDrawer) и ленты «Журнал».
 import type { ReactNode } from 'react';
 import { useCatalog, useYears, usersQuery } from '@/api/queries/common';
-import type { LogChange, S } from '@/api/types';
+import type { GroupType, LogChange, S, Subgroup } from '@/api/types';
 import { useQuery } from '@tanstack/react-query';
 import { formatDateTime, formatHours, formatYearName } from '@/lib/format';
 import {
   entityTypeLabel,
+  groupTypeShort,
   recordTypeShort,
   requirementShort,
   roleLabel,
@@ -13,6 +14,7 @@ import {
   termLabel,
 } from '@/lib/labels';
 import { cx } from '@/lib/cx';
+import { RefName } from './StatusBadge';
 
 /** Подписи полей состояний (`*Data`) всех сущностей */
 const fieldLabel: Record<string, string> = {
@@ -112,6 +114,8 @@ function formatValue(field: string, v: unknown, names: Names, yearName: (id: str
       return names('discipline', v as string);
     case 'classroomId':
       return names('classroom', v as string);
+    case 'groupType':
+      return groupTypeShort[v as GroupType] ?? String(v);
     case 'role':
       return roleLabel[v as S<'UserRole'>] ?? String(v);
     case 'term':
@@ -119,7 +123,7 @@ function formatValue(field: string, v: unknown, names: Names, yearName: (id: str
     case 'recordType':
       return recordTypeShort[v as S<'RecordType'>] ?? String(v);
     case 'subgroup':
-      return subgroupLabel[v as 0 | 1 | 2] ?? String(v);
+      return subgroupLabel[v as Subgroup] ?? String(v);
     case 'requirements':
       return (v as S<'ClassroomRequirement'>[]).map((r) => requirementShort[r]).join(', ') || '—';
     case 'groups':
@@ -166,7 +170,9 @@ export function LogChangeView({ change, showEntity }: { change: LogChange; showE
       {showEntity && (
         <div className="flex items-baseline gap-2">
           <span className="text-sm text-muted">{entityTypeLabel[change.entityType]}</span>
-          <span className="truncate font-medium">{change.entity.name}</span>
+          <span className="truncate font-medium">
+            <RefName r={change.entity} />
+          </span>
         </div>
       )}
       {headline && <div className="text-muted">{headline}</div>}

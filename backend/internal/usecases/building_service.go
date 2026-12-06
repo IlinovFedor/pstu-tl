@@ -53,12 +53,15 @@ func (s *BuildingService) DeleteBuilding(ctx context.Context, id uuid.UUID) erro
 	return err
 }
 
-func (s *BuildingService) RestoreBuilding(ctx context.Context, id uuid.UUID) error {
-	_, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownBuilding)
-	return err
+func (s *BuildingService) RestoreBuilding(ctx context.Context, id uuid.UUID) (*models.Building, error) {
+	data, err := restore(ctx, s.transactor, s.repo, nil, id, models.ErrUnknownBuilding)
+	if err != nil {
+		return nil, err
+	}
+	return models.NewBuilding(id, data), nil
 }
 
 // GetHistory история корпуса
 func (s *BuildingService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.BuildingData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownBuilding)
 }

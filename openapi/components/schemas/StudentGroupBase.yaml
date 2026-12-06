@@ -1,4 +1,4 @@
-description: Группа студентов (`ЭТФ АСУ -21-1б`)
+description: Группа студентов (`ЭТФ АСУ-21-1б`)
 type: object
 required:
   - facultyId

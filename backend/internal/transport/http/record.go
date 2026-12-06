@@ -1,0 +1,436 @@
+package httptransport
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"uuid"
+
+	"github.com/IlinovFedor/pstu-tl/internal/models"
+	"github.com/IlinovFedor/pstu-tl/internal/transport/http/api"
+	"github.com/IlinovFedor/pstu-tl/internal/usecases"
+)
+
+var terms = newEnumMap(map[api.Term]models.Term{
+	api.Term1: models.TermFirst,
+	api.Term2: models.TermSecond,
+})
+
+var recordTypes = newEnumMap(map[api.RecordType]models.RecordType{
+	api.RecordTypeLecture:             models.RecordTypeLecture,
+	api.RecordTypePractice:            models.RecordTypePractice,
+	api.RecordTypeKsr:                 models.RecordTypeKsr,
+	api.RecordTypeLab:                 models.RecordTypeLab,
+	api.RecordTypeExam:                models.RecordTypeExam,
+	api.RecordTypePass:                models.RecordTypePass,
+	api.RecordTypeDiffPass:            models.RecordTypeDiffPass,
+	api.RecordTypeCourseWork:          models.RecordTypeCourseWork,
+	api.RecordTypeCourseProject:       models.RecordTypeCourseProject,
+	api.RecordTypeControlWork:         models.RecordTypeControlWork,
+	api.RecordTypeStudyPractice:       models.RecordTypeStudyPractice,
+	api.RecordTypeIndustrialPractice:  models.RecordTypeIndustrialPractice,
+	api.RecordTypePreGraduatePractice: models.RecordTypePreGraduatePractice,
+	api.RecordTypeThesis:              models.RecordTypeThesis,
+	api.RecordTypeGek:                 models.RecordTypeGek,
+	api.RecordTypeStateExam:           models.RecordTypeStateExam,
+	api.RecordTypeThesisReview:        models.RecordTypeThesisReview,
+})
+
+var subgroups = newEnumMap(map[api.Subgroup]models.SubgroupType{
+	api.Subgroup0: models.SubgroupTypeBoth,
+	api.Subgroup1: models.SubgroupTypeFirst,
+	api.Subgroup2: models.SubgroupTypeSecond,
+})
+
+// classroomRequirements требования к аудитории: значение API и бит маски models, в порядке ответа
+var classroomRequirements = []struct {
+	value api.ClassroomRequirement
+	bit   models.ClassroomRequirements
+}{
+	{api.ClassroomRequirementInteractiveBoard, models.RequirementInteractiveBoard},
+	{api.ClassroomRequirementMultimedia, models.RequirementMultimedia},
+	{api.ClassroomRequirementMarkerBoard, models.RequirementMarkerBoard},
+}
+
+var recordIssues = newEnumMap(map[api.RecordIssue]models.RecordIssue{
+	api.RecordIssueOverDistributed:               models.RecordIssueOverDistributed,
+	api.RecordIssueDeletedDiscipline:             models.RecordIssueDeletedDiscipline,
+	api.RecordIssueDeletedGroup:                  models.RecordIssueDeletedGroup,
+	api.RecordIssueDeletedClassroom:              models.RecordIssueDeletedClassroom,
+	api.RecordIssueDeletedTeacher:                models.RecordIssueDeletedTeacher,
+	api.RecordIssueDeletedRecordWithDistribution: models.RecordIssueDeletedRecordWithDistribution,
+})
+
+// newRecordData данные записи из запроса; deletedAt ставит usecase
+func newRecordData(req *api.RecordRequest) (models.RecordData, error) {
+	term, err := terms.model(req.Term)
+	if err != nil {
+		return models.RecordData{}, err
+	}
+	recordType, err := recordTypes.model(req.RecordType)
+	if err != nil {
+		return models.RecordData{}, err
+	}
+	subgroup, err := subgroups.model(req.Subgroup)
+	if err != nil {
+		return models.RecordData{}, err
+	}
+	var requirements models.ClassroomRequirements
+	for _, v := range req.Requirements {
+		i := indexOfRequirement(v)
+		if i < 0 {
+			return models.RecordData{}, unexpectedEnum(v)
+		}
+		requirements |= classroomRequirements[i].bit
+	}
+	teachers := make([]models.TeacherHours, 0, len(req.Teachers))
+	for _, t := range req.Teachers {
+		teachers = append(teachers, models.NewTeacherHours(t.TeacherId, t.Hours, t.IsExtra))
+	}
+
+	d := models.NewRecordData(term, req.DisciplineId, req.Groups, subgroup, req.Students, recordType, req.Hours, nil)
+	d.SetStream(req.Stream.Ptr())
+	d.SetClassroomID(req.ClassroomId.Ptr())
+	d.SetRequirements(requirements)
+	d.SetComment(req.Comment)
+	d.SetWeeklyHours(req.BeforeWeek1, req.BeforeWeek2, req.AfterWeek1, req.AfterWeek2)
+	d.SetTeachers(teachers)
+	d.SetFlagged(req.Flagged)
+	return d, nil
+}
+
+func indexOfRequirement(v api.ClassroomRequirement) int {
+	for i, r := range classroomRequirements {
+		if r.value == v {
+			return i
+		}
+	}
+	return -1
+}
+
+// recordFields поля записи в API, общие для RecordData и RecordResponse
+type recordFields struct {
+	term         api.Term
+	recordType   api.RecordType
+	subgroup     api.Subgroup
+	requirements []api.ClassroomRequirement
+	teachers     []api.TeacherHours
+}
+
+func newRecordFields(ctx context.Context, r *refs, d models.RecordData) (recordFields, error) {
+	term, err := terms.api(d.Term())
+	if err != nil {
+		return recordFields{}, err
+	}
+	recordType, err := recordTypes.api(d.RecordType())
+	if err != nil {
+		return recordFields{}, err
+	}
+	subgroup, err := subgroups.api(d.Subgroup())
+	if err != nil {
+		return recordFields{}, err
+	}
+	requirements := make([]api.ClassroomRequirement, 0, len(classroomRequirements))
+	var known models.ClassroomRequirements
+	for _, req := range classroomRequirements {
+		known |= req.bit
+		if d.Requirements().Has(req.bit) {
+			requirements = append(requirements, req.value)
+		}
+	}
+	if extra := d.Requirements() &^ known; extra != 0 {
+		return recordFields{}, fmt.Errorf("unexpected classroom requirements %b", extra)
+	}
+	teachers, err := mapSlice(d.Teachers(), func(t models.TeacherHours) (api.TeacherHours, error) {
+		teacher, err := r.user(ctx, t.TeacherID())
+		return api.TeacherHours{
+			TeacherId: t.TeacherID(),
+			Teacher:   api.NewOptEntityRef(teacher),
+			Hours:     t.Hours(),
+			IsExtra:   t.IsExtra(),
+		}, err
+	})
+	if err != nil {
+		return recordFields{}, err
+	}
+	// порядок назначений не значим для домена; в ответах он один и тот же при каждом чтении, чтобы
+	// преподаватели в UI не переставлялись: по имени, основная нагрузка раньше доп., затем по id
+	slices.SortStableFunc(teachers, func(a, b api.TeacherHours) int {
+		if c := strings.Compare(a.Teacher.Value.Name, b.Teacher.Value.Name); c != 0 {
+			return c
+		}
+		if a.IsExtra != b.IsExtra {
+			if b.IsExtra {
+				return -1
+			}
+			return 1
+		}
+		return a.TeacherId.Compare(b.TeacherId)
+	})
+	return recordFields{term: term, recordType: recordType, subgroup: subgroup, requirements: requirements, teachers: teachers}, nil
+}
+
+// recordData состояние записи для истории и операций
+func recordData(ctx context.Context, r *refs, d models.RecordData) (api.RecordData, error) {
+	f, err := newRecordFields(ctx, r, d)
+	if err != nil {
+		return api.RecordData{}, err
+	}
+	return api.RecordData{
+		Term:         f.term,
+		DisciplineId: d.DisciplineID(),
+		Groups:       d.Groups(),
+		Subgroup:     f.subgroup,
+		Students:     d.Students(),
+		RecordType:   f.recordType,
+		Hours:        d.Hours(),
+		Stream:       api.NewNilIntFromPtr(d.Stream()),
+		ClassroomId:  api.NewNilUUIDFromPtr(d.ClassroomID()),
+		Requirements: f.requirements,
+		Comment:      d.Comment(),
+		BeforeWeek1:  d.BeforeWeek1(),
+		BeforeWeek2:  d.BeforeWeek2(),
+		AfterWeek1:   d.AfterWeek1(),
+		AfterWeek2:   d.AfterWeek2(),
+		Teachers:     f.teachers,
+		Flagged:      d.IsFlagged(),
+		DeletedAt:    api.NewNilDateTimeFromPtr(d.DeletedAt()),
+	}, nil
+}
+
+// recordIssuesOf мягкие ошибки записи (models.RecordData.Issues) в API
+func recordIssuesOf(ctx context.Context, r *refs, d models.RecordData) ([]api.RecordIssue, error) {
+	deleted, err := r.deletedIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return mapSlice(d.Issues(deleted), recordIssues.api)
+}
+
+// recordResponse ответ по записи: связанные сущности с именами, курс групп в году записи, распределённые
+// часы, полнота и мягкие ошибки
+func recordResponse(ctx context.Context, r *refs, rec *models.Record) (api.RecordResponse, error) {
+	d := rec.Data()
+	f, err := newRecordFields(ctx, r, d)
+	if err != nil {
+		return api.RecordResponse{}, err
+	}
+	discipline, err := r.discipline(ctx, d.DisciplineID())
+	if err != nil {
+		return api.RecordResponse{}, err
+	}
+	year, err := r.year(ctx, rec.YearID())
+	if err != nil {
+		return api.RecordResponse{}, err
+	}
+	groups, err := mapSlice(d.Groups(), func(id uuid.UUID) (api.RecordGroupResponse, error) {
+		g, err := r.groups.get(ctx, id)
+		if err != nil {
+			return api.RecordGroupResponse{}, err
+		}
+		ref, err := r.group(ctx, id)
+		return api.RecordGroupResponse{Group: ref, Course: g.Data().Course(year.Name())}, err
+	})
+	if err != nil {
+		return api.RecordResponse{}, err
+	}
+	classroom := api.NilEntityRef{Null: true}
+	if id := d.ClassroomID(); id != nil {
+		ref, err := r.classroom(ctx, *id)
+		if err != nil {
+			return api.RecordResponse{}, err
+		}
+		classroom = api.NewNilEntityRef(ref)
+	}
+	issues, err := recordIssuesOf(ctx, r, d)
+	if err != nil {
+		return api.RecordResponse{}, err
+	}
+	return api.RecordResponse{
+		ID:               rec.ID(),
+		YearId:           rec.YearID(),
+		Term:             f.term,
+		Discipline:       discipline,
+		Groups:           groups,
+		Subgroup:         f.subgroup,
+		Students:         d.Students(),
+		RecordType:       f.recordType,
+		Hours:            d.Hours(),
+		Stream:           api.NewNilIntFromPtr(d.Stream()),
+		Classroom:        classroom,
+		Requirements:     f.requirements,
+		Comment:          d.Comment(),
+		BeforeWeek1:      d.BeforeWeek1(),
+		BeforeWeek2:      d.BeforeWeek2(),
+		AfterWeek1:       d.AfterWeek1(),
+		AfterWeek2:       d.AfterWeek2(),
+		Teachers:         f.teachers,
+		DistributedHours: d.DistributedHours(),
+		IsComplete:       d.IsComplete(),
+		Flagged:          d.IsFlagged(),
+		Issues:           issues,
+		DeletedAt:        api.NewNilDateTimeFromPtr(d.DeletedAt()),
+	}, nil
+}
+
+// recordResult ответ по одной записи
+func (h *Handler) recordResult(ctx context.Context, rec *models.Record) (*api.RecordResponse, error) {
+	res, err := recordResponse(ctx, h.refs(), rec)
+	if err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (h *Handler) GetRecords(ctx context.Context, params api.GetRecordsParams) (api.GetRecordsRes, error) {
+	items, err := h.s.Records.GetRecords(ctx, params.YearId, showDeleted(params.ShowDeleted))
+	if err != nil {
+		return nil, err
+	}
+	r := h.refs()
+	res, err := mapSlice(items, func(item models.Record) (api.RecordResponse, error) {
+		return recordResponse(ctx, r, &item)
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := api.GetRecordsOKApplicationJSON(res)
+	return &out, nil
+}
+
+func (h *Handler) GetRecord(ctx context.Context, params api.GetRecordParams) (api.GetRecordRes, error) {
+	item, err := h.s.Records.GetRecord(ctx, params.RecordId)
+	if err != nil {
+		return nil, err
+	}
+	return h.recordResult(ctx, item)
+}
+
+func (h *Handler) CreateRecord(ctx context.Context, req *api.RecordRequest, params api.CreateRecordParams) (api.CreateRecordRes, error) {
+	data, err := newRecordData(req)
+	if err != nil {
+		return nil, err
+	}
+	item, err := h.s.Records.CreateRecord(ctx, params.YearId, data)
+	if err != nil {
+		return nil, err
+	}
+	return h.recordResult(ctx, item)
+}
+
+func (h *Handler) UpdateRecord(ctx context.Context, req *api.RecordRequest, params api.UpdateRecordParams) (api.UpdateRecordRes, error) {
+	data, err := newRecordData(req)
+	if err != nil {
+		return nil, err
+	}
+	item, err := h.s.Records.UpdateRecord(ctx, params.RecordId, data)
+	if err != nil {
+		return nil, err
+	}
+	return h.recordResult(ctx, item)
+}
+
+func (h *Handler) DeleteRecord(ctx context.Context, params api.DeleteRecordParams) (api.DeleteRecordRes, error) {
+	if _, err := h.s.Records.DeleteRecord(ctx, params.RecordId); err != nil {
+		return nil, err
+	}
+	return &api.DeleteRecordNoContent{}, nil
+}
+
+func (h *Handler) RestoreRecord(ctx context.Context, params api.RestoreRecordParams) (api.RestoreRecordRes, error) {
+	item, err := h.s.Records.RestoreRecord(ctx, params.RecordId)
+	if err != nil {
+		return nil, err
+	}
+	return h.recordResult(ctx, item)
+}
+
+// BatchRecordsEdit массовая правка преподавателей и пометок; ничего не изменилось - logSet null
+func (h *Handler) BatchRecordsEdit(ctx context.Context, req *api.BatchRecordsEditReq) (api.BatchRecordsEditRes, error) {
+	batch := usecases.RecordBatch{
+		RecordIDs:     req.RecordIds,
+		AssignTeacher: req.AssignTeacherId.Ptr(),
+		AssignIsExtra: req.AssignIsExtra.Or(false),
+		ClearTeachers: req.ClearTeachers.Or(false),
+	}
+	if v, ok := req.SetFlagged.Get(); ok {
+		batch.SetFlagged = &v
+	}
+	logSet, err := h.s.Records.BatchEdit(ctx, batch)
+	if err != nil {
+		return nil, err
+	}
+	if logSet == nil {
+		return &api.BatchRecordsEditOK{LogSet: api.NilLogSet{Null: true}}, nil
+	}
+	res, err := h.logSetResult(ctx, logSet.ID())
+	if err != nil {
+		return nil, err
+	}
+	return &api.BatchRecordsEditOK{LogSet: api.NewNilLogSet(*res)}, nil
+}
+
+// recordEntityName имя записи в изменениях: дисциплина и группы через запятую (`Математика, ЭТФ АСУ-21-1б`)
+func recordEntityName(ctx context.Context, r *refs, d models.RecordData) (string, error) {
+	discipline, err := r.discipline(ctx, d.DisciplineID())
+	if err != nil {
+		return "", err
+	}
+	parts := []string{discipline.Name}
+	for _, id := range d.Groups() {
+		g, err := r.group(ctx, id)
+		if err != nil {
+			return "", err
+		}
+		parts = append(parts, g.Name)
+	}
+	return strings.Join(parts, ", "), nil
+}
+
+// recordLogChange изменение записи: entity.name - дисциплина и группы по состоянию после операции
+func recordLogChange(ctx context.Context, r *refs, l models.Log[models.RecordData]) (api.RecordLogChange, error) {
+	name, err := recordEntityName(ctx, r, l.New())
+	if err != nil {
+		return api.RecordLogChange{}, err
+	}
+	newData, err := recordData(ctx, r, l.New())
+	if err != nil {
+		return api.RecordLogChange{}, err
+	}
+	res := api.RecordLogChange{
+		EntityType: api.LogEntityTypeRecord,
+		Entity:     entityRef(l.EntityID(), name, l.New().DeletedAt()),
+		Prev:       api.NilRecordData{Null: true},
+		New:        newData,
+	}
+	if prev, ok := l.Prev(); ok {
+		prevData, err := recordData(ctx, r, prev)
+		if err != nil {
+			return api.RecordLogChange{}, err
+		}
+		res.Prev = api.NewNilRecordData(prevData)
+	}
+	return res, nil
+}
+
+func (h *Handler) GetRecordHistory(ctx context.Context, params api.GetRecordHistoryParams) (api.GetRecordHistoryRes, error) {
+	entries, err := h.s.Records.GetHistory(ctx, params.RecordId)
+	if err != nil {
+		return nil, err
+	}
+	r := h.refs()
+	res, err := mapSlice(entries, func(e models.LogEntry[models.RecordData]) (api.RecordLogEntry, error) {
+		ls, err := logSetSummary(ctx, r, e.LogSet)
+		if err != nil {
+			return api.RecordLogEntry{}, err
+		}
+		c, err := recordLogChange(ctx, r, e.Log)
+		return api.RecordLogEntry{LogSet: ls, EntityType: c.EntityType, Entity: c.Entity, Prev: c.Prev, New: c.New}, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := api.GetRecordHistoryOKApplicationJSON(res)
+	return &out, nil
+}
