@@ -155,31 +155,31 @@ export function StaffPage() {
     const restore = !!t.deletedAt;
     const h = hours?.get(t.userId) ?? 0;
     const ok = await confirm({
-      title: restore ? 'Вернуть в состав года' : 'Убрать из состава года',
+      title: restore ? 'Восстановить в составе года' : 'Удалить из состава года',
       text: restore ? (
-        `Вернуть «${t.user.name}» в состав года ${yearName}: ${jobLabel[t.job].toLowerCase()}${t.wage !== null ? `, ${formatWage(t.wage)}` : ''}.`
+        `Восстановить «${t.user.name}» в составе года ${yearName}: ${jobLabel[t.job].toLowerCase()}${t.wage !== null ? `, ${formatWage(t.wage)}` : ''}.`
       ) : (
         <>
-          <p>Убрать «{t.user.name}» из состава года {yearName}. Новые часы ему назначить будет нельзя.</p>
+          <p>Удалить «{t.user.name}» из состава года {yearName}. Новые часы ему назначить будет нельзя.</p>
           {h > 0 && (
             <p className="mt-2">
               У него {formatHours(h)} в записях года: назначения останутся и будут считаться в нагрузке, а записи получат
               ошибку «{recordIssueShort.deletedYearTeacher}», пока назначения не снимут.
             </p>
           )}
-          <p className="mt-2 text-muted">Вернуть можно здесь же: «Показать удалённые».</p>
+          <p className="mt-2 text-muted">Восстановить можно здесь же: «Показать удалённые».</p>
         </>
       ),
-      action: restore ? 'Вернуть' : 'Убрать',
+      action: restore ? 'Восстановить' : 'Удалить',
     });
     if (!ok) return;
     toggle.mutate(t, {
       onSuccess: () => {
-        // убранный остаётся выбранным: показываем удалённых, чтобы строка не пропала
+        // удалённый остаётся выбранным: показываем удалённых, чтобы строка не пропала
         if (!restore) set({ id: t.userId, new: undefined, deleted: true });
         else open(t.userId);
       },
-      onError: (e) => toast.error(e, restore ? 'Не возвращён в состав' : 'Не убран из состава'),
+      onError: (e) => toast.error(e, restore ? 'Не восстановлен в составе' : 'Не удалён из состава'),
     });
   };
 
@@ -241,7 +241,7 @@ export function StaffPage() {
                 <Icon as={History} />
               </IconButton>
               <IconButton
-                label={selected.deletedAt ? 'Вернуть в состав' : 'Убрать из состава'}
+                label={selected.deletedAt ? 'Восстановить в составе' : 'Удалить из состава'}
                 isDisabled={toggle.isPending}
                 onPress={() => void toggleRow(selected)}
               >

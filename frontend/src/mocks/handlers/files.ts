@@ -42,7 +42,7 @@ const fileNotFound = () => notFound('fileNotFound');
 /** Отчёты не привязаны к году в схеме — мок относит имеющиеся к текущему */
 const reportYear = new Map(db.reports.map((r) => [r.id, SEED.year as string]));
 
-/** Файлы и преподаватели состава года (строки, в том числе убранные: по ним подписаны файлы) */
+/** Файлы и преподаватели состава года (строки, в том числе удалённые: по ним подписаны файлы) */
 function reportList(yearId: string, files: S<'FileReportResponse'>[]) {
   const teachers = db.yearTeachers.filter((t) => t.yearId === yearId && t.job !== 'dispatcher').map(yearTeacherResponse);
   return { files: clone(files), teachers };

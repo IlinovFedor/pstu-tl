@@ -48,7 +48,7 @@ type YearTeacherData struct {
 	userID    uuid.UUID
 	job       Job
 	wage      *TeacherWage // только у преподавателей
-	deletedAt *time.Time   // убран из состава года; назначения в записях остаются
+	deletedAt *time.Time   // удалён из состава года; назначения в записях остаются
 }
 
 func NewYearTeacherData(yearID, userID uuid.UUID, job Job, wage *TeacherWage, deletedAt *time.Time) YearTeacherData {

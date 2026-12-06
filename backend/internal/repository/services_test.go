@@ -219,7 +219,7 @@ func TestServicesYearStaff(t *testing.T) {
 	mustNoErr(t, err)
 	mustNoErr(t, s.staff.DeleteYearTeacher(ctx, y2026.ID(), user.ID()))
 	_, err = s.records.CreateRecord(ctx, y2026.ID(), d)
-	mustNoErr(t, err) // убранный из состава года назначается: мягкая ошибка записи
+	mustNoErr(t, err) // удалённый из состава года назначается: мягкая ошибка записи
 
 	// откат удаления строки состава
 	h, err := s.staff.GetHistory(ctx, y2026.ID(), user.ID())

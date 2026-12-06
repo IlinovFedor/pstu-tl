@@ -19,7 +19,7 @@ const (
 	RecordIssueDeletedClassroom
 	// RecordIssueDeletedTeacher часть часов назначена удалённому пользователю
 	RecordIssueDeletedTeacher
-	// RecordIssueDeletedYearTeacher часть часов назначена человеку, убранному из состава года
+	// RecordIssueDeletedYearTeacher часть часов назначена человеку, удалённому из состава года
 	RecordIssueDeletedYearTeacher
 	// RecordIssueDeletedRecordWithDistribution запись удалена, а назначения у неё есть
 	RecordIssueDeletedRecordWithDistribution

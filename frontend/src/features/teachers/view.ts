@@ -47,9 +47,9 @@ export function groupTeachers(rows: TeacherRow[], f: SheetFilter, tolerance: num
     .filter((g) => g.rows.length > 0);
 }
 
-/** Почему строка ведомости оформлена как удалённое: убрана из состава года или удалён сам пользователь */
+/** Почему строка ведомости оформлена как удалённое: удалена из состава года или удалён сам пользователь */
 export function goneLabel(r: YearTeacher): { label: string; title: string } | null {
   if (r.user.deletedAt) return { label: 'удалён', title: 'Пользователь удалён' };
-  if (r.deletedAt) return { label: 'не в составе', title: 'Убран из состава года, часы остались в записях' };
+  if (r.deletedAt) return { label: 'удалён из состава', title: 'Удалён из состава года, часы остались в записях' };
   return null;
 }

@@ -395,7 +395,7 @@ func TestRecordUsersWithHours(t *testing.T) {
 	}
 }
 
-// назначение - строка состава года записи: человека нет в составе года - ErrTeacherNotFound, убранный из
+// назначение - строка состава года записи: человека нет в составе года - ErrTeacherNotFound, удалённый из
 // состава (удалённая строка) подходит; чтение отдаёт id пользователя
 func TestRecordTeacherInYearStaff(t *testing.T) {
 	db, pool := newDB(t)
@@ -422,7 +422,7 @@ func TestRecordTeacherInYearStaff(t *testing.T) {
 	wantErr(t, err, models.ErrTeacherNotFound)
 	_, err = insert(uuid.NewV7())
 	wantErr(t, err, models.ErrTeacherNotFound)
-	removed, err := insert(w.teachers[1])
+	staffDeleted, err := insert(w.teachers[1])
 	mustNoErr(t, err)
 	rec, err := insert(w.teachers[2])
 	mustNoErr(t, err)
@@ -434,7 +434,7 @@ func TestRecordTeacherInYearStaff(t *testing.T) {
 	if yearOfRow != w.year {
 		t.Fatalf("row of year %v, want %v", yearOfRow, w.year)
 	}
-	for _, r := range []*models.Record{removed, rec} {
+	for _, r := range []*models.Record{staffDeleted, rec} {
 		got, err := repo.GetRecord(t.Context(), r.ID())
 		mustNoErr(t, err)
 		sameRecord(t, "teacher by user id", got.Data(), r.Data())

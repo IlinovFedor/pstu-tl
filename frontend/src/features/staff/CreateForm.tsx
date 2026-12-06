@@ -1,5 +1,5 @@
 // Добавление человека в состав года. Не заданные должность и ставка сервер берёт из последней строки человека
-// в других годах; строк нет — должность обязательна, ставка 1. Убранного из состава не добавляют, а возвращают.
+// в других годах; строк нет — должность обязательна, ставка 1. Удалённого из состава не добавляют, а восстанавливают.
 import { useMemo, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { describeError, isApiError } from '@/api/errors';
@@ -24,12 +24,12 @@ export function CreateForm({
   onRestore,
 }: {
   yearId: string;
-  /** Весь состав года, включая убранных */
+  /** Весь состав года, включая удалённых */
   staff: YearTeacher[];
   onCancel: () => void;
   /** Открыть строку человека (id пользователя) */
   onCreated: (userId: string) => void;
-  /** Вернуть убранного из состава */
+  /** Восстановить удалённого из состава */
   onRestore: (row: YearTeacher) => void;
 }) {
   const users = useQuery(usersQuery({ showDeleted: true }));
@@ -46,12 +46,12 @@ export function CreateForm({
       (users.data ?? [])
         .filter((u) => !u.deletedAt && !(rows.has(u.id) && !rows.get(u.id)!.deletedAt))
         .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
-        .map((u) => ({ id: u.id, name: u.name, description: rows.has(u.id) ? 'убран из состава' : undefined })),
+        .map((u) => ({ id: u.id, name: u.name, description: rows.has(u.id) ? 'удалён из состава' : undefined })),
     [users.data, rows],
   );
 
   const row = userId ? rows.get(userId) : undefined;
-  const removed = row?.deletedAt ? row : undefined;
+  const deletedRow = row?.deletedAt ? row : undefined;
   const existing = row && !row.deletedAt ? row : undefined;
   const dispatcher = job !== LATEST && !isTeacherJob(job);
   const conflict = isApiError(create.error, 'alreadyInYear');
@@ -107,15 +107,15 @@ export function CreateForm({
       {row || conflict ? (
         <div role="status" className="flex flex-col items-start gap-2 border-l-3 border-warn pl-2">
           <span>
-            {removed
-              ? 'Человек убран из состава этого года. Его можно вернуть с прежними должностью и ставкой.'
+            {deletedRow
+              ? 'Человек удалён из состава этого года. Его можно восстановить с прежними должностью и ставкой.'
               : existing
                 ? 'Человек уже в составе этого года.'
                 : describeError(create.error).text}
           </span>
-          {removed ? (
-            <Button variant="primary" onPress={() => onRestore(removed)}>
-              Вернуть в состав
+          {deletedRow ? (
+            <Button variant="primary" onPress={() => onRestore(deletedRow)}>
+              Восстановить в составе
             </Button>
           ) : (
             existing && (

@@ -336,7 +336,7 @@ func TestServicesImportStaff(t *testing.T) {
 	}
 
 	// удаление файла откатывает состав: диспетчер снова диспетчер, восстановленная строка снова удалена,
-	// новая убрана
+	// новая удалена
 	_, err = s.logSets.DeleteFile(ctx, imported.ID())
 	mustNoErr(t, err)
 	if got, _ := s.staff.GetYearTeacher(ctx, yearID, arkhipov.ID()); got.Job() != models.JobDispatcher {

@@ -36,7 +36,7 @@ get:
                 description: Сумма строк `summaryTeachers` с `job` `professor`, `departmentHead` и `dean` (`extHourlyWageTier3`)
                 $ref: ../components/schemas/Calculations.yaml
               summaryOverall:
-                description: Сумма всех строк `summaryTeachers`, включая удалённых пользователей и убранных из состава года
+                description: Сумма всех строк `summaryTeachers`, включая удалённых пользователей и удалённых из состава года
                 $ref: ../components/schemas/Calculations.yaml
               summaryIncomplete:
                 description: |

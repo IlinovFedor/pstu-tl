@@ -22,7 +22,7 @@ func NewYearTeacherService(transactor Transactor, repo YearTeacherRepository, re
 	return &YearTeacherService{transactor: transactor, repo: repo, recordsRepo: recordsRepo}
 }
 
-// GetYearTeachers состав года; showDeleted - и убранные из состава строки. Года нет - models.ErrUnknownYear
+// GetYearTeachers состав года; showDeleted - и удалённые из состава строки. Года нет - models.ErrUnknownYear
 func (s *YearTeacherService) GetYearTeachers(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.YearTeacher, error) {
 	teachers, err := s.repo.GetYearTeachers(ctx, yearID)
 	if err != nil || showDeleted {
@@ -97,7 +97,7 @@ func (s *YearTeacherService) UpdateYearTeacher(ctx context.Context, yearID, user
 	return models.NewYearTeacher(row.ID(), data), nil
 }
 
-// DeleteYearTeacher убирает человека из состава года (мягко). Часы в записях остаются: у записей появляется
+// DeleteYearTeacher удаляет человека из состава года (мягко). Часы в записях остаются: у записей появляется
 // мягкая ошибка models.RecordIssueDeletedYearTeacher
 func (s *YearTeacherService) DeleteYearTeacher(ctx context.Context, yearID, userID uuid.UUID) error {
 	row, err := s.repo.GetYearTeacher(ctx, yearID, userID)
@@ -108,7 +108,7 @@ func (s *YearTeacherService) DeleteYearTeacher(ctx context.Context, yearID, user
 	return err
 }
 
-// RestoreYearTeacher возвращает человека в состав года
+// RestoreYearTeacher восстанавливает человека в составе года
 func (s *YearTeacherService) RestoreYearTeacher(ctx context.Context, yearID, userID uuid.UUID) (*models.YearTeacher, error) {
 	row, err := s.repo.GetYearTeacher(ctx, yearID, userID)
 	if err != nil {

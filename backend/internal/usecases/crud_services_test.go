@@ -292,7 +292,7 @@ func TestRecord_TeachersBatchRevert(t *testing.T) {
 		t.Fatal("unknown teacher must not write a log set")
 	}
 
-	// удалённый пользователь и убранный из состава года преподаватель разрешены
+	// удалённый пользователь и удалённый из состава года преподаватель разрешены
 	must(t, e.users().DeleteUser(ctx, teacher))
 	must(t, NewYearTeacherService(e.f.tx, e.f.yearTeachers, e.f.records).DeleteYearTeacher(ctx, e.yearID, teacher))
 	if _, err := e.records.UpdateRecord(ctx, r1.ID(), withTeachers(r1, false, models.NewTeacherHours(teacher, 1, true))); err != nil {

@@ -495,7 +495,7 @@ func TestRecordDeletedRefs(t *testing.T) {
 	for _, g := range got.Groups {
 		deleted[g.Group.ID] = g.Group.DeletedAt != nil
 	}
-	// ссылка на преподавателя - пользователь: убранный из состава года пользователь не удалён
+	// ссылка на преподавателя - пользователь: удалённый из состава года пользователь не удалён
 	if got.Discipline.DeletedAt == nil || got.Classroom.DeletedAt == nil || got.Teachers[0].Teacher.DeletedAt == nil ||
 		got.Teachers[1].Teacher.DeletedAt != nil ||
 		!deleted[e.group1] || deleted[e.group2] {

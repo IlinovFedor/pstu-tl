@@ -111,7 +111,7 @@ func TestYearStaff(t *testing.T) {
 		t.Fatalf("staff: %+v", list)
 	}
 
-	// убрать из состава года можно и при часах: у записи мягкая ошибка
+	// удалить из состава года можно и при часах: у записи мягкая ошибка
 	c.do(http.MethodDelete, rowPath, nil).expect(t, http.StatusNoContent, nil)
 	c.do(http.MethodDelete, rowPath, nil).expectError(t, http.StatusBadRequest, "badRequest")
 	if r := getRecord(t, c, rec.ID); !slices.Equal(r.Issues, []string{"deletedYearTeacher"}) {
@@ -124,15 +124,15 @@ func TestYearStaff(t *testing.T) {
 	}
 	c.do(http.MethodGet, staffPath, nil).expect(t, http.StatusOK, &list)
 	if ids := yearTeacherUsers(list); len(ids) != 4 || slices.Contains(ids, person) {
-		t.Fatalf("staff without removed: %+v", list)
+		t.Fatalf("staff without deleted: %+v", list)
 	}
 	c.do(http.MethodGet, staffPath+"?showDeleted=true", nil).expect(t, http.StatusOK, &list)
 	if len(list) != 5 {
-		t.Fatalf("staff with removed: %+v", list)
+		t.Fatalf("staff with deleted: %+v", list)
 	}
 	c.do(http.MethodGet, rowPath, nil).expect(t, http.StatusOK, &got)
 	if got.DeletedAt == nil {
-		t.Fatalf("removed row: %+v", got)
+		t.Fatalf("deleted row: %+v", got)
 	}
 	// удалённую строку не добавляют заново, а восстанавливают
 	c.do(http.MethodPost, staffPath, map[string]any{"userId": person}).expectError(t, http.StatusConflict, "alreadyInYear")

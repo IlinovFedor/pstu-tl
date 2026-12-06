@@ -55,8 +55,8 @@ export function EditForm({
       )}
       {row.deletedAt && (
         <div className="border-l-3 border-warn pl-2">
-          Убран из состава года. Его назначения остались в записях и считаются в нагрузке (ошибка «
-          {recordIssueShort.deletedYearTeacher}»). Правка не возвращает его в состав.
+          Удалён из состава года. Его назначения остались в записях и считаются в нагрузке (ошибка «
+          {recordIssueShort.deletedYearTeacher}»). Правка не восстанавливает его в составе.
         </div>
       )}
       <Field

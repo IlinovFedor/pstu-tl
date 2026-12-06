@@ -185,7 +185,7 @@ func TestYearTeacher_RevertKeepsHoursOnTeachers(t *testing.T) {
 		t.Fatal("failed revert must change nothing")
 	}
 
-	// вернуть должность преподавателя, назначить часы; откат возврата сделал бы его диспетчером с часами
+	// вернуть должность преподавателя, назначить часы; откат восстановления сделал бы его диспетчером с часами
 	_, err = ys.UpdateYearTeacher(ctx, e.yearID, user, models.JobAssistant, ptrTo(models.TeacherWage(1)))
 	must(t, err)
 	_, err = e.records.BatchEdit(ctx, RecordBatch{RecordIDs: []uuid.UUID{r.ID()}, AssignTeacher: &user})
@@ -203,7 +203,7 @@ func TestYearTeacher_RevertKeepsHoursOnTeachers(t *testing.T) {
 		t.Fatalf("log set changes: %+v", changes)
 	}
 
-	// откат создания строки состава убирает человека из состава (мягко), часы остаются
+	// откат создания строки состава удаляет человека из состава (мягко), часы остаются
 	rev, err := e.logSets.Revert(ctx, history[0].LogSet.ID())
 	must(t, err)
 	if got, _ := ys.GetYearTeacher(ctx, e.yearID, user); got.DeletedAt() == nil || rev.Kind() != models.LogSetKindRevert {

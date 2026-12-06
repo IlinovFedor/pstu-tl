@@ -19,7 +19,7 @@ const byUser = (yearId: string, userId: string) => ({ path: { yearId, userId } }
 export const isGone = (t: YearTeacher) => !!t.deletedAt || !!t.user.deletedAt;
 
 /**
- * Весь состав года, включая убранных из него: экран состава фильтрует сам, комбобоксы показывают убранных
+ * Весь состав года, включая удалённых из него: экран состава фильтрует сам, комбобоксы показывают удалённых
  * помеченными (назначение на них остаётся в записях).
  */
 export function useYearStaff(yearId: string) {
@@ -70,7 +70,7 @@ export function useCreateYearTeacher(yearId: string) {
       putRow(qc, yearId, row);
       return invalidateYear(qc, yearId);
     },
-    // строка уже есть: список устарел, обновляем его, чтобы форма предложила вернуть или открыть её
+    // строка уже есть: список устарел, обновляем его, чтобы форма предложила восстановить или открыть её
     onError: (e) => isApiError(e, 'alreadyInYear') && qc.invalidateQueries({ queryKey: keys.yearStaff(yearId, true) }),
   });
 }
@@ -95,7 +95,7 @@ export function useUpdateYearTeacher(yearId: string, userId: string) {
   });
 }
 
-/** Убрать из состава или вернуть в него */
+/** Удалить из состава или восстановить в нём */
 export function useToggleYearTeacher(yearId: string) {
   const qc = useQueryClient();
   return useMutation({

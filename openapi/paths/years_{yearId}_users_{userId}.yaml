@@ -72,14 +72,14 @@ put:
       $ref: ../components/responses/InternalServerError.yaml
 delete:
   operationId: DeleteYearUser
-  summary: Убрать человека из состава года
+  summary: Удалить человека из состава года
   description: |
     Мягкое удаление строки, одна операция `delete` этого года. Разрешено и при часах в записях года: назначения остаются и считаются в нагрузке, записи получают issue `deletedYearTeacher`. Строка уже удалена - 400; строки нет - 404 `unknownYearTeacher`
   tags:
     - Year's staff
   responses:
     '204':
-      description: Человек убран из состава года
+      description: Человек удалён из состава года
     '400':
       $ref: ../components/responses/BadRequest.yaml
     '401':

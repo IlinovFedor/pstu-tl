@@ -64,8 +64,8 @@ func TestYearLoad(t *testing.T) {
 	addStaff(t, c, e.year, teacher3, "associateProfessor", 1)
 	idle := createUser(t, c, "Григорьев Г. Г.")
 	addStaff(t, c, e.year, idle, "assistant", 1)
-	removed := createUser(t, c, "Дмитриев Д. Д.")
-	addStaff(t, c, e.year, removed, "assistant", 1)
+	staffDeleted := createUser(t, c, "Дмитриев Д. Д.")
+	addStaff(t, c, e.year, staffDeleted, "assistant", 1)
 	physics := createRef(t, c, "/disciplines", "Физика")
 	chemistry := createRef(t, c, "/disciplines", "Химия")
 
@@ -94,9 +94,9 @@ func TestYearLoad(t *testing.T) {
 	createRecord(t, c, e.year, lecture)
 	c.do(http.MethodDelete, "/users/"+teacher3, nil).expect(t, http.StatusNoContent, nil)
 	c.do(http.MethodDelete, "/users/"+idle, nil).expect(t, http.StatusNoContent, nil)
-	// убранные из состава года: с часами в живых записях остаются в ведомости, без часов - нет
+	// удалённые из состава года: с часами в живых записях остаются в ведомости, без часов - нет
 	c.do(http.MethodDelete, "/years/"+e.year+"/users/"+e.teacher2, nil).expect(t, http.StatusNoContent, nil)
-	c.do(http.MethodDelete, "/years/"+e.year+"/users/"+removed, nil).expect(t, http.StatusNoContent, nil)
+	c.do(http.MethodDelete, "/years/"+e.year+"/users/"+staffDeleted, nil).expect(t, http.StatusNoContent, nil)
 	// в другом году часы не считаются; там у того же человека своя должность и ставка
 	addStaff(t, c, e.otherYear, e.teacher1, "assistant", 0.5)
 	createRecord(t, c, e.otherYear, e.request(100, assign(e.teacher1, 100, false)))
@@ -118,7 +118,7 @@ func TestYearLoad(t *testing.T) {
 	for _, r := range teachers.SummaryTeachers {
 		rows[r.UserID] = r
 	}
-	if len(rows) != 3 || rows[idle].ID != "" || rows[removed].ID != "" || rows[e.dispatcher].ID != "" ||
+	if len(rows) != 3 || rows[idle].ID != "" || rows[staffDeleted].ID != "" || rows[e.dispatcher].ID != "" ||
 		rows[teacher3].User.DeletedAt == nil || rows[teacher3].DeletedAt != nil ||
 		rows[e.teacher2].DeletedAt == nil || rows[e.teacher2].User.DeletedAt != nil ||
 		rows[e.teacher1].Job != "professor" || rows[e.teacher1].Wage == nil || *rows[e.teacher1].Wage != 1 ||
