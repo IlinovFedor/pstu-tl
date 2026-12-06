@@ -13,7 +13,7 @@ get:
   responses:
     '200':
       description: |
-        Сводная ведомость ППС. Строки по преподавателям (пользователям с ролью-должностью, группы ставок по `role`) - `Calculations` каждого. Отдаются живые преподаватели и удалённые, у которых есть назначения в живых записях года (с `deletedAt`, иначе их часы не увидеть)
+        Сводная ведомость ППС. Строки - преподаватели состава года (строки состава с должностью, не `dispatcher`) с `Calculations` каждого; должность и ставка - этого года, группы стоимости часа заочников - по `job` (см. `Job`). Строка отдаётся, если живы и строка состава, и пользователь, а также если у человека есть часы в живых записях года (иначе этих часов не увидеть); удалённость видна по `deletedAt` строки и `user.deletedAt`
       content:
         application/json:
           schema:
@@ -27,16 +27,16 @@ get:
               - summaryTeachers
             properties:
               summaryTier1:
-                description: Сумма строк `summaryTeachers` ассистентов и ст. преподавателей (стоимость часа заочников `extHourlyWageTier1`)
+                description: Сумма строк `summaryTeachers` с `job` `assistant` и `seniorLecturer` (стоимость часа заочников `extHourlyWageTier1`)
                 $ref: ../components/schemas/Calculations.yaml
               summaryTier2:
-                description: Сумма строк `summaryTeachers` доцентов (`extHourlyWageTier2`)
+                description: Сумма строк `summaryTeachers` с `job` `associateProfessor` (`extHourlyWageTier2`)
                 $ref: ../components/schemas/Calculations.yaml
               summaryTier3:
-                description: Сумма строк `summaryTeachers` профессоров, зав. кафедрой и деканов (`extHourlyWageTier3`)
+                description: Сумма строк `summaryTeachers` с `job` `professor`, `departmentHead` и `dean` (`extHourlyWageTier3`)
                 $ref: ../components/schemas/Calculations.yaml
               summaryOverall:
-                description: Сумма всех строк `summaryTeachers`, включая удалённых преподавателей
+                description: Сумма всех строк `summaryTeachers`, включая удалённых пользователей и убранных из состава года
                 $ref: ../components/schemas/Calculations.yaml
               summaryIncomplete:
                 description: |
@@ -46,7 +46,7 @@ get:
                 type: array
                 items:
                   allOf:
-                    - $ref: ../components/schemas/UserResponse.yaml
+                    - $ref: ../components/schemas/YearTeacherResponse.yaml
                     - $ref: ../components/schemas/Calculations.yaml
     '400':
       $ref: ../components/responses/BadRequest.yaml

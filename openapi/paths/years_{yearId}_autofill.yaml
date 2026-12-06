@@ -10,7 +10,8 @@ post:
   tags:
     - Auto
   summary: Автозаполнение нагрузки с другого года по преподавателям
-  description: Переносит назначения преподавателей `teacherIds` (без параметра - всех) из записей года `sourceYearId` в записи года `yearId` одной операцией `autofill` этого года. У записей меняются только `teachers`. Откат - как у любой операции (`POST /log-sets/{logSetId}/revert`).
+  description: |
+    Переносит назначения преподавателей `teacherIds` (id пользователей; без параметра - всех преподавателей состава года `yearId`) из записей года `sourceYearId` в записи года `yearId` одной операцией `autofill` этого года. У записей меняются только `teachers`. Часы назначаются только людям, которые в составе года `yearId` преподаватели: человека нет в составе года `yearId` или он там `dispatcher` - 404 `teacherNotFound`. Откат - как у любой операции (`POST /log-sets/{logSetId}/revert`).
   parameters:
     - name: sourceYearId
       in: query

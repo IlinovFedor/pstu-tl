@@ -1,0 +1,92 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  - name: userId
+    in: path
+    required: true
+    description: Id пользователя (не строки состава года)
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetYearUser
+  summary: Получить строку состава года
+  description: Строка человека в составе года, удалённая тоже. Строки нет - 404 `unknownYearTeacher`
+  tags:
+    - Year's staff
+  responses:
+    '200':
+      description: Строка состава года
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/YearTeacherResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+put:
+  operationId: UpdateYearUser
+  summary: Изменить должность и ставку в году
+  description: |
+    Заменяет должность и ставку человека в этом году, одна операция `update` этого года; удалённая строка остаётся удалённой. Строки нет - 404 `unknownYearTeacher`. Ставка есть ровно у преподавателей: у `dispatcher` - `null`, у остальных - число, иначе 400.
+
+    Сменить должность на `dispatcher`, когда у человека есть часы хотя бы в одной записи этого года, включая удалённые записи, - 409 `teacherHasHours`: сначала снимите назначения
+  tags:
+    - Year's staff
+  requestBody:
+    description: Новые должность и ставка
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/YearTeacherRequest.yaml
+  responses:
+    '200':
+      description: Изменённая строка состава года
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/YearTeacherResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '409':
+      $ref: ../components/responses/Conflict.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+delete:
+  operationId: DeleteYearUser
+  summary: Убрать человека из состава года
+  description: |
+    Мягкое удаление строки, одна операция `delete` этого года. Разрешено и при часах в записях года: назначения остаются и считаются в нагрузке, записи получают issue `deletedYearTeacher`. Строка уже удалена - 400; строки нет - 404 `unknownYearTeacher`
+  tags:
+    - Year's staff
+  responses:
+    '204':
+      description: Человек убран из состава года
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

@@ -1,4 +1,4 @@
-description: Модель пользователя для правки. Заменяет данные целиком. Пароль здесь не меняется, для этого `POST /users/{userId}/change-password`
+description: Модель пользователя для правки - имя и `login`. Заменяет их целиком; роль не меняется. Пароль здесь не меняется, для этого `POST /users/{userId}/change-password`
 allOf:
   - $ref: ./UserBase.yaml
   - type: object

@@ -1,16 +1,9 @@
 get:
   summary: Получить список пользователей системы
-  description: Служебных пользователей (`admin`, `system`) в списке нет; по id они доступны, а в журнале приходят с именами как авторы операций
+  description: Учётки людей (роль `user`). Служебных пользователей (`admin`, `system`) в списке нет; по id они доступны, а в журнале приходят с именами как авторы операций. Должности и ставки людей - в составе года (`GET /years/{yearId}/users`)
   operationId: GetUsers
   parameters:
     - $ref: ../components/parameters/ShowDeleted.yaml
-    - name: teachersOnly
-      in: query
-      required: false
-      description: Только преподаватели (роль-должность)
-      schema:
-        type: boolean
-        default: false
     - name: hasPassword
       in: query
       required: false
@@ -38,7 +31,7 @@ get:
       $ref: ../components/responses/InternalServerError.yaml
 post:
   summary: Создать пользователя
-  description: Одна операция `create` без года. Роль `admin` или `system` - 400. Кафедра, которой нет, - 404 `unknownDepartment`. Занятый `login` - 409 `duplicateLogin`, занятая пара (кафедра, имя) - 409 `duplicateName`
+  description: Создаёт пользователя с ролью `user`, одна операция `create` без года. В составы годов он не попадает, его добавляют туда отдельно (`POST /years/{yearId}/users`). Занятый `login` - 409 `duplicateLogin`, занятое имя (без учёта регистра, в том числе удалённым пользователем) - 409 `duplicateName`
   operationId: CreateUser
   tags:
     - Catalog users
@@ -62,8 +55,6 @@ post:
       $ref: ../components/responses/Unauthorized.yaml
     '403':
       $ref: ../components/responses/Forbidden.yaml
-    '404':
-      $ref: ../components/responses/NotFound.yaml
     '409':
       $ref: ../components/responses/Conflict.yaml
     '500':

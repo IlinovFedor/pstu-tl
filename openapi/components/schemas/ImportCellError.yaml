@@ -7,7 +7,7 @@ required:
   - code
 properties:
   sheet:
-    description: Лист (`Осенний семестр`, `КафедраMap`, ...)
+    description: Лист (`Осенний семестр`, `КорпусMap`, ...)
     type: string
   cell:
     description: Адрес ячейки (`R14`)

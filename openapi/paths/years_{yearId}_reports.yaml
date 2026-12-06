@@ -53,9 +53,10 @@ post:
                 items:
                   $ref: ../components/schemas/FileReportResponse.yaml
               teachers:
+                description: Преподаватели состава года (строки состава)
                 type: array
                 items:
-                  $ref: ../components/schemas/UserResponse.yaml
+                  $ref: ../components/schemas/YearTeacherResponse.yaml
     '400':
       $ref: ../components/responses/BadRequest.yaml
     '401':
@@ -89,9 +90,10 @@ get:
                 items:
                   $ref: ../components/schemas/FileReportResponse.yaml
               teachers:
+                description: Преподаватели состава года (строки состава)
                 type: array
                 items:
-                  $ref: ../components/schemas/UserResponse.yaml
+                  $ref: ../components/schemas/YearTeacherResponse.yaml
     '400':
       $ref: ../components/responses/BadRequest.yaml
     '401':

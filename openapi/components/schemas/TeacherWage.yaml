@@ -1,6 +1,4 @@
-description: Ставка преподавателя
+description: Доля ставки преподавателя в учебном году (`1` - полная ставка), не меньше 0
 type: number
-enum:
-  - 0.25
-  - 0.5
-  - 1
+format: float
+minimum: 0

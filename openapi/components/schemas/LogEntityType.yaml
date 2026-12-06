@@ -1,6 +1,7 @@
 description: |
   Тип сущности в изменении и что сервер кладёт в `entity.name` (имя по состоянию после операции, `new`):
-  - `faculty`, `department`, `building`, `classroom`, `specialization`, `discipline`, `user` - `name` (преподаватели - тоже `user`);
+  - `faculty`, `department`, `building`, `classroom`, `specialization`, `discipline`, `user` - `name`;
+  - `yearTeacher` - строка состава года: имя пользователя (`entity.id` - id строки, не пользователя);
   - `group` - `displayName` группы (`ЭТФ АСУ-21-1б`);
   - `year` - номер года (`name`) строкой;
   - `record` - дисциплина и группы записи (`Математика, ЭТФ АСУ-21-1б`);
@@ -16,5 +17,6 @@ enum:
   - group
   - user
   - year
+  - yearTeacher
   - record
   - fileImport

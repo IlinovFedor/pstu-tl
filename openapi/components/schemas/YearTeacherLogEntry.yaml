@@ -1,0 +1,4 @@
+description: Изменение строки состава года в одной операции, для истории сущности
+allOf:
+  - $ref: ./LogEntryBase.yaml
+  - $ref: ./YearTeacherLogChange.yaml

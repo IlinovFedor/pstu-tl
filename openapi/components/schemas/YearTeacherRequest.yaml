@@ -1,0 +1,14 @@
+description: |
+  Должность и ставка человека в учебном году, для правки строки состава года. Заменяет обе целиком. Ставка есть ровно у преподавателей: у `dispatcher` - `null`, у остальных должностей - число; иначе 400
+type: object
+required:
+  - job
+  - wage
+properties:
+  job:
+    $ref: ./Job.yaml
+  wage:
+    description: Ставка в этом году; `null` у `dispatcher`
+    oneOf:
+      - $ref: ./TeacherWage.yaml
+      - type: 'null'

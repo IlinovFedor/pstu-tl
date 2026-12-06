@@ -1,4 +1,4 @@
-description: Модель пользователя для создания
+description: Модель пользователя для создания. Пользователь создаётся с ролью `user`
 allOf:
   - $ref: ./UserBase.yaml
   - type: object
