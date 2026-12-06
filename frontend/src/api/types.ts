@@ -20,6 +20,8 @@ export type ImportCellErrorCode = S<'ImportCellErrorCode'>;
 export type PlanHours = S<'PlanHours'>;
 export type Term = S<'Term'>;
 export type StudyForm = S<'StudyForm'>;
+/** Тип группы: студенческий (StudentGroupType) или аспирантский */
+export type GroupType = S<'StudentGroupType'> | S<'PostgraduateGroupBase'>['groupType'];
 export type GroupResponse = S<'GroupResponse'>;
 export type LogSet = S<'LogSet'>;
 export type LogSetKind = S<'LogSetKind'>;

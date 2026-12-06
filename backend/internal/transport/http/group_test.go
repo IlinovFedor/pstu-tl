@@ -46,22 +46,22 @@ func TestGroups(t *testing.T) {
 	iis := createRef(t, c, "/specializations", "ИИС")
 
 	student := map[string]any{
-		"facultyId": faculty, "specializationId": asu, "yearOfEnrollment": 2021, "sequenceNumber": 1, "groupType": "б",
+		"facultyId": faculty, "specializationId": asu, "yearOfEnrollment": 2021, "sequenceNumber": 1, "groupType": "bachelor",
 	}
 	var st group
 	c.do(http.MethodPost, "/groups", student).expect(t, http.StatusCreated, &st)
 	if st.ID == "" || st.DisplayName != "ЭТФ АСУ-21-1б" || st.FacultyID != faculty || st.SpecializationID != asu ||
-		st.GroupType != "б" || st.YearOfEnrollment != 2021 || st.SequenceNumber != 1 || st.DeletedAt != nil {
+		st.GroupType != "bachelor" || st.YearOfEnrollment != 2021 || st.SequenceNumber != 1 || st.DeletedAt != nil {
 		t.Fatalf("student created: %+v", st)
 	}
 	c.do(http.MethodPost, "/groups", student).expectError(t, http.StatusConflict, "codeDuplicateName")
 
 	postgraduate := map[string]any{
-		"specializationId": iis, "departmentId": department, "snr": "2.3.5", "yearOfEnrollment": 2021, "groupType": "асп",
+		"specializationId": iis, "departmentId": department, "snr": "2.3.5", "yearOfEnrollment": 2021, "groupType": "postgraduate",
 	}
 	var pg group
 	c.do(http.MethodPost, "/groups", postgraduate).expect(t, http.StatusCreated, &pg)
-	if pg.ID == "" || pg.DisplayName != "ИИС ИТАС 2.3.5-21" || pg.DepartmentID != department || pg.Snr != "2.3.5" || pg.GroupType != "асп" {
+	if pg.ID == "" || pg.DisplayName != "ИИС ИТАС 2.3.5-21" || pg.DepartmentID != department || pg.Snr != "2.3.5" || pg.GroupType != "postgraduate" {
 		t.Fatalf("postgraduate created: %+v", pg)
 	}
 	c.do(http.MethodPost, "/groups", postgraduate).expectError(t, http.StatusConflict, "codeDuplicateName")
@@ -80,13 +80,13 @@ func TestGroups(t *testing.T) {
 	c.do(http.MethodPost, "/groups", badPG).expectError(t, http.StatusNotFound, "codeUnknownDepartment")
 
 	// не хватает полей вида: ogen не выбирает вид и отвечает 400
-	c.do(http.MethodPost, "/groups", map[string]any{"groupType": "б"}).expectError(t, http.StatusBadRequest, "codeBadRequest")
+	c.do(http.MethodPost, "/groups", map[string]any{"groupType": "bachelor"}).expectError(t, http.StatusBadRequest, "codeBadRequest")
 
 	var updated group
 	student["sequenceNumber"] = 2
-	student["groupType"] = "бз"
+	student["groupType"] = "bachelorPartTime"
 	c.do(http.MethodPut, "/groups/"+st.ID, student).expect(t, http.StatusOK, &updated)
-	if updated.DisplayName != "ЭТФ АСУ-21-2бз" || updated.GroupType != "бз" || updated.SequenceNumber != 2 {
+	if updated.DisplayName != "ЭТФ АСУ-21-2бз" || updated.GroupType != "bachelorPartTime" || updated.SequenceNumber != 2 {
 		t.Fatalf("student updated: %+v", updated)
 	}
 	var updatedPg group
@@ -130,21 +130,21 @@ func TestGroups(t *testing.T) {
 		}
 	}
 	if history[0].Prev != nil || history[0].Entity.Name != "ЭТФ АСУ-21-1б" ||
-		history[1].Prev.GroupType != "б" || history[1].New.GroupType != "бз" || history[1].Entity.Name != "ЭТФ АСУ-21-2бз" {
+		history[1].Prev.GroupType != "bachelor" || history[1].New.GroupType != "bachelorPartTime" || history[1].Entity.Name != "ЭТФ АСУ-21-2бз" {
 		t.Errorf("history prev/new: %+v", history[:2])
 	}
 	var pgHistory []groupLogEntry
 	c.do(http.MethodGet, "/groups/"+pg.ID+"/history", nil).expect(t, http.StatusOK, &pgHistory)
-	if len(pgHistory) != 2 || pgHistory[1].New.GroupType != "асп" || pgHistory[1].New.Snr != "2.3.6" || pgHistory[1].Entity.Name != "ИИС ИТАС 2.3.6-21" {
+	if len(pgHistory) != 2 || pgHistory[1].New.GroupType != "postgraduate" || pgHistory[1].New.Snr != "2.3.6" || pgHistory[1].Entity.Name != "ИИС ИТАС 2.3.6-21" {
 		t.Errorf("postgraduate history: %+v", pgHistory)
 	}
 
 	// вид группы меняется правкой: студенческая группа становится аспирантской
 	var switched group
 	c.do(http.MethodPut, "/groups/"+st.ID, map[string]any{
-		"specializationId": iis, "departmentId": department, "snr": "2.3.7", "yearOfEnrollment": 2022, "groupType": "асп",
+		"specializationId": iis, "departmentId": department, "snr": "2.3.7", "yearOfEnrollment": 2022, "groupType": "postgraduate",
 	}).expect(t, http.StatusOK, &switched)
-	if switched.ID != st.ID || switched.GroupType != "асп" || switched.DisplayName != "ИИС ИТАС 2.3.7-22" || switched.FacultyID != "" {
+	if switched.ID != st.ID || switched.GroupType != "postgraduate" || switched.DisplayName != "ИИС ИТАС 2.3.7-22" || switched.FacultyID != "" {
 		t.Fatalf("switched: %+v", switched)
 	}
 

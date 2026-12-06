@@ -1,5 +1,5 @@
 description: |
-  Форма обучения. Выводится из типа группы: б, с, м - `fullTime`; бз, бзу, боз, бозу, мз, моз - `partTime` (очно-заочные считаются заочными); асп - `postgraduate`
+  Форма обучения. Выводится из типа группы: `bachelor`, `specialist`, `master` - `fullTime`; остальные `StudentGroupType` - `partTime` (очно-заочные считаются заочными); `postgraduate` - `postgraduate`
 type: string
 enum:
   - fullTime

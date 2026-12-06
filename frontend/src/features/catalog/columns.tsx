@@ -4,7 +4,7 @@ import { createColumnHelper } from '@tanstack/react-table';
 import type { CatalogEntity } from '@/api/queries/catalog';
 import { useCatalog } from '@/api/queries/common';
 import type { CatalogKind } from '@/api/queries/keys';
-import { studyFormOf } from '@/lib/labels';
+import { groupTypeShort, studyFormOf } from '@/lib/labels';
 import { Deleted, FormTag, Tag } from '@/ui/StatusBadge';
 import { entityName } from './spec';
 
@@ -44,7 +44,7 @@ export function useColumns(kind: CatalogKind) {
     if (kind === 'groups') {
       return [
         nameColumn('Группа'),
-        col.accessor((x) => ('groupType' in x ? x.groupType : ''), { id: 'type', header: 'Тип', size: 56 }),
+        col.accessor((x) => ('groupType' in x ? groupTypeShort[x.groupType] : ''), { id: 'type', header: 'Тип', size: 56 }),
         // имена из других справочников — в cell: значения accessor таблица кэширует и после их загрузки не пересчитывает
         col.display({
           id: 'unit',

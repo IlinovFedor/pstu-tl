@@ -111,10 +111,10 @@ func newRecordEnv(t *testing.T, c *client) recordEnv {
 	asu := createRef(t, c, "/specializations", "АСУ")
 	department := createRef(t, c, "/departments", "ИТАС")
 	e.group1 = createWith(t, c, "/groups", map[string]any{
-		"facultyId": faculty, "specializationId": asu, "yearOfEnrollment": 2021, "sequenceNumber": 1, "groupType": "б",
+		"facultyId": faculty, "specializationId": asu, "yearOfEnrollment": 2021, "sequenceNumber": 1, "groupType": "bachelor",
 	})
 	e.group2 = createWith(t, c, "/groups", map[string]any{
-		"facultyId": faculty, "specializationId": asu, "yearOfEnrollment": 2023, "sequenceNumber": 2, "groupType": "б",
+		"facultyId": faculty, "specializationId": asu, "yearOfEnrollment": 2023, "sequenceNumber": 2, "groupType": "bachelor",
 	})
 	e.group1Name, e.group2Name = "ЭТФ АСУ-21-1б", "ЭТФ АСУ-23-2б"
 	building := createRef(t, c, "/buildings", "гл.")

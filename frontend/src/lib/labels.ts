@@ -1,12 +1,12 @@
 // Подписи enum схемы. Единственное место, где enum превращается в русский текст.
 import type {
   ClassroomRequirement,
+  GroupType,
   ImportCellErrorCode,
   LogEntityType,
   LogSetKind,
   RecordIssue,
   RecordType,
-  S,
   StudyForm,
   UserRole,
 } from '@/api/types';
@@ -157,10 +157,38 @@ export const subgroupLabel: Record<0 | 1 | 2, string> = {
 
 export const termLabel: Record<1 | 2, string> = { 1: '1 семестр', 2: '2 семестр' };
 
+/** Тип группы, коротко — суффикс в имени группы (комментарии к StudentGroupType) */
+export const groupTypeShort: Record<GroupType, string> = {
+  bachelor: 'б',
+  bachelorPartTime: 'бз',
+  bachelorPartTimeAccelerated: 'бзу',
+  bachelorEvening: 'боз',
+  bachelorEveningAccelerated: 'бозу',
+  specialist: 'с',
+  master: 'м',
+  masterPartTime: 'мз',
+  masterEvening: 'моз',
+  postgraduate: 'асп',
+};
+
+export const groupTypes = Object.keys(groupTypeShort) as GroupType[];
+
 /** Форма обучения по типу группы (описание StudyForm) */
-export function studyFormOf(groupType: S<'StudentGroupType'> | 'асп'): StudyForm {
-  if (groupType === 'асп') return 'postgraduate';
-  return groupType === 'б' || groupType === 'с' || groupType === 'м' ? 'fullTime' : 'partTime';
+const groupTypeForm: Record<GroupType, StudyForm> = {
+  bachelor: 'fullTime',
+  bachelorPartTime: 'partTime',
+  bachelorPartTimeAccelerated: 'partTime',
+  bachelorEvening: 'partTime',
+  bachelorEveningAccelerated: 'partTime',
+  specialist: 'fullTime',
+  master: 'fullTime',
+  masterPartTime: 'partTime',
+  masterEvening: 'partTime',
+  postgraduate: 'postgraduate',
+};
+
+export function studyFormOf(groupType: GroupType): StudyForm {
+  return groupTypeForm[groupType];
 }
 
 /** Ошибки ячеек шахматки (ImportCellError.code). Значение ячейки показывается рядом, в подписи его нет */

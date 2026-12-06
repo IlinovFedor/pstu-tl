@@ -116,7 +116,7 @@ func TestUsers(t *testing.T) {
 		discipline: createRef(t, c, "/disciplines", "Математика"),
 		group1: createWith(t, c, "/groups", map[string]any{
 			"facultyId": createRef(t, c, "/faculties", "ЭТФ"), "specializationId": createRef(t, c, "/specializations", "АСУ"),
-			"yearOfEnrollment": 2021, "sequenceNumber": 1, "groupType": "б",
+			"yearOfEnrollment": 2021, "sequenceNumber": 1, "groupType": "bachelor",
 		}),
 	}
 	yearID := createWith(t, c, "/years", map[string]any{

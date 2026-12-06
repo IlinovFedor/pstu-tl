@@ -1,11 +1,12 @@
 // Изменение одной сущности в операции: было → стало по полям. Общий для истории (HistoryDrawer) и ленты «Журнал».
 import type { ReactNode } from 'react';
 import { useCatalog, useYears, usersQuery } from '@/api/queries/common';
-import type { LogChange, S } from '@/api/types';
+import type { GroupType, LogChange, S } from '@/api/types';
 import { useQuery } from '@tanstack/react-query';
 import { formatDateTime, formatHours, formatYearName } from '@/lib/format';
 import {
   entityTypeLabel,
+  groupTypeShort,
   recordTypeShort,
   requirementShort,
   roleLabel,
@@ -112,6 +113,8 @@ function formatValue(field: string, v: unknown, names: Names, yearName: (id: str
       return names('discipline', v as string);
     case 'classroomId':
       return names('classroom', v as string);
+    case 'groupType':
+      return groupTypeShort[v as GroupType] ?? String(v);
     case 'role':
       return roleLabel[v as S<'UserRole'>] ?? String(v);
     case 'term':

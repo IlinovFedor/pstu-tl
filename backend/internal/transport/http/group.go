@@ -9,15 +9,15 @@ import (
 )
 
 var studentGroupTypes = map[api.StudentGroupType]models.GroupType{
-	api.StudentGroupType_0: models.GroupTypeBachelor,
-	api.StudentGroupType_1: models.GroupTypeBachelorPartTime,
-	api.StudentGroupType_2: models.GroupTypeBachelorPartTimeAccelerated,
-	api.StudentGroupType_3: models.GroupTypeBachelorEvening,
-	api.StudentGroupType_4: models.GroupTypeBachelorEveningAccelerated,
-	api.StudentGroupType_5: models.GroupTypeSpecialist,
-	api.StudentGroupType_6: models.GroupTypeMaster,
-	api.StudentGroupType_7: models.GroupTypeMasterPartTime,
-	api.StudentGroupType_8: models.GroupTypeMasterEvening,
+	api.StudentGroupTypeBachelor: models.GroupTypeBachelor,
+	api.StudentGroupTypeBachelorPartTime: models.GroupTypeBachelorPartTime,
+	api.StudentGroupTypeBachelorPartTimeAccelerated: models.GroupTypeBachelorPartTimeAccelerated,
+	api.StudentGroupTypeBachelorEvening: models.GroupTypeBachelorEvening,
+	api.StudentGroupTypeBachelorEveningAccelerated: models.GroupTypeBachelorEveningAccelerated,
+	api.StudentGroupTypeSpecialist: models.GroupTypeSpecialist,
+	api.StudentGroupTypeMaster: models.GroupTypeMaster,
+	api.StudentGroupTypeMasterPartTime: models.GroupTypeMasterPartTime,
+	api.StudentGroupTypeMasterEvening: models.GroupTypeMasterEvening,
 }
 
 // apiStudentGroupType тип студенческой группы в API; тип аспирантов сюда не попадает
@@ -44,7 +44,7 @@ func newGroupParts(d models.GroupData) (groupParts, error) {
 			DepartmentId:     pg.DepartmentID(),
 			Snr:              pg.Snr(),
 			YearOfEnrollment: d.YearOfEnrollment(),
-			GroupType:        api.PostgraduateGroupDataGroupType_,
+			GroupType:        api.PostgraduateGroupDataGroupTypePostgraduate,
 			DeletedAt:        deletedAt,
 		}}, nil
 	}
@@ -94,7 +94,7 @@ func groupResponse(ctx context.Context, r *refs, g *models.Group) (api.GroupResp
 			DepartmentId:     pg.DepartmentId,
 			Snr:              pg.Snr,
 			YearOfEnrollment: pg.YearOfEnrollment,
-			GroupType:        api.PostgraduateGroupResponseGroupType_,
+			GroupType:        api.PostgraduateGroupResponseGroupTypePostgraduate,
 			DeletedAt:        pg.DeletedAt,
 			DisplayName:      displayName,
 		}), nil

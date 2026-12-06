@@ -2,6 +2,7 @@
 // десяток операций. В нём есть все статусы: недо- и перераспределение, удалённый преподаватель, удалённая запись
 // с часами, пометки, заочники, аспиранты, доп. нагрузка. Опорные id — SEED в ids.ts.
 import type { LogChange, LogSet, S } from '@/api/types';
+import { groupTypeShort } from '@/lib/labels';
 import type { Db, DbGroup, DbRecord, DbUser, Named } from './db';
 import { KIND, SEED, seedId, uuid7 } from './ids';
 
@@ -150,12 +151,12 @@ export function seed(): Db {
   }));
 
   const groups: DbGroup[] = [
-    { id: G.asu231, facultyId: FACULTY.etf, specializationId: SPEC.asu, yearOfEnrollment: 2023, sequenceNumber: 1, groupType: 'б', deletedAt: null },
-    { id: G.asu232, facultyId: FACULTY.etf, specializationId: SPEC.asu, yearOfEnrollment: 2023, sequenceNumber: 2, groupType: 'б', deletedAt: null },
-    { id: G.ivt241, facultyId: FACULTY.etf, specializationId: SPEC.ivt, yearOfEnrollment: 2024, sequenceNumber: 1, groupType: 'б', deletedAt: null },
-    { id: G.asu221z, facultyId: FACULTY.etf, specializationId: SPEC.asu, yearOfEnrollment: 2022, sequenceNumber: 1, groupType: 'бз', deletedAt: null },
-    { id: G.pg24, specializationId: SPEC.pg, departmentId: DEP.itas, snr: 'СНР-1', yearOfEnrollment: 2024, groupType: 'асп', deletedAt: null },
-    { id: seedId(KIND.group, 6), facultyId: FACULTY.fpmm, specializationId: SPEC.ris, yearOfEnrollment: 2021, sequenceNumber: 1, groupType: 'м', deletedAt: '2026-09-02T08:00:00Z' },
+    { id: G.asu231, facultyId: FACULTY.etf, specializationId: SPEC.asu, yearOfEnrollment: 2023, sequenceNumber: 1, groupType: 'bachelor', deletedAt: null },
+    { id: G.asu232, facultyId: FACULTY.etf, specializationId: SPEC.asu, yearOfEnrollment: 2023, sequenceNumber: 2, groupType: 'bachelor', deletedAt: null },
+    { id: G.ivt241, facultyId: FACULTY.etf, specializationId: SPEC.ivt, yearOfEnrollment: 2024, sequenceNumber: 1, groupType: 'bachelor', deletedAt: null },
+    { id: G.asu221z, facultyId: FACULTY.etf, specializationId: SPEC.asu, yearOfEnrollment: 2022, sequenceNumber: 1, groupType: 'bachelorPartTime', deletedAt: null },
+    { id: G.pg24, specializationId: SPEC.pg, departmentId: DEP.itas, snr: 'СНР-1', yearOfEnrollment: 2024, groupType: 'postgraduate', deletedAt: null },
+    { id: seedId(KIND.group, 6), facultyId: FACULTY.fpmm, specializationId: SPEC.ris, yearOfEnrollment: 2021, sequenceNumber: 1, groupType: 'master', deletedAt: '2026-09-02T08:00:00Z' },
   ];
 
   const users: DbUser[] = TEACHERS.map(([name, login, role, wage], i) => ({
@@ -353,9 +354,9 @@ function seedLogSets(db: Db, pick: <X>(xs: X[]) => X): LogSet[] {
   const groupName = (id: string) => {
     const g = db.groups.find((x) => x.id === id)!;
     const yy = String(g.yearOfEnrollment % 100).padStart(2, '0');
-    return g.groupType === 'асп'
+    return g.groupType === 'postgraduate'
       ? `${nm(db.specializations, g.specializationId)} ${nm(db.departments, g.departmentId)} ${g.snr}-${yy}`
-      : `${nm(db.faculties, g.facultyId)} ${nm(db.specializations, g.specializationId)}-${yy}-${g.sequenceNumber}${g.groupType}`;
+      : `${nm(db.faculties, g.facultyId)} ${nm(db.specializations, g.specializationId)}-${yy}-${g.sequenceNumber}${groupTypeShort[g.groupType]}`;
   };
   const recName = (r: DbRecord) => [nm(db.disciplines, r.disciplineId), ...r.groups.map(groupName)].join(', ');
   const recChange = (r: DbRecord, prev: S<'RecordData'> | null, next = data(r)): LogChange => ({

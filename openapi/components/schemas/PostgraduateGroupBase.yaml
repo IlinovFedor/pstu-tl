@@ -25,4 +25,4 @@ properties:
   groupType:
     type: string
     enum:
-      - асп
+      - postgraduate

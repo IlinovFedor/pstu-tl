@@ -49,7 +49,7 @@ export function FieldControl(props: Props) {
           className="w-32"
           value={typeof value === 'string' ? value : null}
           onChange={(v) => v !== value && void onChange(v)?.catch(() => {})}
-          options={field.options.map((o) => ({ id: o, label: o }))}
+          options={field.options.map((o) => ({ id: o, label: field.optionLabel?.[o] ?? o }))}
         />
       );
     case 'int': {

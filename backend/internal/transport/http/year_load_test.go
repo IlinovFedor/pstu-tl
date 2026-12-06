@@ -58,7 +58,7 @@ func TestYearLoad(t *testing.T) {
 	faculty := createRef(t, c, "/faculties", "ГНФ")
 	specialization := createRef(t, c, "/specializations", "НГД")
 	partTime := createWith(t, c, "/groups", map[string]any{
-		"facultyId": faculty, "specializationId": specialization, "yearOfEnrollment": 2022, "sequenceNumber": 1, "groupType": "бз",
+		"facultyId": faculty, "specializationId": specialization, "yearOfEnrollment": 2022, "sequenceNumber": 1, "groupType": "bachelorPartTime",
 	})
 	var t1 struct {
 		DepartmentID string `json:"departmentId"`
