@@ -21,6 +21,7 @@ type Services struct {
 	Groups          *usecases.GroupService
 	Users           *usecases.UserService
 	Years           *usecases.YearService
+	YearTeachers    *usecases.YearTeacherService
 	Records         *usecases.RecordService
 	Imports         *usecases.FileImportService
 	LogSets         *usecases.LogSetService

@@ -107,10 +107,15 @@ func getUser(t *testing.T, c *client, id string) user {
 	return res
 }
 
-func putUser(c *client, u user, role string, wage *float64) response {
-	return c.do(http.MethodPut, "/users/"+u.ID, map[string]any{
-		"name": u.Name, "role": role, "departmentId": u.DepartmentID, "wage": wage, "login": u.Login,
-	})
+func getYearUser(t *testing.T, c *client, yearID, userID string) yearTeacher {
+	t.Helper()
+	var res yearTeacher
+	c.do(http.MethodGet, "/years/"+yearID+"/users/"+userID, nil).expect(t, http.StatusOK, &res)
+	return res
+}
+
+func putYearUser(c *client, yearID, userID, job string, wage any) response {
+	return c.do(http.MethodPut, "/years/"+yearID+"/users/"+userID, map[string]any{"job": job, "wage": wage})
 }
 
 func TestLogSets_Feed(t *testing.T) {
@@ -127,8 +132,16 @@ func TestLogSets_Feed(t *testing.T) {
 			t.Errorf("catalog item: %+v", item)
 		}
 	}
-	if items := feed(t, c, e.year); len(items) != 0 {
-		t.Fatalf("year feed before records: %+v", items)
+	// состав года - в ленте года
+	staff := feed(t, c, e.year)
+	if len(staff) != 3 {
+		t.Fatalf("year feed before records: %+v", staff)
+	}
+	for _, item := range staff {
+		ls := getLogSet(t, c, item.ID)
+		if item.Kind != "create" || item.ChangesCount != 1 || len(ls.Changes) != 1 || ls.Changes[0].EntityType != "yearTeacher" {
+			t.Errorf("staff item: %+v", ls)
+		}
 	}
 
 	r1 := createRecord(t, c, e.year, e.request(10, assign(e.teacher1, 4, false)))
@@ -138,7 +151,7 @@ func TestLogSets_Feed(t *testing.T) {
 	ls := batch(t, c, map[string]any{"recordIds": []string{r1.ID}, "setFlagged": true})
 
 	items := feed(t, c, e.year)
-	kinds := []string{"batchEdit", "update", "create", "create"}
+	kinds := []string{"batchEdit", "update", "create", "create", "create", "create", "create"}
 	if len(items) != len(kinds) || items[0].ID != ls.ID {
 		t.Fatalf("year feed: %+v", items)
 	}
@@ -217,17 +230,30 @@ func TestLogSets_GetAndRevert(t *testing.T) {
 		t.Fatalf("faculty after revert of revert: %+v", got)
 	}
 
-	// пользователь: смена роли
+	// пользователь: смена логина
 	teacher := getUser(t, c, e.teacher1)
-	putUser(c, teacher, "departmentHead", teacher.Wage).expect(t, http.StatusOK, nil)
-	roleChange := lastLogSet(t, c, "", "update")
-	prevUser, nextUser := decodeChange[user](t, singleChange(t, getLogSet(t, c, roleChange.ID), "user", entityRef{e.teacher1, "Архипов А. В."}))
-	if prevUser == nil || prevUser.Role != "professor" || nextUser.Role != "departmentHead" || nextUser.Login != teacher.Login {
+	c.do(http.MethodPut, "/users/"+e.teacher1, map[string]any{"name": teacher.Name, "login": "arkhipov"}).expect(t, http.StatusOK, nil)
+	loginChange := lastLogSet(t, c, "", "update")
+	prevUser, nextUser := decodeChange[user](t, singleChange(t, getLogSet(t, c, loginChange.ID), "user", entityRef{e.teacher1, "Архипов А. В."}))
+	if prevUser == nil || prevUser.Login != teacher.Login || nextUser.Login != "arkhipov" || nextUser.Role != "user" {
 		t.Fatalf("user update: %+v %+v", prevUser, nextUser)
 	}
-	revert(t, c, roleChange.ID)
-	if u := getUser(t, c, e.teacher1); u.Role != "professor" {
+	revert(t, c, loginChange.ID)
+	if u := getUser(t, c, e.teacher1); u.Login != teacher.Login {
 		t.Fatalf("user after revert: %+v", u)
+	}
+
+	// состав года: смена должности в ленте года
+	row := getYearUser(t, c, e.year, e.teacher1)
+	putYearUser(c, e.year, e.teacher1, "departmentHead", 1).expect(t, http.StatusOK, nil)
+	jobChange := lastLogSet(t, c, e.year, "update")
+	prevRow, nextRow := decodeChange[yearTeacherData](t, singleChange(t, getLogSet(t, c, jobChange.ID), "yearTeacher", entityRef{row.ID, "Архипов А. В."}))
+	if prevRow == nil || prevRow.Job != "professor" || nextRow.Job != "departmentHead" || nextRow.UserID != e.teacher1 || nextRow.YearID != e.year {
+		t.Fatalf("year teacher update: %+v %+v", prevRow, nextRow)
+	}
+	revert(t, c, jobChange.ID)
+	if got := getYearUser(t, c, e.year, e.teacher1); got.Job != "professor" {
+		t.Fatalf("year teacher after revert: %+v", got)
 	}
 
 	// запись: удаление и его откат в ленте года
@@ -291,23 +317,22 @@ func TestLogSets_RevertConflicts(t *testing.T) {
 		t.Fatal("password change reverted")
 	}
 
-	// откат смены роли оставил бы часы у dispatcher
-	dispatcher := getUser(t, c, e.dispatcher)
-	wage := 0.5
-	putUser(c, dispatcher, "assistant", &wage).expect(t, http.StatusOK, nil)
-	roleChange := lastLogSet(t, c, "", "update")
+	// откат смены должности оставил бы часы у dispatcher
+	putYearUser(c, e.year, e.dispatcher, "assistant", 0.5).expect(t, http.StatusOK, nil)
+	jobChange := lastLogSet(t, c, e.year, "update")
 	r := createRecord(t, c, e.year, e.request(10, assign(e.dispatcher, 4, false)))
-	c.do(http.MethodPost, "/log-sets/"+roleChange.ID+"/revert", nil).expectError(t, http.StatusConflict, "teacherHasHours")
-	if u := getUser(t, c, e.dispatcher); u.Role != "assistant" {
-		t.Fatalf("role after failed revert: %+v", u)
+	recordCreate := lastLogSet(t, c, e.year, "create")
+	c.do(http.MethodPost, "/log-sets/"+jobChange.ID+"/revert", nil).expectError(t, http.StatusConflict, "teacherHasHours")
+	if got := getYearUser(t, c, e.year, e.dispatcher); got.Job != "assistant" {
+		t.Fatalf("job after failed revert: %+v", got)
 	}
-	if last := lastLogSet(t, c, "", "update"); last.ID != roleChange.ID {
+	if last := lastLogSet(t, c, e.year, "create"); last.ID != recordCreate.ID {
 		t.Fatalf("failed revert in feed: %+v", last)
 	}
 	// без часов откат проходит
 	c.do(http.MethodPut, "/records/"+r.ID, e.request(10)).expect(t, http.StatusOK, nil)
-	revert(t, c, roleChange.ID)
-	if u := getUser(t, c, e.dispatcher); u.Role != "dispatcher" || u.Wage != nil {
-		t.Fatalf("role after revert: %+v", u)
+	revert(t, c, jobChange.ID)
+	if got := getYearUser(t, c, e.year, e.dispatcher); got.Job != "dispatcher" || got.Wage != nil {
+		t.Fatalf("job after revert: %+v", got)
 	}
 }

@@ -29,6 +29,7 @@ var errorStatuses = []errorStatus{
 
 	{models.ErrUnknownYear, http.StatusNotFound, api.ErrorCodeUnknownYear},
 	{models.ErrTeacherNotFound, http.StatusNotFound, api.ErrorCodeTeacherNotFound},
+	{models.ErrUnknownYearTeacher, http.StatusNotFound, api.ErrorCodeUnknownYearTeacher},
 	{models.ErrUnknownGroup, http.StatusNotFound, api.ErrorCodeUnknownGroup},
 	{models.ErrUnknownDiscipline, http.StatusNotFound, api.ErrorCodeUnknownDiscipline},
 	{models.ErrUnknownFaculty, http.StatusNotFound, api.ErrorCodeUnknownFaculty},
@@ -48,6 +49,7 @@ var errorStatuses = []errorStatus{
 	{models.ErrDuplicateLogin, http.StatusConflict, api.ErrorCodeDuplicateLogin},
 	{models.ErrDuplicateName, http.StatusConflict, api.ErrorCodeDuplicateName},
 	{models.ErrTeacherHasHours, http.StatusConflict, api.ErrorCodeTeacherHasHours},
+	{models.ErrAlreadyInYear, http.StatusConflict, api.ErrorCodeAlreadyInYear},
 
 	{models.ErrInvalidFileData, http.StatusBadRequest, api.ErrorCodeInvalidFileData},
 	{models.ErrUnexpectedGroupType, http.StatusBadRequest, api.ErrorCodeBadRequest},

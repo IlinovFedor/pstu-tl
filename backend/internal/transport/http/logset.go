@@ -80,6 +80,12 @@ func logSetResponse(ctx context.Context, r *refs, ls models.LogSet, c *usecases.
 			return err
 		},
 		func() (err error) {
+			changes, err = appendLogChanges(changes, c.YearTeachers, func(l models.Log[models.YearTeacherData]) (api.YearTeacherLogChange, error) {
+				return yearTeacherLogChange(ctx, r, l)
+			}, api.NewYearTeacherLogChangeLogChange)
+			return err
+		},
+		func() (err error) {
 			changes, err = appendLogChanges(changes, c.Records, func(l models.Log[models.RecordData]) (api.RecordLogChange, error) {
 				return recordLogChange(ctx, r, l)
 			}, api.NewRecordLogChangeLogChange)
