@@ -12,11 +12,12 @@ var studentGroupTypes = map[api.StudentGroupType]models.GroupType{
 	api.StudentGroupType_0: models.GroupTypeBachelor,
 	api.StudentGroupType_1: models.GroupTypeBachelorPartTime,
 	api.StudentGroupType_2: models.GroupTypeBachelorPartTimeAccelerated,
-	api.StudentGroupType_3: models.GroupTypeSpecialist,
-	api.StudentGroupType_4: models.GroupTypeSpecialistPartTime,
-	api.StudentGroupType_5: models.GroupTypeSpecialistPartTimeAccelerated,
+	api.StudentGroupType_3: models.GroupTypeBachelorEvening,
+	api.StudentGroupType_4: models.GroupTypeBachelorEveningAccelerated,
+	api.StudentGroupType_5: models.GroupTypeSpecialist,
 	api.StudentGroupType_6: models.GroupTypeMaster,
 	api.StudentGroupType_7: models.GroupTypeMasterPartTime,
+	api.StudentGroupType_8: models.GroupTypeMasterEvening,
 }
 
 // apiStudentGroupType тип студенческой группы в API; тип аспирантов сюда не попадает

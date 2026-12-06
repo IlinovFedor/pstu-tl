@@ -6,9 +6,9 @@ func TestGroupType_StudyForm(t *testing.T) {
 	tests := map[GroupType]StudyForm{
 		GroupTypeBachelor: StudyFormFullTime, GroupTypeSpecialist: StudyFormFullTime, GroupTypeMaster: StudyFormFullTime,
 		GroupTypeBachelorPartTime: StudyFormPartTime, GroupTypeBachelorPartTimeAccelerated: StudyFormPartTime,
-		GroupTypeSpecialistPartTime: StudyFormPartTime, GroupTypeSpecialistPartTimeAccelerated: StudyFormPartTime,
-		GroupTypeMasterPartTime: StudyFormPartTime,
-		GroupTypePostgraduate:   StudyFormPostgraduate,
+		GroupTypeBachelorEvening: StudyFormPartTime, GroupTypeBachelorEveningAccelerated: StudyFormPartTime,
+		GroupTypeMasterPartTime: StudyFormPartTime, GroupTypeMasterEvening: StudyFormPartTime,
+		GroupTypePostgraduate: StudyFormPostgraduate,
 	}
 	for gt, want := range tests {
 		if got, err := gt.StudyForm(); err != nil || got != want {

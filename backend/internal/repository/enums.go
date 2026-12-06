@@ -54,15 +54,16 @@ var logSetKinds = newEnumMap(map[models.LogSetKind]sqlcgen.LogSetKind{
 })
 
 var groupTypes = newEnumMap(map[models.GroupType]sqlcgen.GroupType{
-	models.GroupTypeBachelorPartTime:              sqlcgen.GroupTypeBachelorPartTime,
-	models.GroupTypeBachelorPartTimeAccelerated:   sqlcgen.GroupTypeBachelorPartTimeAccelerated,
-	models.GroupTypeBachelor:                      sqlcgen.GroupTypeBachelor,
-	models.GroupTypeSpecialistPartTime:            sqlcgen.GroupTypeSpecialistPartTime,
-	models.GroupTypeSpecialistPartTimeAccelerated: sqlcgen.GroupTypeSpecialistPartTimeAccelerated,
-	models.GroupTypeSpecialist:                    sqlcgen.GroupTypeSpecialist,
-	models.GroupTypeMaster:                        sqlcgen.GroupTypeMaster,
-	models.GroupTypeMasterPartTime:                sqlcgen.GroupTypeMasterPartTime,
-	models.GroupTypePostgraduate:                  sqlcgen.GroupTypePostgraduate,
+	models.GroupTypeBachelor:                    sqlcgen.GroupTypeBachelor,
+	models.GroupTypeBachelorPartTime:            sqlcgen.GroupTypeBachelorPartTime,
+	models.GroupTypeBachelorPartTimeAccelerated: sqlcgen.GroupTypeBachelorPartTimeAccelerated,
+	models.GroupTypeBachelorEvening:             sqlcgen.GroupTypeBachelorEvening,
+	models.GroupTypeBachelorEveningAccelerated:  sqlcgen.GroupTypeBachelorEveningAccelerated,
+	models.GroupTypeSpecialist:                  sqlcgen.GroupTypeSpecialist,
+	models.GroupTypeMaster:                      sqlcgen.GroupTypeMaster,
+	models.GroupTypeMasterPartTime:              sqlcgen.GroupTypeMasterPartTime,
+	models.GroupTypeMasterEvening:               sqlcgen.GroupTypeMasterEvening,
+	models.GroupTypePostgraduate:                sqlcgen.GroupTypePostgraduate,
 })
 
 var userRoles = newEnumMap(map[models.UserRole]sqlcgen.UserRole{

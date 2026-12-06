@@ -204,7 +204,7 @@ var testCases = []testCase{
 			},
 			{
 				RowNum: 13, Term: models.TermFirst, Section: "Дисциплины ПИН", Discipline: "Сетевые вымыслы",
-				Groups:   []Group{testStudent("ВФ", "СИБ", 2021, 1, models.GroupTypeSpecialistPartTime)},
+				Groups:   []Group{testStudent("ВФ", "СИБ", 2021, 1, models.GroupTypeBachelorEveningAccelerated)},
 				WorkType: models.WorkTypeMiEN, LaborHours: 108,
 				Plan: testPlan([2]int{0, 3}, testHours(hLec, 4, hPrac, 2, hKsr, 2, hPass, 1, hControl, 3),
 					nil, nil, testCost(3960)),

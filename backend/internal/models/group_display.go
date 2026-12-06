@@ -4,15 +4,16 @@ import "fmt"
 
 // groupTypeSuffixes обозначения типа группы в её имени (`ЭТФ АСУ -21-1б`)
 var groupTypeSuffixes = map[GroupType]string{
-	GroupTypeBachelor:                      "б",
-	GroupTypeBachelorPartTime:              "бз",
-	GroupTypeBachelorPartTimeAccelerated:   "бзу",
-	GroupTypeSpecialist:                    "с",
-	GroupTypeSpecialistPartTime:            "сз",
-	GroupTypeSpecialistPartTimeAccelerated: "сзу",
-	GroupTypeMaster:                        "м",
-	GroupTypeMasterPartTime:                "мз",
-	GroupTypePostgraduate:                  "асп",
+	GroupTypeBachelor:                    "б",
+	GroupTypeBachelorPartTime:            "бз",
+	GroupTypeBachelorPartTimeAccelerated: "бзу",
+	GroupTypeBachelorEvening:             "боз",
+	GroupTypeBachelorEveningAccelerated:  "бозу",
+	GroupTypeSpecialist:                  "с",
+	GroupTypeMaster:                      "м",
+	GroupTypeMasterPartTime:              "мз",
+	GroupTypeMasterEvening:               "моз",
+	GroupTypePostgraduate:                "асп",
 }
 
 // Suffix обозначение типа группы: б, бз, ..., асп у аспирантов

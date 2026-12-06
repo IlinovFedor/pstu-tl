@@ -31,7 +31,7 @@ const nameOnly = (title: string, newTitle: string, accusative: string): KindSpec
   fields: () => [{ key: 'name', label: 'Название', type: 'text' }],
 });
 
-const studentTypes = ['б', 'бз', 'бзу', 'с', 'сз', 'сзу', 'м', 'мз'] satisfies S<'StudentGroupType'>[];
+const studentTypes = ['б', 'бз', 'бзу', 'боз', 'бозу', 'с', 'м', 'мз', 'моз'] satisfies S<'StudentGroupType'>[];
 const groupType: FieldDef = { key: 'groupType', label: 'Тип группы', type: 'enum', options: [...studentTypes, 'асп'] };
 const enrollment: FieldDef = {
   key: 'yearOfEnrollment',
