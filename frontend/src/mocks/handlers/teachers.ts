@@ -31,7 +31,7 @@ function incomplete(yearId: string): S<'Calculations'> {
 }
 
 export const handlers = [
-  http.get(`${API}/years/:yearId/teachers`, async ({ params }) => {
+  http.get(`${API}/years/:yearId/calculations`, async ({ params }) => {
     await latency();
     const yearId = params.yearId as string;
     if (!find(db.years, yearId)) return notFound('unknownYear');
@@ -58,11 +58,11 @@ export const handlers = [
     });
   }),
 
-  http.get(`${API}/years/:yearId/teachers/:teacherId`, async ({ params }) => {
+  http.get(`${API}/years/:yearId/calculations/:userId`, async ({ params }) => {
     await latency();
     const yearId = params.yearId as string;
     if (!find(db.years, yearId)) return notFound('unknownYear');
-    const row = staffRow(yearId, params.teacherId as string);
+    const row = staffRow(yearId, params.userId as string);
     if (!row || row.job === 'dispatcher') return notFound('teacherNotFound');
     const records = visibleRecords(yearId, (r) => r.teachers.some((t) => t.teacherId === row.userId)).map(recordResponse);
     return json({ teacher: yearTeacherResponse(row), calculations: calculations(yearId, row.userId), records });

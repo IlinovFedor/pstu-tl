@@ -6,10 +6,10 @@ parameters:
       type: string
       format: uuid
 get:
-  operationId: GetYearTeachers
+  operationId: GetYearCalculations
   tags:
-    - Year's teachers
-  summary: Получить список преподавателей и их калькуляции
+    - Year's calculations
+  summary: Получить сводную ведомость ППС
   responses:
     '200':
       description: |

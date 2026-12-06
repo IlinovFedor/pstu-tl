@@ -113,7 +113,7 @@ func TestYearLoad(t *testing.T) {
 		SummaryIncomplete calculations `json:"summaryIncomplete"`
 		SummaryTeachers   []teacherRow `json:"summaryTeachers"`
 	}
-	c.do(http.MethodGet, "/years/"+e.year+"/teachers", nil).expect(t, http.StatusOK, &teachers)
+	c.do(http.MethodGet, "/years/"+e.year+"/calculations", nil).expect(t, http.StatusOK, &teachers)
 	rows := map[string]teacherRow{}
 	for _, r := range teachers.SummaryTeachers {
 		rows[r.UserID] = r
@@ -143,19 +143,19 @@ func TestYearLoad(t *testing.T) {
 		Calculations calculations `json:"calculations"`
 		Records      []record     `json:"records"`
 	}
-	c.do(http.MethodGet, "/years/"+e.year+"/teachers/"+e.teacher2, nil).expect(t, http.StatusOK, &byTeacher)
+	c.do(http.MethodGet, "/years/"+e.year+"/calculations/"+e.teacher2, nil).expect(t, http.StatusOK, &byTeacher)
 	if byTeacher.Teacher.UserID != e.teacher2 || byTeacher.Teacher.ID != rows[e.teacher2].ID || byTeacher.Teacher.DeletedAt == nil ||
 		len(byTeacher.Records) != 2 || len(byTeacher.Records[0].Teachers) != 2 {
 		t.Fatalf("by teacher: %+v", byTeacher)
 	}
 	sameCalc(t, "by teacher", byTeacher.Calculations, t2Calc)
-	c.do(http.MethodGet, "/years/"+e.year+"/teachers/"+e.dispatcher, nil).expectError(t, http.StatusNotFound, "teacherNotFound")
-	c.do(http.MethodGet, "/years/"+e.year+"/teachers/"+unknownID, nil).expectError(t, http.StatusNotFound, "teacherNotFound")
-	c.do(http.MethodGet, "/years/"+e.otherYear+"/teachers/"+e.teacher2, nil).expectError(t, http.StatusNotFound, "teacherNotFound")
+	c.do(http.MethodGet, "/years/"+e.year+"/calculations/"+e.dispatcher, nil).expectError(t, http.StatusNotFound, "teacherNotFound")
+	c.do(http.MethodGet, "/years/"+e.year+"/calculations/"+unknownID, nil).expectError(t, http.StatusNotFound, "teacherNotFound")
+	c.do(http.MethodGet, "/years/"+e.otherYear+"/calculations/"+e.teacher2, nil).expectError(t, http.StatusNotFound, "teacherNotFound")
 
 	// тот же человек в другом году: должность и ставка того года, другой уровень стоимости
 	otherCalc := calculations{FullTimeHoursTerm1: 100, CalculatedWage: 100.0 / 900, WageDiffHours: 100 - 450}
-	c.do(http.MethodGet, "/years/"+e.otherYear+"/teachers", nil).expect(t, http.StatusOK, &teachers)
+	c.do(http.MethodGet, "/years/"+e.otherYear+"/calculations", nil).expect(t, http.StatusOK, &teachers)
 	if len(teachers.SummaryTeachers) != 1 || teachers.SummaryTeachers[0].UserID != e.teacher1 ||
 		teachers.SummaryTeachers[0].Job != "assistant" || *teachers.SummaryTeachers[0].Wage != 0.5 {
 		t.Fatalf("other year teachers: %+v", teachers.SummaryTeachers)
@@ -163,7 +163,7 @@ func TestYearLoad(t *testing.T) {
 	sameCalc(t, "other year teacher1", teachers.SummaryTeachers[0].calculations, otherCalc)
 	sameCalc(t, "other year tier1", teachers.SummaryTier1, otherCalc)
 	sameCalc(t, "other year tier3", teachers.SummaryTier3, calculations{})
-	c.do(http.MethodGet, "/years/"+unknownID+"/teachers", nil).expectError(t, http.StatusNotFound, "unknownYear")
+	c.do(http.MethodGet, "/years/"+unknownID+"/calculations", nil).expectError(t, http.StatusNotFound, "unknownYear")
 
 	var disciplines []yearDiscipline
 	c.do(http.MethodGet, "/years/"+e.year+"/disciplines", nil).expect(t, http.StatusOK, &disciplines)
