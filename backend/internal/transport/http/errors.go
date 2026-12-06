@@ -80,17 +80,15 @@ func statusOf(err error) (status int, code api.ErrorCode, ok bool) {
 	return http.StatusInternalServerError, api.ErrorCodeCodeInternal, false
 }
 
-// newErrorHandler ответ на ошибку хендлера или ogen: Error с кодом. Текст внутренней ошибки только в лог
-func newErrorHandler(log *slog.Logger) ogenerrors.ErrorHandler {
-	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, err error) {
-		status, code, ok := statusOf(err)
-		if !ok {
-			log.ErrorContext(ctx, "request failed", slog.String("method", r.Method), slog.String("path", r.URL.Path), slog.Any("error", err))
-			writeInternal(w)
-			return
-		}
-		writeError(w, status, code, err.Error())
+// handleError ответ на ошибку хендлера или ogen: Error с кодом. Текст внутренней ошибки только в лог
+func handleError(ctx context.Context, w http.ResponseWriter, r *http.Request, err error) {
+	status, code, ok := statusOf(err)
+	if !ok {
+		slog.ErrorContext(ctx, "request failed", slog.String("method", r.Method), slog.String("path", r.URL.Path), slog.Any("error", err))
+		writeInternal(w)
+		return
 	}
+	writeError(w, status, code, err.Error())
 }
 
 func writeInternal(w http.ResponseWriter) {

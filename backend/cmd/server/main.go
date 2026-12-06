@@ -63,14 +63,14 @@ func loadConfig() (config, error) {
 }
 
 func main() {
-	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	if err := run(log); err != nil {
-		log.Error("server failed", slog.Any("error", err))
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	if err := run(); err != nil {
+		slog.Error("server failed", slog.Any("error", err))
 		os.Exit(1)
 	}
 }
 
-func run(log *slog.Logger) error {
+func run() error {
 	cfg, err := loadConfig()
 	if err != nil {
 		return err
@@ -82,7 +82,7 @@ func run(log *slog.Logger) error {
 		if err := migrate(ctx, cfg.migratorDSN); err != nil {
 			return err
 		}
-		log.Info("migrations applied")
+		slog.Info("migrations applied")
 	}
 
 	pool, err := repository.NewPool(ctx, cfg.databaseDSN)
@@ -102,10 +102,10 @@ func run(log *slog.Logger) error {
 		return fmt.Errorf("remove orphan files: %w", err)
 	}
 	if len(removed) > 0 {
-		log.Info("orphan files removed", slog.Int("count", len(removed)))
+		slog.Info("orphan files removed", slog.Int("count", len(removed)))
 	}
 
-	api, err := httptransport.NewServer(app.NewServices(db, files, passwords.Bcrypt{}), log)
+	api, err := httptransport.NewServer(app.NewServices(db, files, passwords.Bcrypt{}))
 	if err != nil {
 		return err
 	}
@@ -119,7 +119,7 @@ func run(log *slog.Logger) error {
 
 	errc := make(chan error, 1)
 	go func() {
-		log.Info("listening", slog.String("port", cfg.httpPort))
+		slog.Info("listening", slog.String("port", cfg.httpPort))
 		errc <- srv.ListenAndServe()
 	}()
 	select {
@@ -127,7 +127,7 @@ func run(log *slog.Logger) error {
 		return err
 	case <-ctx.Done():
 	}
-	log.Info("shutting down")
+	slog.Info("shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)

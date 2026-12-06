@@ -1,7 +1,6 @@
 package httptransport
 
 import (
-	"log/slog"
 	"net/http"
 
 	"github.com/IlinovFedor/pstu-tl/internal/transport/http/api"
@@ -30,18 +29,17 @@ type Services struct {
 // Handler реализация api.Handler. Ручки без usecase достаются от api.UnimplementedHandler
 type Handler struct {
 	api.UnimplementedHandler
-	s   Services
-	log *slog.Logger
+	s Services
 }
 
 var _ api.Handler = (*Handler)(nil)
 
 // NewServer HTTP-обработчик всего API под PathPrefix: роутер ogen, перехват паник и лог запросов
-func NewServer(s Services, log *slog.Logger) (http.Handler, error) {
-	h := &Handler{s: s, log: log}
+func NewServer(s Services) (http.Handler, error) {
+	h := &Handler{s: s}
 	srv, err := api.NewServer(h, security{},
 		api.WithPathPrefix(PathPrefix),
-		api.WithErrorHandler(newErrorHandler(log)),
+		api.WithErrorHandler(handleError),
 		api.WithNotFound(func(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, api.ErrorCodeCodeBadRequest, "unknown path "+r.URL.Path)
 		}),
@@ -53,5 +51,5 @@ func NewServer(s Services, log *slog.Logger) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return withRecover(log, withAccessLog(log, srv)), nil
+	return withRecover(withAccessLog(srv)), nil
 }

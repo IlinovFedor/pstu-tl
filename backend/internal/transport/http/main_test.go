@@ -35,6 +35,7 @@ func runTests(m *testing.M) int {
 		log.Print(err)
 		return 1
 	}
+	slog.SetDefault(slog.New(slog.DiscardHandler))
 	return m.Run()
 }
 
@@ -55,7 +56,7 @@ func newClient(t *testing.T) *client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := httptransport.NewServer(app.NewServices(db, files, plainHasher{}), slog.New(slog.DiscardHandler))
+	h, err := httptransport.NewServer(app.NewServices(db, files, plainHasher{}))
 	if err != nil {
 		t.Fatal(err)
 	}
