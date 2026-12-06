@@ -1,0 +1,22 @@
+description: |
+  Код ошибки ячейки шахматки. Соответствует ошибкам:
+  - разбора (`chess`): ErrMissingColumn, ErrUnknownDepartment, ErrUnexpectedJob, ErrUnknownTeacher, ErrEmptyDiscipline, ErrUnparsableGroupCell, ErrUnexpectedGroupType, ErrUnexpectedSubgroup, ErrUnexpectedRecordType, ErrUnparsableNumber, ErrUnexpectedRequirement, ErrUnknownBuilding, ErrUnknownClassroom, ErrIncompleteClassroom, ErrDuplicateTeacherColumn;
+  - импорта: ErrTeacherNotFound - часы в колонке пользователя, который в системе не преподаватель (только при `teacherHours`)
+type: string
+enum:
+  - ErrMissingColumn
+  - ErrUnknownDepartment
+  - ErrUnexpectedJob
+  - ErrUnknownTeacher
+  - ErrEmptyDiscipline
+  - ErrUnparsableGroupCell
+  - ErrUnexpectedGroupType
+  - ErrUnexpectedSubgroup
+  - ErrUnexpectedRecordType
+  - ErrUnparsableNumber
+  - ErrUnexpectedRequirement
+  - ErrUnknownBuilding
+  - ErrUnknownClassroom
+  - ErrIncompleteClassroom
+  - ErrDuplicateTeacherColumn
+  - ErrTeacherNotFound

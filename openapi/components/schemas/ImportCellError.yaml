@@ -16,6 +16,4 @@ properties:
     description: Значение ячейки
     type: string
   code:
-    description: |
-      Что не так. Ошибки разбора (`chess`): ErrMissingColumn, ErrUnknownDepartment, ErrUnexpectedJob, ErrUnknownTeacher, ErrEmptyDiscipline, ErrUnparsableGroupCell, ErrUnexpectedGroupType, ErrUnexpectedSubgroup, ErrUnexpectedRecordType, ErrUnparsableNumber, ErrUnexpectedRequirement, ErrUnknownBuilding, ErrUnknownClassroom, ErrIncompleteClassroom, ErrDuplicateTeacherColumn. Ошибка импорта: ErrTeacherNotFound - часы в колонке пользователя, который в системе не преподаватель (только при `teacherHours`)
-    type: string
+    $ref: ./ImportCellErrorCode.yaml
