@@ -81,9 +81,6 @@ func departmentLogChange(l models.Log[models.DepartmentData]) api.DepartmentLogC
 }
 
 func (h *Handler) GetDepartmentHistory(ctx context.Context, params api.GetDepartmentHistoryParams) (api.GetDepartmentHistoryRes, error) {
-	if _, err := h.s.Departments.GetDepartment(ctx, params.DepartmentId); err != nil {
-		return nil, err
-	}
 	entries, err := h.s.Departments.GetHistory(ctx, params.DepartmentId)
 	if err != nil {
 		return nil, err

@@ -70,7 +70,7 @@ func (s *UserService) GetTeacher(ctx context.Context, id uuid.UUID) (*models.Use
 
 // GetHistory история пользователя; смена пароля видна как LogSet password_change без изменений
 func (s *UserService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.UserData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownUser)
 }
 
 // CreateUser создаёт пользователя. Пустой login генерируется из имени (models.LoginBase, первый свободный);

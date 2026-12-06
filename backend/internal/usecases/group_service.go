@@ -127,5 +127,5 @@ func (s *GroupService) RestoreGroup(ctx context.Context, id uuid.UUID) (*models.
 
 // GetHistory история группы
 func (s *GroupService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.GroupData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownGroup)
 }

@@ -103,9 +103,6 @@ func yearLogChange(l models.Log[models.YearData]) api.YearLogChange {
 }
 
 func (h *Handler) GetYearHistory(ctx context.Context, params api.GetYearHistoryParams) (api.GetYearHistoryRes, error) {
-	if _, err := h.s.Years.GetYear(ctx, params.YearId); err != nil {
-		return nil, err
-	}
 	entries, err := h.s.Years.GetHistory(ctx, params.YearId)
 	if err != nil {
 		return nil, err

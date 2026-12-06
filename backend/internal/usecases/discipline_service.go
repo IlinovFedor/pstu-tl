@@ -63,5 +63,5 @@ func (s *DisciplineService) RestoreDiscipline(ctx context.Context, id uuid.UUID)
 
 // GetHistory история дисциплины
 func (s *DisciplineService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.DisciplineData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownDiscipline)
 }

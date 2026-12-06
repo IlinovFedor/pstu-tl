@@ -2,6 +2,7 @@ package models
 
 import (
 	"math"
+	"slices"
 	"uuid"
 )
 
@@ -144,6 +145,14 @@ func shareOf(hours, norm int) float64 {
 		return 0
 	}
 	return float64(hours) / float64(norm)
+}
+
+// TeacherInYear преподаватель teacherID попадает в сводную ведомость года: живой или удалённый
+// с назначением на живой записи
+func TeacherInYear(teacherID uuid.UUID, teacher UserData, records []LoadRecord) bool {
+	return teacher.DeletedAt() == nil || slices.ContainsFunc(records, func(r LoadRecord) bool {
+		return r.Data.DeletedAt() == nil && r.Data.HasTeacher(teacherID)
+	})
 }
 
 // TeacherCalculation калькуляция преподавателя teacherID в году. Удалённые записи не входят

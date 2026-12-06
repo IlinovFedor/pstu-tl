@@ -47,7 +47,11 @@ func NewRecordService(transactor Transactor, yearRepo YearRepository, recordsRep
 	return &RecordService{transactor: transactor, yearRepo: yearRepo, recordsRepo: recordsRepo, userRepo: userRepo, refs: refs}
 }
 
+// GetRecords записи года; года нет - models.ErrUnknownYear
 func (s *RecordService) GetRecords(ctx context.Context, yearID uuid.UUID, showDeleted bool) ([]models.Record, error) {
+	if err := ensureExists(ctx, s.yearRepo, yearID, models.ErrUnknownYear); err != nil {
+		return nil, err
+	}
 	return s.recordsRepo.GetRecordsByYear(ctx, yearID, showDeleted)
 }
 
@@ -57,7 +61,7 @@ func (s *RecordService) GetRecord(ctx context.Context, id uuid.UUID) (*models.Re
 
 // GetHistory история одной записи
 func (s *RecordService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.RecordData], error) {
-	return s.recordsRepo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.recordsRepo, id, models.ErrUnknownRecord)
 }
 
 // ensureTeachersExist проверяет, что пользователи есть и они преподаватели (удалённые тоже подходят)

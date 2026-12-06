@@ -63,5 +63,5 @@ func (s *DepartmentService) RestoreDepartment(ctx context.Context, id uuid.UUID)
 
 // GetHistory история кафедры
 func (s *DepartmentService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.DepartmentData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownDepartment)
 }

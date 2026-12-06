@@ -73,5 +73,5 @@ func (s *ClassroomService) RestoreClassroom(ctx context.Context, id uuid.UUID) (
 
 // GetHistory история аудитории
 func (s *ClassroomService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.ClassroomData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownClassroom)
 }

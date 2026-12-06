@@ -84,7 +84,7 @@ func (s *YearService) RestoreYear(ctx context.Context, id uuid.UUID) (*models.Ye
 
 // GetHistory история года
 func (s *YearService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.YearData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownYear)
 }
 
 // ensureYear models.ErrUnknownYear, если года нет; удалённый год есть. Годы удаляются только мягко,

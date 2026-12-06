@@ -63,5 +63,5 @@ func (s *SpecializationService) RestoreSpecialization(ctx context.Context, id uu
 
 // GetHistory история специальности
 func (s *SpecializationService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.SpecializationData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownSpecialization)
 }

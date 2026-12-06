@@ -63,5 +63,5 @@ func (s *BuildingService) RestoreBuilding(ctx context.Context, id uuid.UUID) (*m
 
 // GetHistory история корпуса
 func (s *BuildingService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.BuildingData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownBuilding)
 }

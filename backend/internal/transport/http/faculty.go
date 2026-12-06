@@ -81,9 +81,6 @@ func facultyLogChange(l models.Log[models.FacultyData]) api.FacultyLogChange {
 }
 
 func (h *Handler) GetFacultyHistory(ctx context.Context, params api.GetFacultyHistoryParams) (api.GetFacultyHistoryRes, error) {
-	if _, err := h.s.Faculties.GetFaculty(ctx, params.FacultyId); err != nil {
-		return nil, err
-	}
 	entries, err := h.s.Faculties.GetHistory(ctx, params.FacultyId)
 	if err != nil {
 		return nil, err

@@ -94,9 +94,6 @@ func classroomLogChange(l models.Log[models.ClassroomData]) api.ClassroomLogChan
 }
 
 func (h *Handler) GetClassroomHistory(ctx context.Context, params api.GetClassroomHistoryParams) (api.GetClassroomHistoryRes, error) {
-	if _, err := h.s.Classrooms.GetClassroom(ctx, params.ClassroomId); err != nil {
-		return nil, err
-	}
 	entries, err := h.s.Classrooms.GetHistory(ctx, params.ClassroomId)
 	if err != nil {
 		return nil, err

@@ -44,16 +44,6 @@ func (h *Handler) yearLoad(ctx context.Context, r *refs, yearID uuid.UUID) (*yea
 	return &yearLoad{year: *year, records: records, load: load}, nil
 }
 
-// hasTeacher у записи есть назначение преподавателя id
-func hasTeacher(d models.RecordData, id uuid.UUID) bool {
-	return slices.ContainsFunc(d.Teachers(), func(t models.TeacherHours) bool { return t.TeacherID() == id })
-}
-
-// shownRecord запись попадает в выборки года: живая или удалённая с распределением
-func shownRecord(d models.RecordData) bool {
-	return d.DeletedAt() == nil || len(d.Teachers()) > 0
-}
-
 func apiCalculations(c models.Calculation) api.Calculations {
 	return api.Calculations{
 		FullTimeHoursTerm1:     c.FullTimeHoursTerm1,
@@ -86,9 +76,7 @@ func (h *Handler) GetYearTeachers(ctx context.Context, params api.GetYearTeacher
 	var overall models.Calculation
 	res := &api.GetYearTeachersOK{SummaryTeachers: []api.GetYearTeachersOKSummaryTeachersItem{}}
 	for _, t := range teachers {
-		if t.Data().DeletedAt() != nil && !slices.ContainsFunc(yl.load, func(l models.LoadRecord) bool {
-			return l.Data.DeletedAt() == nil && hasTeacher(l.Data, t.ID())
-		}) {
+		if !models.TeacherInYear(t.ID(), t.Data(), yl.load) {
 			continue
 		}
 		c := models.TeacherCalculation(yd, t.ID(), t.Data(), yl.load)
@@ -138,7 +126,7 @@ func (h *Handler) GetRecordsByYearAndTeacher(ctx context.Context, params api.Get
 		Records:      []api.RecordResponse{},
 	}
 	for i := range yl.records {
-		if !hasTeacher(yl.records[i].Data(), teacher.ID()) {
+		if !yl.records[i].Data().HasTeacher(teacher.ID()) {
 			continue
 		}
 		rec, err := recordResponse(ctx, r, &yl.records[i])
@@ -190,7 +178,7 @@ func (h *Handler) GetYearDisciplines(ctx context.Context, params api.GetYearDisc
 	var order []uuid.UUID
 	for i := range yl.records {
 		d := yl.records[i].Data()
-		if !shownRecord(d) {
+		if !d.ShownInYear() {
 			continue
 		}
 		s, ok := byID[d.DisciplineID()]
@@ -263,7 +251,7 @@ func (h *Handler) GetRecordsByYearAndDiscipline(ctx context.Context, params api.
 	}
 	for i := range yl.records {
 		d := yl.records[i].Data()
-		if d.DisciplineID() != discipline.ID() || !shownRecord(d) {
+		if d.DisciplineID() != discipline.ID() || !d.ShownInYear() {
 			continue
 		}
 		if d.DeletedAt() == nil {

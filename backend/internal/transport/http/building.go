@@ -81,9 +81,6 @@ func buildingLogChange(l models.Log[models.BuildingData]) api.BuildingLogChange 
 }
 
 func (h *Handler) GetBuildingHistory(ctx context.Context, params api.GetBuildingHistoryParams) (api.GetBuildingHistoryRes, error) {
-	if _, err := h.s.Buildings.GetBuilding(ctx, params.BuildingId); err != nil {
-		return nil, err
-	}
 	entries, err := h.s.Buildings.GetHistory(ctx, params.BuildingId)
 	if err != nil {
 		return nil, err

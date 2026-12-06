@@ -33,6 +33,14 @@ func ensureExists[D any](ctx context.Context, store LogStore[D], id uuid.UUID, n
 	return nil
 }
 
+// entityHistory история сущности id по порядку LogSet; сущности нет - notFound (удалённая есть)
+func entityHistory[D any](ctx context.Context, store LogStore[D], id uuid.UUID, notFound error) ([]models.LogEntry[D], error) {
+	if err := ensureExists(ctx, store, id, notFound); err != nil {
+		return nil, err
+	}
+	return store.GetEntityLogs(ctx, id)
+}
+
 // ensureAllExist notFound с первым id, которого нет в store; удалённые сущности есть
 func ensureAllExist[D any](ctx context.Context, store LogStore[D], ids []uuid.UUID, notFound error) error {
 	if len(ids) == 0 {

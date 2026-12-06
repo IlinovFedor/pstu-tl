@@ -227,9 +227,6 @@ func groupLogChange(ctx context.Context, r *refs, l models.Log[models.GroupData]
 }
 
 func (h *Handler) GetGroupHistory(ctx context.Context, params api.GetGroupHistoryParams) (api.GetGroupHistoryRes, error) {
-	if _, err := h.s.Groups.GetGroup(ctx, params.GroupId); err != nil {
-		return nil, err
-	}
 	entries, err := h.s.Groups.GetHistory(ctx, params.GroupId)
 	if err != nil {
 		return nil, err

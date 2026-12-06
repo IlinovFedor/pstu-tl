@@ -286,9 +286,6 @@ func (h *Handler) recordResult(ctx context.Context, rec *models.Record) (*api.Re
 }
 
 func (h *Handler) GetRecords(ctx context.Context, params api.GetRecordsParams) (api.GetRecordsRes, error) {
-	if _, err := h.s.Years.GetYear(ctx, params.YearId); err != nil {
-		return nil, err
-	}
 	items, err := h.s.Records.GetRecords(ctx, params.YearId, showDeleted(params.ShowDeleted))
 	if err != nil {
 		return nil, err
@@ -420,9 +417,6 @@ func recordLogChange(ctx context.Context, r *refs, l models.Log[models.RecordDat
 }
 
 func (h *Handler) GetRecordHistory(ctx context.Context, params api.GetRecordHistoryParams) (api.GetRecordHistoryRes, error) {
-	if _, err := h.s.Records.GetRecord(ctx, params.RecordId); err != nil {
-		return nil, err
-	}
 	entries, err := h.s.Records.GetHistory(ctx, params.RecordId)
 	if err != nil {
 		return nil, err

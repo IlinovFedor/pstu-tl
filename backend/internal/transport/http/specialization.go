@@ -81,9 +81,6 @@ func specializationLogChange(l models.Log[models.SpecializationData]) api.Specia
 }
 
 func (h *Handler) GetSpecializationHistory(ctx context.Context, params api.GetSpecializationHistoryParams) (api.GetSpecializationHistoryRes, error) {
-	if _, err := h.s.Specializations.GetSpecialization(ctx, params.SpecializationId); err != nil {
-		return nil, err
-	}
 	entries, err := h.s.Specializations.GetHistory(ctx, params.SpecializationId)
 	if err != nil {
 		return nil, err

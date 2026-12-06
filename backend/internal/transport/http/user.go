@@ -228,9 +228,6 @@ func userLogChange(l models.Log[models.UserData]) (api.UserLogChange, error) {
 }
 
 func (h *Handler) GetUserHistory(ctx context.Context, params api.GetUserHistoryParams) (api.GetUserHistoryRes, error) {
-	if _, err := h.s.Users.GetUser(ctx, params.UserId); err != nil {
-		return nil, err
-	}
 	entries, err := h.s.Users.GetHistory(ctx, params.UserId)
 	if err != nil {
 		return nil, err

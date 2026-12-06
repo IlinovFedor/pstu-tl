@@ -63,5 +63,5 @@ func (s *FacultyService) RestoreFaculty(ctx context.Context, id uuid.UUID) (*mod
 
 // GetHistory история факультета
 func (s *FacultyService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.FacultyData], error) {
-	return s.repo.GetEntityLogs(ctx, id)
+	return entityHistory(ctx, s.repo, id, models.ErrUnknownFaculty)
 }

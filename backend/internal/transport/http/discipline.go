@@ -81,9 +81,6 @@ func disciplineLogChange(l models.Log[models.DisciplineData]) api.DisciplineLogC
 }
 
 func (h *Handler) GetDisciplineHistory(ctx context.Context, params api.GetDisciplineHistoryParams) (api.GetDisciplineHistoryRes, error) {
-	if _, err := h.s.Disciplines.GetDiscipline(ctx, params.DisciplineId); err != nil {
-		return nil, err
-	}
 	entries, err := h.s.Disciplines.GetHistory(ctx, params.DisciplineId)
 	if err != nil {
 		return nil, err
