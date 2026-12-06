@@ -74,7 +74,7 @@ export function CalcTable({
       tabIndex={interactive ? 0 : undefined}
       onKeyDown={interactive ? onKeyDown : undefined}
       className={cx(
-        'overflow-auto outline-none focus-visible:outline-2 focus-visible:-outline-offset-2',
+        'overflow-auto',
         interactive && 'h-full min-h-0',
       )}
     >
@@ -142,6 +142,7 @@ export function CalcTable({
                   key={r.userId}
                   id={`${domId}-${r.userId}`}
                   aria-selected={interactive ? active : undefined}
+                  data-active={active || undefined}
                   onClick={() => onActiveChange?.(r.userId)}
                   onDoubleClick={() => onOpen?.(r.userId)}
                   // отступы под закреплённые шапку и итоги при scrollIntoView

@@ -16,7 +16,7 @@ export type ButtonProps = Omit<RacButtonProps, 'className' | 'children'> & {
 
 const base =
   'inline-flex items-center justify-center gap-1.5 rounded-sm px-3 text-base whitespace-nowrap select-none cursor-default ' +
-  'transition-colors duration-150 outline-none data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus ' +
+  'transition-colors duration-150 ' +
   'data-[disabled]:opacity-40 data-[disabled]:pointer-events-none';
 
 const variants: Record<ButtonVariant, string> = {

@@ -14,7 +14,11 @@
     @apply bg-bg text-text font-sans text-base antialiased;
     overflow: hidden;
   }
-  /* Кольцо фокуса 2px видно всегда при работе с клавиатуры */
+  /*
+    Фокус рисуется только здесь, компоненты своих колец не задают.
+    Кольцо 2px цвета focus: у полей ввода всегда, у остального — при работе с клавиатуры
+    (нативный :focus-visible и data-focus-visible из React Aria).
+  */
   :focus-visible,
   [data-focus-visible] {
     outline: 2px solid var(--ui-focus);
@@ -22,6 +26,22 @@
   }
   [data-focused]:not([data-focus-visible]) {
     outline: none;
+  }
+  /* Панели со своим скроллом обрезают внешнее кольцо: рисуем его внутри */
+  .scroll-y:focus-visible,
+  [role='grid']:focus-visible {
+    outline-offset: -2px;
+  }
+  /*
+    Таблица с активной строкой: курсор — сама строка. Пока фокус в таблице (с клавиатуры или после клика),
+    кольцо стоит на активной строке, а не на всей таблице. Без фокуса строка остаётся просто выделенной.
+  */
+  [role='grid'][aria-activedescendant]:focus {
+    outline: none;
+  }
+  [role='grid'][aria-activedescendant]:focus [data-active] {
+    outline: 2px solid var(--ui-focus);
+    outline-offset: -2px;
   }
   ::placeholder {
     color: var(--ui-muted);
