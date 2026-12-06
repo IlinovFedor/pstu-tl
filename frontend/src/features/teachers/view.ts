@@ -21,6 +21,13 @@ export const totalHours = (c: Calculations) =>
   c.partTimeHoursTerm1 +
   c.partTimeHoursTerm2;
 
+/** Часы очников и аспирантуры за год (доп. входит) */
+export const fullAndPostgrad = (c: Calculations) =>
+  c.fullTimeHoursTerm1 + c.fullTimeHoursTerm2 + c.postgraduateHoursTerm1 + c.postgraduateHoursTerm2;
+
+/** «Заочники, ₽ в месяц» — начисленное за год, делённое на это число месяцев */
+export const monthsPerYear = 10;
+
 export type Deviation = 'over' | 'under' | null;
 
 /** По описанию wageDiffHours: перегруз — больше допуска; недобор — меньше минус допуска при ненулевой доп. */
@@ -31,7 +38,7 @@ export function deviation(c: Calculations, tolerance: number | undefined): Devia
   return null;
 }
 
-export const deviationHint = { over: 'перевести в доп.', under: 'вернуть доп. в основную' } as const;
+export const deviationHint = { over: 'перевести в доп.', under: 'перевести в осн.' } as const;
 
 export type SheetFilter = { q: string; dev: boolean };
 

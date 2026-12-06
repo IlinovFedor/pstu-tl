@@ -70,9 +70,9 @@ export function TeachersPage() {
 
   return (
     <Panel
-      aria-label="Сводная ведомость ППС"
+      aria-label="Преподаватели"
       className="h-full"
-      title="Сводная ведомость ППС"
+      title="Преподаватели"
       meta={data && <span className="tnum">{formatNumber(data.summaryTeachers.length)}</span>}
       bodyClassName="min-h-0 flex-1"
       toolbar={

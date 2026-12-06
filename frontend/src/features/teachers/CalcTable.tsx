@@ -1,21 +1,19 @@
 // Таблица калькуляций (Calculations): шапка в два уровня, имя закреплено слева, группы строк, итоги закреплены
 // внизу. Локальная: общий DataTable не умеет двухуровневую шапку, строки-группы и подвал.
 // Клавиатура как у DataTable: стрелки, PageUp/PageDown, Home/End, Enter, Esc.
-import { Fragment, useEffect, useId, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, type KeyboardEvent, type ReactNode } from 'react';
 import { cx } from '@/lib/cx';
-import { formatHours, formatMoney, formatNumber, formatSigned, formatWage } from '@/lib/format';
+import { formatHours, formatMoney, formatNumber, formatSigned, formatWageValue } from '@/lib/format';
 import { jobLabel, jobShort } from '@/lib/labels';
 import { Tag, WarnTag } from '@/ui/StatusBadge';
-import { deviation, deviationHint, goneLabel, totalHours, type Calculations, type TeacherRow } from './view';
+import { deviation, deviationHint, fullAndPostgrad, goneLabel, monthsPerYear, type Calculations, type TeacherRow } from './view';
 
 export type CalcGroup = { id: string; label?: string; rows: TeacherRow[] };
 export type CalcSummary = { id: string; label: string; title?: string; calc: Calculations; kind?: 'incomplete' };
 
-type HourKey = Exclude<keyof Calculations, 'calculatedWage' | 'extraWage' | 'partTimeCostYearly' | 'wageDiffHours'>;
-
-const th = 'h-6 truncate border-b border-border px-2 text-sm font-medium text-muted';
-const td = 'truncate border-b border-border px-2';
-const num = cx(td, 'tnum text-right');
+const th = 'h-6 border-b border-border px-2 text-left text-sm font-medium text-muted';
+const td = 'border-b border-border px-2 py-0.5';
+const num = cx(td, 'tnum');
 /** Начало группы колонок */
 const edge = 'border-l';
 
@@ -80,68 +78,58 @@ export function CalcTable({
         interactive && 'h-full min-h-0',
       )}
     >
-      <table aria-label={label} className="w-full min-w-[1272px] table-fixed border-separate border-spacing-0 text-base">
-        <colgroup>
-          <col />
-          {/* ширины под самые длинные значения: итоги кафедры пятизначные и жирные */}
-          {[64, 64, 64, 64, 64, 64, 64, 68, 88, 76, 224, 64, 64, 96].map((width, i) => (
-            <col key={i} style={{ width }} />
-          ))}
-        </colgroup>
+      <table aria-label={label} className="w-full border-separate border-spacing-0 text-base whitespace-nowrap">
         <thead className="sticky top-0 z-20 bg-surface">
           <tr>
-            <th rowSpan={2} className={cx(th, 'sticky left-0 bg-surface text-left')}>
+            <th rowSpan={2} className={cx(th, 'sticky left-0 w-full bg-surface')}>
               Преподаватель
             </th>
-            <th rowSpan={2} className={cx(th, edge, 'text-right')} title="Все часы за год: очники, аспиранты (доп. входит в них) и заочники">
-              Всего, ч
-            </th>
-            <th colSpan={2} className={cx(th, edge, 'text-center')} title="Часы очников, основная и доп.">
+            <th rowSpan={2} className={cx(th, edge)} title="Часы очников за год, под ними 1 сем + 2 сем; доп. входит">
               Очники
             </th>
-            <th colSpan={2} className={cx(th, edge, 'text-center')} title="Часы аспирантуры, основная и доп.">
+            <th rowSpan={2} className={cx(th, edge)} title="Часы аспирантуры за год, под ними 1 сем + 2 сем; доп. входит">
               Аспиранты
             </th>
-            <th colSpan={2} className={cx(th, edge, 'text-center')} title="Доп. нагрузка (входит в очников и аспирантов)">
-              Доп
+            <th colSpan={2} className={cx(th, edge)}>
+              Очн + асп
             </th>
-            <th rowSpan={2} className={cx(th, edge, 'text-right')}>
+            <th colSpan={2} className={cx(th, edge)}>
               Ставка
             </th>
-            <th rowSpan={2} className={cx(th, 'text-right')} title="Выработанная доля ставки по основным часам">
-              Выработано
+            <th rowSpan={2} className={cx(th, edge)} title="Основные часы минус норма на ставку: + перегруз, − недобор">
+              Отклонение
             </th>
-            <th rowSpan={2} className={cx(th, 'text-right')} title="Доля ставки доп. нагрузки">
-              Доля доп
-            </th>
-            <th rowSpan={2} className={cx(th, 'text-left')} title="Основные часы минус норма на ставку: + перегруз, − недобор">
-              Отклонение, ч
-            </th>
-            <th colSpan={2} className={cx(th, edge, 'text-center')} title="Часы заочников">
+            <th rowSpan={2} className={cx(th, edge)} title="Часы заочников за год, под ними 1 сем + 2 сем">
               Заочники
             </th>
-            <th rowSpan={2} className={cx(th, edge, 'text-right')} title="Начислено за заочников за год">
-              ₽ за год
+            <th colSpan={2} className={cx(th, edge)} title="Начислено за заочников">
+              Заочники, ₽
             </th>
           </tr>
           <tr>
-            {['o', 'a', 'd', 'z'].map((g) => (
-              <Fragment key={g}>
-                <th className={cx(th, edge, 'text-right')} title="1 семестр">
-                  1
-                </th>
-                <th className={cx(th, 'text-right')} title="2 семестр">
-                  2
-                </th>
-              </Fragment>
-            ))}
+            <th className={cx(th, edge)} title="Часы очников и аспирантуры за год">
+              Часы
+            </th>
+            <th className={th} title="Доп. нагрузка очников и аспирантуры за год, под ней 1 сем + 2 сем; входит в часы">
+              В т. ч. доп
+            </th>
+            <th className={cx(th, edge)} title="Ставка по документам (состав года)">
+              По док.
+            </th>
+            <th className={th} title="Выработанная доля ставки по всем часам очников и аспирантуры: основные и доп.">
+              Выработано
+            </th>
+            <th className={cx(th, edge)}>За год</th>
+            <th className={th} title="За год, делённое на 10 месяцев">
+              В месяц
+            </th>
           </tr>
         </thead>
         {groups.map((g) => (
           <tbody key={g.id}>
             {g.label && (
               <tr>
-                <th colSpan={15} className="h-7 border-b border-rule px-2 text-left text-xs font-medium tracking-wide text-muted uppercase">
+                <th colSpan={11} className="h-7 border-b border-rule px-2 text-left text-xs font-medium tracking-wide text-muted uppercase">
                   <span className="sticky left-2">{g.label}</span>
                 </th>
               </tr>
@@ -157,8 +145,8 @@ export function CalcTable({
                   onClick={() => onActiveChange?.(r.userId)}
                   onDoubleClick={() => onOpen?.(r.userId)}
                   // отступы под закреплённые шапку и итоги при scrollIntoView
-                  style={{ scrollMarginTop: 56, scrollMarginBottom: summaries ? 28 * summaries.length : 0 }}
-                  className={cx('h-8 cursor-default', active ? 'bg-selected' : interactive && 'hover:bg-selected', gone && 'text-muted')}
+                  style={{ scrollMarginTop: 48, scrollMarginBottom: summaries ? 40 * summaries.length : 0 }}
+                  className={cx('h-10 cursor-default', active ? 'bg-selected' : interactive && 'hover:bg-selected', gone && 'text-muted')}
                 >
                   <td
                     className={cx(td, 'sticky left-0 z-10 bg-bg')}
@@ -167,7 +155,7 @@ export function CalcTable({
                     {active && <span aria-hidden className="absolute inset-0 bg-selected" />}
                     {active && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-accent" />}
                     <span className="relative flex min-w-0 items-center gap-2">
-                      <span className={cx('truncate', gone && 'line-through')}>{renderName(r)}</span>
+                      <span className={cx(gone && 'line-through')}>{renderName(r)}</span>
                       <span className="shrink-0 text-sm text-muted">{jobShort[r.job]}</span>
                       {gone && (
                         <Tag tone="muted" title={gone.title}>
@@ -185,7 +173,7 @@ export function CalcTable({
         {summaries && (
           <tfoot className="sticky bottom-0 z-20 bg-surface">
             {summaries.map((s, i) => (
-              <tr key={s.id} className={cx('h-7', s.id === 'overall' && 'font-bold')}>
+              <tr key={s.id} className={cx('h-10', s.id === 'overall' && 'font-bold')}>
                 <th
                   scope="row"
                   title={s.title ?? s.label}
@@ -220,28 +208,24 @@ function Cells({
   const dash = <span className="text-muted">—</span>;
   // у нераспределённых часов нет доп., отклонения и стоимости: они зависят от преподавателя
   const none = summary === 'incomplete';
-  const hours = (k: HourKey, first?: boolean, empty?: boolean) => (
-    <td className={cx(num, first && edge, line)}>
-      {empty ? dash : <span className={cx(c[k] === 0 && 'text-muted')}>{formatNumber(c[k])}</span>}
+  const terms = (t1: number, t2: number) => (
+    <td className={cx(num, edge, line)}>
+      <Terms t1={t1} t2={t2} />
     </td>
   );
   const dev = summary ? null : deviation(c, tolerance);
-  const total = totalHours(c);
+  const cost = c.partTimeCostYearly;
   return (
     <>
+      {terms(c.fullTimeHoursTerm1, c.fullTimeHoursTerm2)}
+      {terms(c.postgraduateHoursTerm1, c.postgraduateHoursTerm2)}
       <td className={cx(num, edge, line)}>
-        <span className={cx(total === 0 && 'text-muted')}>{formatNumber(total)}</span>
+        <Value n={fullAndPostgrad(c)} />
       </td>
-      {hours('fullTimeHoursTerm1', true)}
-      {hours('fullTimeHoursTerm2')}
-      {hours('postgraduateHoursTerm1', true)}
-      {hours('postgraduateHoursTerm2')}
-      {hours('extraHoursTerm1', true, none)}
-      {hours('extraHoursTerm2', false, none)}
-      <td className={cx(num, edge, line)}>{wage == null ? dash : formatWage(wage)}</td>
-      <td className={cx(num, line)}>{formatWage(c.calculatedWage)}</td>
-      <td className={cx(num, line)}>{none ? dash : formatWage(c.extraWage)}</td>
-      <td className={cx(td, 'tnum', line)}>
+      <td className={cx(num, line)}>{none ? dash : <Terms t1={c.extraHoursTerm1} t2={c.extraHoursTerm2} />}</td>
+      <td className={cx(num, edge, line)}>{wage == null ? dash : formatWageValue(wage)}</td>
+      <td className={cx(num, line)}>{formatWageValue(c.calculatedWage + c.extraWage, 3)}</td>
+      <td className={cx(td, edge, 'tnum', line)}>
         {none ? (
           dash
         ) : dev ? (
@@ -249,7 +233,7 @@ function Cells({
             title={
               dev === 'over'
                 ? `Перегруз ${formatHours(c.wageDiffHours)}: лишнее нужно перевести в доп. нагрузку`
-                : `Недобор ${formatHours(-c.wageDiffHours)}: доп. нагрузку нужно вернуть в основную`
+                : `Недобор ${formatHours(-c.wageDiffHours)}: доп. нагрузку нужно перевести в основную`
             }
           >
             {formatSigned(c.wageDiffHours)} · {deviationHint[dev]}
@@ -258,9 +242,26 @@ function Cells({
           formatSigned(c.wageDiffHours)
         )}
       </td>
-      {hours('partTimeHoursTerm1', true)}
-      {hours('partTimeHoursTerm2')}
-      <td className={cx(num, edge, line)}>{none ? dash : formatMoney(c.partTimeCostYearly)}</td>
+      {terms(c.partTimeHoursTerm1, c.partTimeHoursTerm2)}
+      <td className={cx(num, edge, line)}>{none ? dash : formatMoney(cost)}</td>
+      <td className={cx(num, line)}>{none ? dash : formatMoney(cost / monthsPerYear)}</td>
+    </>
+  );
+}
+
+/** Число, ноль приглушён */
+function Value({ n }: { n: number }) {
+  return <span className={cx('font-medium', n === 0 && 'font-normal text-muted')}>{formatNumber(n)}</span>;
+}
+
+/** За год, под ним «76 + 356» по семестрам */
+function Terms({ t1, t2 }: { t1: number; t2: number }) {
+  return (
+    <>
+      <Value n={t1 + t2} />
+      <div className="text-xs font-normal text-muted">
+        {formatNumber(t1)} + {formatNumber(t2)}
+      </div>
     </>
   );
 }
