@@ -1,5 +1,5 @@
 // «Годы»: список лет и карточка справа. Состояние в URL: выбранный год, поиск, удалённые, создание, история.
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { createColumnHelper } from '@tanstack/react-table';
 import { History, Plus, RotateCcw, Trash2 } from 'lucide-react';
@@ -64,6 +64,7 @@ export function YearsPage() {
   const toast = useToast();
   const history = useYearHistory(search.history && selected ? selected.id : null);
   const save = useSaveStatus();
+  const card = useRef<HTMLDivElement>(null);
 
   const set = (p: Partial<typeof search>, replace = true) => void navigate({ search: (s) => ({ ...s, ...p }), replace });
   const select = (id: string) => {
@@ -108,6 +109,7 @@ export function YearsPage() {
               empty={years.data?.length ? 'Нет годов по поиску' : 'Годов пока нет'}
               activeId={selected?.id ?? null}
               onActiveChange={select}
+              onOpen={() => card.current?.querySelector<HTMLElement>('input, a')?.focus()}
               onEscape={() => set({ id: undefined, new: undefined })}
             />
           ) : years.error ? (
@@ -142,7 +144,7 @@ export function YearsPage() {
               <SkeletonRows rows={5} />
             )
           ) : selected ? (
-            <div className="flex flex-col gap-3">
+            <div ref={card} className="flex flex-col gap-3">
               {selected.deletedAt && <div className="text-muted">Год удалён.</div>}
               <div className="text-sm text-muted">Номер года после создания не меняется.</div>
               <ParamsFields key={selected.id} year={selected} track={save.track} />

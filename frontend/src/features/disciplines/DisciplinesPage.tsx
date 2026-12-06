@@ -19,6 +19,7 @@ export function DisciplinesPage() {
   const showDeleted = !!search.deleted;
   const list = useYearDisciplines(yearId, showDeleted);
   const detail = useRef<DisciplineDetailHandle>(null);
+  const listBox = useRef<HTMLDivElement>(null);
   const [panelCollapsed, setPanelCollapsed] = useState(false);
 
   const filter: ListFilter = {
@@ -61,19 +62,21 @@ export function DisciplinesPage() {
 
   return (
     <div className="flex h-full min-h-0">
-      <DisciplineList
-        data={list.data}
-        isLoading={list.isLoading}
-        error={list.error}
-        onRetry={() => void list.refetch()}
-        filter={filter}
-        onFilterChange={setFilter}
-        showDeleted={showDeleted}
-        onShowDeletedChange={setShowDeleted}
-        activeId={disciplineId ?? null}
-        onActiveChange={(id) => selectDiscipline(id)}
-        onOpen={() => detail.current?.focusTable()}
-      />
+      <div ref={listBox} className="contents">
+        <DisciplineList
+          data={list.data}
+          isLoading={list.isLoading}
+          error={list.error}
+          onRetry={() => void list.refetch()}
+          filter={filter}
+          onFilterChange={setFilter}
+          showDeleted={showDeleted}
+          onShowDeletedChange={setShowDeleted}
+          activeId={disciplineId ?? null}
+          onActiveChange={(id) => selectDiscipline(id)}
+          onOpen={() => detail.current?.focusTable()}
+        />
+      </div>
       {disciplineId ? (
         <DisciplineDetail
           key={disciplineId}
@@ -88,6 +91,7 @@ export function DisciplinesPage() {
           panelCollapsed={panelCollapsed}
           onTogglePanel={() => setPanelCollapsed((x) => !x)}
           onGoToDiscipline={selectDiscipline}
+          onLeave={() => listBox.current?.querySelector<HTMLElement>('[role=grid]')?.focus()}
         />
       ) : (
         <Panel title="Записи" className="min-w-0 flex-1">

@@ -1,6 +1,6 @@
 // Поля ввода. Автосохраняемые (Auto*) сохраняются на blur и Enter, Esc возвращает серверное значение,
 // при ошибке введённое остаётся в поле. Обычные — для форм создания.
-import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import {
   Checkbox as RacCheckbox,
   ListBox,
@@ -12,7 +12,10 @@ import {
   type Key,
 } from 'react-aria-components';
 import { Check, ChevronDown, Minus, Search } from 'lucide-react';
+import { useHotkeys } from 'react-hotkeys-hook';
 import { cx } from '@/lib/cx';
+import { focusGrid } from './focus';
+import { globalHotkey } from './hotkeys';
 import { Icon } from './Icon';
 
 export const inputClass =
@@ -299,7 +302,7 @@ export const listItemClass =
   'flex h-8 cursor-default items-center px-2 text-base outline-none data-[focused]:bg-hover data-[focused]:text-on-hover ' +
   'data-[selected]:font-medium';
 
-/** Поиск экрана. `/` ставит в него фокус (hotkey), Esc очищает */
+/** Поиск экрана. `/` ставит в него фокус (hotkey), Esc очищает поле, а в пустом поле возвращает в таблицу */
 export function SearchInput({
   value,
   onChange,
@@ -317,19 +320,20 @@ export function SearchInput({
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const id = useId();
-  useEffect(() => {
-    if (!hotkey) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-      e.preventDefault();
+  useHotkeys(
+    'slash',
+    () => {
       ref.current?.focus();
       ref.current?.select();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [hotkey]);
+    },
+    { ...globalHotkey, enabled: hotkey },
+  );
+  /** Esc в пустом поиске: в таблицу своей панели */
+  const leave = () => {
+    const grid = ref.current?.closest('section, aside')?.querySelector<HTMLElement>('[role=grid]');
+    if (grid) grid.focus();
+    else if (!focusGrid()) ref.current?.blur();
+  };
   return (
     <div className={cx('relative min-w-0', className)}>
       <Icon as={Search} className="pointer-events-none absolute top-2 left-2 text-muted" />
@@ -346,7 +350,7 @@ export function SearchInput({
             e.stopPropagation();
             onChange('');
           } else if (e.key === 'Escape') {
-            ref.current?.blur();
+            leave();
           }
         }}
         className={cx(inputClass, 'w-full pl-7 [&::-webkit-search-cancel-button]:hidden')}

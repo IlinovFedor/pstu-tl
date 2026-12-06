@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, Outlet, useRouterState } from '@tanstack/react-router';
 import { Header } from '@/shell/Header';
+import { installFocusKeeper } from '@/ui/focus';
 import { Panel } from '@/ui/Panel';
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -13,6 +15,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function Root() {
+  useEffect(installFocusKeeper, []);
   const isLogin = useRouterState({ select: (s) => s.location.pathname === '/login' });
   if (isLogin) return <Outlet />;
   return (

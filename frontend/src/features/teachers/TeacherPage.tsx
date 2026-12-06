@@ -1,8 +1,9 @@
 // Преподаватель: строка его калькуляции, записи с колонкой «Дисциплина» и панель записи.
 // ← и → переключают соседнего преподавателя в порядке ведомости (с её поиском и фильтром).
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useHotkeys } from 'react-hotkeys-hook';
 import { useYears } from '@/api/queries/common';
 import { useTeacherCalculations, useYearCalculations } from '@/api/queries/teachers';
 import { cx } from '@/lib/cx';
@@ -10,6 +11,7 @@ import { formatWage } from '@/lib/format';
 import { jobLabel } from '@/lib/labels';
 import { IconButton } from '@/ui/Button';
 import { ErrorState, SkeletonRows } from '@/ui/DataState';
+import { globalHotkey } from '@/ui/hotkeys';
 import { Icon } from '@/ui/Icon';
 import { Panel } from '@/ui/Panel';
 import { Tag } from '@/ui/StatusBadge';
@@ -55,19 +57,8 @@ export function TeacherPage() {
       search: { q: search.q, dev: search.dev, t: teacherId },
     });
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      // в полях, диалогах и списках стрелки заняты своим
-      if ((e.target as HTMLElement).closest('input, textarea, [role=dialog], [role=alertdialog], [role=listbox], [role=menu]'))
-        return;
-      e.preventDefault();
-      go(e.key === 'ArrowLeft' ? prev : next);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+  useHotkeys('left', () => go(prev), globalHotkey);
+  useHotkeys('right', () => go(next), globalHotkey);
 
   const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
   const t = detail.data?.teacher;
