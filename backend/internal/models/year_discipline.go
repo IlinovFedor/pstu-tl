@@ -28,8 +28,8 @@ type YearDiscipline struct {
 
 // YearDisciplines сводки дисциплин по записям года records (удалённые тоже), в порядке первого появления
 // дисциплины. Дисциплина попадает в выборку, если хоть одна её запись ShownInYear(showDeleted).
-// deleted и removed - как в RecordData.Issues
-func YearDisciplines(records []Record, deleted, removed DeletedIDs, showDeleted bool) []YearDiscipline {
+// deletedEntities и deletedYearTeachers - как в RecordData.Issues
+func YearDisciplines(records []Record, deletedEntities, deletedYearTeachers DeletedIDs, showDeleted bool) []YearDiscipline {
 	index := map[uuid.UUID]int{}
 	var all []YearDiscipline
 	var shown []bool
@@ -44,7 +44,7 @@ func YearDisciplines(records []Record, deleted, removed DeletedIDs, showDeleted 
 		d := &all[i]
 		shown[i] = shown[i] || r.ShownInYear(showDeleted)
 		if r.ShownInYear(false) {
-			d.HasErrors = d.HasErrors || len(r.Issues(deleted, removed)) > 0
+			d.HasErrors = d.HasErrors || len(r.Issues(deletedEntities, deletedYearTeachers)) > 0
 			d.HasFlagged = d.HasFlagged || r.flagged
 		}
 		if r.deletedAt != nil {

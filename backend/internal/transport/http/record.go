@@ -202,15 +202,15 @@ func recordData(ctx context.Context, r *refs, d models.RecordData) (api.RecordDa
 
 // recordIssuesOf мягкие ошибки записи года yearID (models.RecordData.Issues) в API
 func recordIssuesOf(ctx context.Context, r *refs, yearID uuid.UUID, d models.RecordData) ([]api.RecordIssue, error) {
-	deleted, err := r.deletedIDs(ctx)
+	deletedEntities, err := r.deletedEntityIDs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	removed, err := r.removedIDs(ctx, yearID)
+	deletedYearTeachers, err := r.deletedYearTeacherIDs(ctx, yearID)
 	if err != nil {
 		return nil, err
 	}
-	return mapSlice(d.Issues(deleted, removed), recordIssues.api)
+	return mapSlice(d.Issues(deletedEntities, deletedYearTeachers), recordIssues.api)
 }
 
 // recordResponse ответ по записи: связанные сущности с именами, курс групп в году записи, распределённые

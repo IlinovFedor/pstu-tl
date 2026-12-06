@@ -146,12 +146,12 @@ func shareOf(hours, norm int) float64 {
 }
 
 // TeacherInYear строка состава teacher попадает в сводную ведомость года: преподаватель (не диспетчер),
-// и строка и пользователь живые (deleted - удалённые пользователи) или есть назначение на живой записи
-func TeacherInYear(teacher YearTeacherData, deleted DeletedIDs, records []LoadRecord) bool {
+// и строка и пользователь живые (deletedUsers - удалённые пользователи) или есть назначение на живой записи
+func TeacherInYear(teacher YearTeacherData, deletedUsers DeletedIDs, records []LoadRecord) bool {
 	if !teacher.IsTeacher() {
 		return false
 	}
-	return teacher.DeletedAt() == nil && !deleted[teacher.UserID()] || slices.ContainsFunc(records, func(r LoadRecord) bool {
+	return teacher.DeletedAt() == nil && !deletedUsers[teacher.UserID()] || slices.ContainsFunc(records, func(r LoadRecord) bool {
 		return r.Data.DeletedAt() == nil && r.Data.HasTeacher(teacher.UserID())
 	})
 }
@@ -220,11 +220,11 @@ type TeachersSummary struct {
 }
 
 // YearTeachersSummary сводная ведомость ППС года year по составу года teachers (удалённые строки тоже),
-// удалённым пользователям deleted и записям года records
-func YearTeachersSummary(year YearData, teachers []YearTeacher, deleted DeletedIDs, records []LoadRecord) TeachersSummary {
+// удалённым пользователям deletedUsers и записям года records
+func YearTeachersSummary(year YearData, teachers []YearTeacher, deletedUsers DeletedIDs, records []LoadRecord) TeachersSummary {
 	s := TeachersSummary{Undistributed: UndistributedCalculation(year, records)}
 	for _, t := range teachers {
-		if !TeacherInYear(t.Data(), deleted, records) {
+		if !TeacherInYear(t.Data(), deletedUsers, records) {
 			continue
 		}
 		c := TeacherCalculation(year, t.Data(), records)

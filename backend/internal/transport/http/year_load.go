@@ -172,15 +172,15 @@ func (h *Handler) GetYearDisciplines(ctx context.Context, params api.GetYearDisc
 	if err != nil {
 		return nil, err
 	}
-	deleted, err := r.deletedIDs(ctx)
+	deletedEntities, err := r.deletedEntityIDs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	removed, err := r.removedIDs(ctx, params.YearId)
+	deletedYearTeachers, err := r.deletedYearTeacherIDs(ctx, params.YearId)
 	if err != nil {
 		return nil, err
 	}
-	summaries := models.YearDisciplines(yl.records, deleted, removed, showDeleted(params.ShowDeleted))
+	summaries := models.YearDisciplines(yl.records, deletedEntities, deletedYearTeachers, showDeleted(params.ShowDeleted))
 	res := make(api.GetYearDisciplinesOKApplicationJSON, 0, len(summaries))
 	for _, sum := range summaries {
 		discipline, err := r.disciplines.get(ctx, sum.DisciplineID)

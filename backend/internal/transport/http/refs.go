@@ -161,25 +161,25 @@ func (r *refs) yearStaff(ctx context.Context, yearID uuid.UUID) ([]models.YearTe
 	return staff, nil
 }
 
-// removedIDs пользователи, убранные из состава года yearID (удалённые строки), для мягких ошибок записей
+// deletedYearTeacherIDs пользователи, чья строка состава года yearID удалена, для мягких ошибок записей
 // этого года (models.RecordData.Issues)
-func (r *refs) removedIDs(ctx context.Context, yearID uuid.UUID) (models.DeletedIDs, error) {
+func (r *refs) deletedYearTeacherIDs(ctx context.Context, yearID uuid.UUID) (models.DeletedIDs, error) {
 	staff, err := r.yearStaff(ctx, yearID)
 	if err != nil {
 		return nil, err
 	}
-	removed := models.DeletedIDs{}
+	res := models.DeletedIDs{}
 	for _, t := range staff {
 		if t.DeletedAt() != nil {
-			removed[t.UserID()] = true
+			res[t.UserID()] = true
 		}
 	}
-	return removed, nil
+	return res, nil
 }
 
-// deletedIDs удалённые дисциплины, группы, аудитории и пользователи - ссылки записей, для мягких ошибок
+// deletedEntityIDs удалённые дисциплины, группы, аудитории и пользователи - ссылки записей, для мягких ошибок
 // (models.RecordData.Issues)
-func (r *refs) deletedIDs(ctx context.Context) (models.DeletedIDs, error) {
+func (r *refs) deletedEntityIDs(ctx context.Context) (models.DeletedIDs, error) {
 	if r.deleted != nil {
 		return r.deleted, nil
 	}
