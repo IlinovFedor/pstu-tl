@@ -5,7 +5,7 @@ required:
   - userId
 properties:
   userId:
-    description: Пользователь. Которого нет - 404 `unknownUser`; удалённый допустим; служебный (`admin`, `system`) - 400
+    description: Пользователь. Которого нет - 404 `unknownUser`; удалённый допустим
     type: string
     format: uuid
   job:
