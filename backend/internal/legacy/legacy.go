@@ -83,9 +83,11 @@ type Record struct {
 	Teachers   []TeacherHours
 }
 
-// defaultParams параметры годов без config.json (2021–2023): как у 2024
+// defaultParams параметры года по умолчанию старого приложения: у годов без config.json (2021–2023) и у
+// полей, которых в config.json нет. Одну цену часа extHourlyWage (config.json 2024) старое приложение не
+// читало и показывало цены по умолчанию - так же и здесь
 var defaultParams = YearParams{
-	WageNormalHours: 800, ExtHourlyWageTier1: 360, ExtHourlyWageTier2: 360, ExtHourlyWageTier3: 360, WageTolerance: 35,
+	WageNormalHours: 800, ExtHourlyWageTier1: 360, ExtHourlyWageTier2: 450, ExtHourlyWageTier3: 500, WageTolerance: 35,
 }
 
 // missingDisciplines дисциплины, которых нет в disciplines своего года (2025, аспиранты ИТАС, 2 семестр),
@@ -162,12 +164,11 @@ type fileLoad struct {
 }
 
 type fileConfig struct {
-	WageNormHours      int  `json:"wageNormHours"`
-	ExtHourlyWage      *int `json:"extHourlyWage"`
-	ExtHourlyWageTier1 *int `json:"extHourlyWageTier1"`
-	ExtHourlyWageTier2 *int `json:"extHourlyWageTier2"`
-	ExtHourlyWageTier3 *int `json:"extHourlyWageTier3"`
-	WageTolerance      int  `json:"wageTolerance"`
+	WageNormHours      int `json:"wageNormHours"`
+	ExtHourlyWageTier1 int `json:"extHourlyWageTier1"`
+	ExtHourlyWageTier2 int `json:"extHourlyWageTier2"`
+	ExtHourlyWageTier3 int `json:"extHourlyWageTier3"`
+	WageTolerance      int `json:"wageTolerance"`
 }
 
 // Load читает годы из dir: подкаталоги с именем-годом (2021, ...). Все ошибки разбора собираются в одну
@@ -271,23 +272,21 @@ func loadParams(path string) (YearParams, error) {
 	if err != nil {
 		return YearParams{}, err
 	}
-	var c fileConfig
+	d := defaultParams
+	c := fileConfig{
+		WageNormHours: d.WageNormalHours, ExtHourlyWageTier1: d.ExtHourlyWageTier1, ExtHourlyWageTier2: d.ExtHourlyWageTier2,
+		ExtHourlyWageTier3: d.ExtHourlyWageTier3, WageTolerance: d.WageTolerance,
+	}
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return YearParams{}, fmt.Errorf("config.json: %w", err)
 	}
-	p := YearParams{WageNormalHours: c.WageNormHours, WageTolerance: c.WageTolerance}
-	switch {
-	case c.ExtHourlyWageTier1 != nil && c.ExtHourlyWageTier2 != nil && c.ExtHourlyWageTier3 != nil:
-		p.ExtHourlyWageTier1, p.ExtHourlyWageTier2, p.ExtHourlyWageTier3 = *c.ExtHourlyWageTier1, *c.ExtHourlyWageTier2, *c.ExtHourlyWageTier3
-	case c.ExtHourlyWage != nil:
-		p.ExtHourlyWageTier1, p.ExtHourlyWageTier2, p.ExtHourlyWageTier3 = *c.ExtHourlyWage, *c.ExtHourlyWage, *c.ExtHourlyWage
-	default:
-		return YearParams{}, errors.New("config.json: no hourly wage")
+	if c.WageNormHours <= 0 {
+		return YearParams{}, errors.New("config.json: wageNormHours must be positive")
 	}
-	if p.WageNormalHours <= 0 {
-		return YearParams{}, errors.New("config.json: no wageNormHours")
-	}
-	return p, nil
+	return YearParams{
+		WageNormalHours: c.WageNormHours, ExtHourlyWageTier1: c.ExtHourlyWageTier1, ExtHourlyWageTier2: c.ExtHourlyWageTier2,
+		ExtHourlyWageTier3: c.ExtHourlyWageTier3, WageTolerance: c.WageTolerance,
+	}, nil
 }
 
 // sortedTeacherIDs порядок состава: по pos legacy, без pos - в конце; затем по id
