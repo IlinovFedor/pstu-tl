@@ -41,6 +41,7 @@ export const KIND = {
   fileImport: 11,
   fileExport: 12,
   fileReport: 13,
+  yearTeacher: 14,
 } as const;
 
 /** Опорные id сида для ссылок и снимков */
@@ -55,7 +56,11 @@ export const SEED = {
   disciplineComplete: seedId(KIND.discipline, 2),
   /** Перегруженный преподаватель (Петров П. П.) */
   teacherOverloaded: seedId(KIND.user, 2),
-  /** Текущий пользователь мока, диспетчер. Логин orlova.ms, пароль demo */
+  /** Был в составе только прошлого года (доцент, 0,75 ст.) */
+  teacherPrevOnly: seedId(KIND.user, 16),
+  /** Ни в одном составе: при добавлении в год нужна должность */
+  userNoStaff: seedId(KIND.user, 17),
+  /** Текущий пользователь мока, диспетчер года. Логин orlova.ms, пароль demo */
   dispatcher: seedId(KIND.user, 100),
   /** Запись «Базы данных» с перераспределением (Лаб, подгр. 2) */
   recordOver: seedId(KIND.record, 4),

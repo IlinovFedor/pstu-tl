@@ -1,9 +1,10 @@
-// Детерминированный сид мока: 2 года, 20 дисциплин, ~150 записей, 15 преподавателей, по 3–5 элементов справочников,
-// десяток операций. В нём есть все статусы: недо- и перераспределение, удалённый преподаватель, удалённая запись
-// с часами, пометки, заочники, аспиранты, доп. нагрузка. Опорные id — SEED в ids.ts.
+// Детерминированный сид мока: 2 года, 20 дисциплин, ~150 записей, 15 преподавателей и составы обоих лет,
+// по 3–5 элементов справочников, десяток операций. В нём есть все статусы: недо- и перераспределение, удалённый
+// пользователь и убранный из состава года с часами, удалённая запись с часами, пометки, заочники, аспиранты,
+// доп. нагрузка. Каждый назначенный в записи года есть в составе этого года. Опорные id — SEED в ids.ts.
 import type { LogChange, LogSet, S } from '@/api/types';
 import { groupTypeShort } from '@/lib/labels';
-import type { Db, DbGroup, DbRecord, DbUser, Named } from './db';
+import type { Db, DbGroup, DbRecord, DbUser, DbYearTeacher, Named } from './db';
 import { KIND, SEED, seedId, uuid7 } from './ids';
 
 /** mulberry32 — один и тот же поток чисел при каждом запуске */
@@ -42,7 +43,8 @@ const G = {
   pg24: seedId(KIND.group, 5),
 };
 
-const TEACHERS: [string, string, S<'UserRole'>, S<'TeacherWage'>][] = [
+/** ФИО, логин, должность и ставка в текущем году */
+const TEACHERS: [string, string, S<'Job'>, S<'TeacherWage'>][] = [
   ['Иванов И. И.', 'ivanov.ii', 'associateProfessor', 1],
   ['Петров П. П.', 'petrov.pp', 'seniorLecturer', 0.25],
   ['Сидорова А. В.', 'sidorova.av', 'assistant', 0.5],
@@ -61,6 +63,15 @@ const TEACHERS: [string, string, S<'UserRole'>, S<'TeacherWage'>][] = [
 ];
 const T = (n: number) => seedId(KIND.user, n); // n — номер в TEACHERS с 1
 const DELETED_TEACHER = 15;
+/** Убрана из состава текущего года, но часы в его записях остались */
+const REMOVED_TEACHER = 13;
+/** Должность и ставка в прошлом году, где они отличались от текущего */
+const PREV_YEAR: Record<number, [S<'Job'>, S<'TeacherWage'>]> = {
+  2: ['seniorLecturer', 0.5],
+  3: ['assistant', 0.25],
+  8: ['seniorLecturer', 0.5],
+  11: ['assistant', 0.5],
+};
 
 const DISCIPLINES = [
   'Базы данных',
@@ -160,22 +171,24 @@ export function seed(): Db {
     { id: seedId(KIND.group, 6), facultyId: FACULTY.fpmm, specializationId: SPEC.ris, yearOfEnrollment: 2021, sequenceNumber: 1, groupType: 'master', deletedAt: '2026-09-02T08:00:00Z' },
   ];
 
-  const users: DbUser[] = TEACHERS.map(([name, login, role, wage], i) => ({
+  const users: DbUser[] = TEACHERS.map(([name, login], i) => ({
     id: T(i + 1),
     name,
     login,
-    role,
-    departmentId: i % 4 === 3 ? DEP.vt : DEP.itas,
-    wage,
+    role: 'user',
     deletedAt: i + 1 === DELETED_TEACHER ? '2026-10-01T07:30:00Z' : null,
     hasPassword: i % 5 !== 4,
     password: i % 5 !== 4 ? 'demo' : null,
   }));
   users.push(
-    { id: SEED.dispatcher, name: 'Орлова М. С.', login: 'orlova.ms', role: 'dispatcher', departmentId: DEP.itas, wage: null, deletedAt: null, hasPassword: true, password: 'demo' },
-    { id: seedId(KIND.user, 101), name: 'Администратор', login: 'admin', role: 'admin', departmentId: null, wage: null, deletedAt: null, hasPassword: true, password: 'demo' },
+    // был в составе только прошлого года: при добавлении должность и ставка берутся оттуда
+    { id: SEED.teacherPrevOnly, name: 'Григорьев Л. М.', login: 'grigorev.lm', role: 'user', deletedAt: null, hasPassword: false, password: null },
+    // ни в одном составе: при добавлении нужна должность
+    { id: SEED.userNoStaff, name: 'Тихонова В. А.', login: 'tikhonova.va', role: 'user', deletedAt: null, hasPassword: false, password: null },
+    { id: SEED.dispatcher, name: 'Орлова М. С.', login: 'orlova.ms', role: 'user', deletedAt: null, hasPassword: true, password: 'demo' },
+    { id: seedId(KIND.user, 101), name: 'Администратор', login: 'admin', role: 'admin', deletedAt: null, hasPassword: true, password: 'demo' },
     // как в миграции 00010_users
-    { id: '00000000-0000-7000-8000-000000000001', name: 'Система', login: 'system', role: 'system', departmentId: null, wage: null, deletedAt: null, hasPassword: false, password: null },
+    { id: '00000000-0000-7000-8000-000000000001', name: 'Система', login: 'system', role: 'system', deletedAt: null, hasPassword: false, password: null },
   );
 
   const params = { wageNormalHours: 300, extHourlyWageTier1: 310, extHourlyWageTier2: 420, extHourlyWageTier3: 560, wageTolerance: 20 };
@@ -183,6 +196,24 @@ export function seed(): Db {
     { id: SEED.yearPrev, name: 2025, ...params, deletedAt: null },
     { id: SEED.year, name: 2026, ...params, deletedAt: null },
   ];
+
+  // ---------- составы годов ----------
+  let yn = 0;
+  const yearTeachers: DbYearTeacher[] = [];
+  const staff = (yearId: string, userId: string, job: S<'Job'>, wage: S<'TeacherWage'> | null, deletedAt: string | null = null) => {
+    yn += 1;
+    yearTeachers.push({ id: seedId(KIND.yearTeacher, yn), yearId, userId, job, wage, deletedAt });
+  };
+  TEACHERS.forEach(([, , job, wage], i) => {
+    const [prevJob, prevWage] = PREV_YEAR[i + 1] ?? [job, wage];
+    staff(SEED.yearPrev, T(i + 1), prevJob, prevWage);
+  });
+  staff(SEED.yearPrev, SEED.teacherPrevOnly, 'associateProfessor', 0.75);
+  staff(SEED.yearPrev, SEED.dispatcher, 'dispatcher', null);
+  TEACHERS.forEach(([, , job, wage], i) =>
+    staff(SEED.year, T(i + 1), job, wage, i + 1 === REMOVED_TEACHER ? '2026-11-10T08:00:00Z' : null),
+  );
+  staff(SEED.year, SEED.dispatcher, 'dispatcher', null);
 
   // ---------- записи ----------
   const records: DbRecord[] = [];
@@ -335,6 +366,7 @@ export function seed(): Db {
     classrooms,
     groups,
     years,
+    yearTeachers,
     records,
     logSets: [],
     imports,
@@ -373,6 +405,17 @@ function seedLogSets(db: Db, pick: <X>(xs: X[]) => X): LogSet[] {
     prev,
     new: next,
   });
+  const yt = (userId: string) => db.yearTeachers.find((x) => x.yearId === SEED.year && x.userId === userId)!;
+  const ytData = (row: DbYearTeacher): S<'YearTeacherData'> => {
+    const { id: _yid, ...d } = structuredClone(row);
+    return d;
+  };
+  const ytChange = (row: DbYearTeacher, prev: S<'YearTeacherData'> | null): LogChange => ({
+    entityType: 'yearTeacher',
+    entity: { id: row.id, name: author(row.userId).name, deletedAt: row.deletedAt },
+    prev,
+    new: ytData(row),
+  });
   const push = (kind: S<'LogSetKind'>, yearId: string | null, changes: LogChange[], who = SEED.dispatcher, reverts: string | null = null) => {
     t += 1000 * 60 * (37 + out.length * 113);
     const ls: LogSet = { id: uuid7(t, out.length + 1), author: author(who), kind, yearId, revertsLogSetId: reverts, changes };
@@ -388,6 +431,8 @@ function seedLogSets(db: Db, pick: <X>(xs: X[]) => X): LogSet[] {
   const imp = db.imports[0];
   push('import', SEED.year, [
     { entityType: 'fileImport', entity: { id: imp.id, name: imp.name, deletedAt: null }, prev: null, new: { name: imp.name, hash: imp.hash, teacherHours: imp.teacherHours, deletedAt: null } },
+    // состав года из заголовков колонок преподавателей
+    ...[1, 2, 3, 4].map((n) => ytChange(yt(T(n)), null)),
     ...cur.slice(0, 12).map((r) => recChange(r, null, { ...data(r), teachers: [], flagged: false })),
   ], seedId(KIND.user, 101));
   // массовое назначение
@@ -404,10 +449,15 @@ function seedLogSets(db: Db, pick: <X>(xs: X[]) => X): LogSet[] {
   // справочник: переименование дисциплины
   const d = db.disciplines[10];
   push('update', null, [{ entityType: 'discipline', entity: { id: d.id, name: d.name, deletedAt: null }, prev: { name: 'Web-программирование', deletedAt: null }, new: { name: d.name, deletedAt: null } }]);
-  // изменение пользователя
+  // изменение пользователя: опечатка в ФИО
   const u = db.users[7];
   const { password: _p, hasPassword: _h, id: _id, ...ud } = u;
-  push('update', null, [{ entityType: 'user', entity: { id: u.id, name: u.name, deletedAt: ud.deletedAt }, prev: { ...ud, role: 'seniorLecturer' }, new: ud }]);
+  push('update', null, [{ entityType: 'user', entity: { id: u.id, name: u.name, deletedAt: ud.deletedAt }, prev: { ...ud, name: 'Морозва Т. Г.' }, new: ud }]);
+  // состав года: повышение в должности и убранный из состава
+  const promoted = yt(u.id);
+  push('update', SEED.year, [ytChange(promoted, { ...ytData(promoted), job: 'seniorLecturer', wage: 0.5 })]);
+  const removed = yt(T(REMOVED_TEACHER));
+  push('delete', SEED.year, [ytChange(removed, { ...ytData(removed), deletedAt: null })]);
   void batch;
   return out;
 }

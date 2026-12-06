@@ -2,8 +2,8 @@
 // Каждое действие — через ConfirmDialog с объёмом; `logSet: null` в ответе — «Без изменений».
 import { useState } from 'react';
 import { Dialog, DialogTrigger, Popover } from 'react-aria-components';
-import { useTeachers } from '@/api/queries/common';
 import { useBatchRecords, type BatchEdit } from '@/api/queries/records';
+import { useYearTeacherItems } from '@/api/queries/staff';
 import type { RecordResponse } from '@/api/types';
 import { formatHours, formatNumber, plural } from '@/lib/format';
 import { Button } from '@/ui/Button';
@@ -80,7 +80,7 @@ export function BatchActions({
       <span className="text-muted">
         Выбрано {formatNumber(n)} · {formatHours(plan)}
       </span>
-      <AssignPopover onAssign={assign} isDisabled={batch.isPending} />
+      <AssignPopover yearId={yearId} onAssign={assign} isDisabled={batch.isPending} />
       <Button compact onPress={clear} isDisabled={batch.isPending || distributed === 0}>
         Снять назначения
       </Button>
@@ -102,17 +102,19 @@ export function BatchActions({
 
 /** «Назначить…»: поповер с комбобоксом преподавателя и галкой «доп. нагрузка», затем подтверждение */
 function AssignPopover({
+  yearId,
   onAssign,
   isDisabled,
 }: {
+  yearId: string;
   onAssign: (t: { id: string; name: string }, isExtra: boolean) => void;
   isDisabled?: boolean;
 }) {
-  const teachers = useTeachers();
+  const teachers = useYearTeacherItems(yearId);
   const [open, setOpen] = useState(false);
   const [teacherId, setTeacherId] = useState<string | null>(null);
   const [isExtra, setIsExtra] = useState(false);
-  const items = (teachers.data ?? []).map((t) => ({ id: t.id, name: t.name, deleted: !!t.deletedAt }));
+  const items = teachers.items;
   const chosen = items.find((t) => t.id === teacherId);
 
   const submit = () => {

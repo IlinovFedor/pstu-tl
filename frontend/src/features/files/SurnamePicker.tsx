@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Button as RacButton, ComboBox, Input, ListBox, ListBoxItem, Popover, useFilter } from 'react-aria-components';
 import { ChevronDown, X } from 'lucide-react';
-import type { UserResponse } from '@/api/types';
+import type { ComboItem } from '@/ui/EntityCombo';
 import { cx } from '@/lib/cx';
 import { inputClass, listItemClass } from '@/ui/fields';
 import { Icon } from '@/ui/Icon';
@@ -17,7 +17,8 @@ export function SurnamePicker({
   placeholder,
 }: {
   label: string;
-  teachers: UserResponse[];
+  /** Преподаватели состава года */
+  teachers: ComboItem[];
   /** Фамилии */
   value: string[];
   onChange: (v: string[]) => void;
@@ -52,10 +53,10 @@ export function SurnamePicker({
         </RacButton>
         <Popover className="min-w-(--trigger-width) rounded-sm border border-border bg-bg">
           <ListBox className="scroll-y max-h-60 py-1 outline-none" renderEmptyState={() => <div className="px-2 py-1.5 text-muted">Ничего не найдено</div>}>
-            {(t: UserResponse) => (
+            {(t: ComboItem) => (
               <ListBoxItem id={t.id} textValue={t.name} className={listItemClass}>
-                <span className={cx('truncate', t.deletedAt && 'text-muted line-through')}>{t.name}</span>
-                {t.deletedAt && <span className="ml-2 shrink-0 text-sm text-muted">удалён</span>}
+                <span className={cx('truncate', t.deleted && 'text-muted line-through')}>{t.name}</span>
+                {t.deleted && <span className="ml-2 shrink-0 text-sm text-muted">удалён</span>}
               </ListBoxItem>
             )}
           </ListBox>

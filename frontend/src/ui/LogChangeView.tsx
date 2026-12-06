@@ -3,10 +3,11 @@ import type { ReactNode } from 'react';
 import { useCatalog, useYears, usersQuery } from '@/api/queries/common';
 import type { GroupType, LogChange, S, Subgroup } from '@/api/types';
 import { useQuery } from '@tanstack/react-query';
-import { formatDateTime, formatHours, formatYearName } from '@/lib/format';
+import { formatDateTime, formatHours, formatWage, formatYearName } from '@/lib/format';
 import {
   entityTypeLabel,
   groupTypeShort,
+  jobLabel,
   recordTypeShort,
   requirementShort,
   roleLabel,
@@ -28,8 +29,11 @@ const fieldLabel: Record<string, string> = {
   sequenceNumber: 'Номер группы',
   groupType: 'Тип группы',
   snr: 'СНР',
-  role: 'Роль',
+  role: 'Вид учётки',
+  job: 'Должность',
   wage: 'Ставка',
+  userId: 'Пользователь',
+  yearId: 'Год',
   login: 'Логин',
   wageNormalHours: 'Норма часов на ставку',
   extHourlyWageTier1: 'Час заочников, ассистенты и ст. пр.',
@@ -118,6 +122,12 @@ function formatValue(field: string, v: unknown, names: Names, yearName: (id: str
       return groupTypeShort[v as GroupType] ?? String(v);
     case 'role':
       return roleLabel[v as S<'UserRole'>] ?? String(v);
+    case 'job':
+      return jobLabel[v as S<'Job'>] ?? String(v);
+    case 'wage':
+      return typeof v === 'number' ? formatWage(v) : String(v);
+    case 'userId':
+      return names('user', v as string);
     case 'term':
       return termLabel[v as 1 | 2] ?? String(v);
     case 'recordType':

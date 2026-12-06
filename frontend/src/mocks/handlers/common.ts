@@ -1,7 +1,7 @@
 // GET-списки справочников, пользователей и годов. Нужны всем экранам (комбобоксы, шапка).
 // Мутации справочников, пользователей и годов — в handlers/<область>.ts своих экранов.
 import { http } from 'msw';
-import { clone, db, find, groupResponse, isTeacher, userResponse } from '../db';
+import { clone, db, find, groupResponse, isService, userResponse } from '../db';
 import { API, boolParam, json, latency, notFound } from '../http';
 
 const withDeleted = <T extends { deletedAt: string | null }>(list: T[], url: URL) =>
@@ -32,10 +32,10 @@ export const handlers = [
   http.get(`${API}/users`, async ({ request }) => {
     await latency();
     const url = new URL(request.url);
-    const teachersOnly = boolParam(url, 'teachersOnly');
     const hasPassword = boolParam(url, 'hasPassword');
+    // служебных пользователей в списке нет (описание GetUsers)
     const list = withDeleted(db.users, url)
-      .filter((u) => !teachersOnly || isTeacher(u))
+      .filter((u) => !isService(u))
       .filter((u) => hasPassword === undefined || u.hasPassword === hasPassword);
     return json(list.map(userResponse));
   }),

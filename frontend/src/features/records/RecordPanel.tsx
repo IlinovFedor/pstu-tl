@@ -2,8 +2,9 @@
 // отдельный PUT /records/{id} с записью целиком и отдельная операция в журнале.
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Flag, History, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
-import { useCatalog, useTeachers } from '@/api/queries/common';
+import { useCatalog } from '@/api/queries/common';
 import { useDeleteRecord, useRecordHistory, useRestoreRecord, useUpdateRecord, type RecordPatch } from '@/api/queries/records';
+import { useYearTeacherItems } from '@/api/queries/staff';
 import type { RecordRequest, RecordResponse } from '@/api/types';
 import { formatHours } from '@/lib/format';
 import { recordIssueShort, recordIssueText, requirementLabel, requirements, requirementShort } from '@/lib/labels';
@@ -44,7 +45,7 @@ export const RecordPanel = forwardRef<
   const save = useSaveStatus();
   const confirm = useConfirm();
   const toast = useToast();
-  const teachers = useTeachers();
+  const teachers = useYearTeacherItems(yearId);
   const classrooms = useCatalog('classrooms', true);
   const [adding, setAdding] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -63,7 +64,9 @@ export const RecordPanel = forwardRef<
   const setTeacher = (i: number, p: Partial<RecordRequest['teachers'][number]>) =>
     commit((x) => ({ ...x, teachers: x.teachers.map((t, j) => (j === i ? { ...t, ...p } : t)) }));
 
-  const teacherItems = (teachers.data ?? []).map((t) => ({ id: t.id, name: t.name, deleted: !!t.deletedAt }));
+  const teacherItems = teachers.items;
+  // комбобокс берёт список один раз, поэтому монтируется заново, когда состав года загрузился
+  const ready = teachers.isLoading ? 'loading' : 'ready';
   const classroomItems = (classrooms.data ?? []).map((c) => ({ id: c.id, name: c.name, description: c.building.name, deleted: !!c.deletedAt }));
   const rest = remainder(r);
   const assigned = r.teachers.map((t) => t.teacherId);
@@ -123,7 +126,7 @@ export const RecordPanel = forwardRef<
           <div className="scroll-y flex min-h-0 flex-col gap-1">
             <div className="text-sm font-medium text-muted">Назначения</div>
             {r.teachers.map((t, i) => (
-              <div key={`${t.teacherId}-${i}`} className="flex items-center gap-2">
+              <div key={`${t.teacherId}-${i}-${ready}`} className="flex items-center gap-2">
                 <EntityCombo
                   ref={i === 0 ? firstRef : undefined}
                   label="Преподаватель"
@@ -150,6 +153,7 @@ export const RecordPanel = forwardRef<
             {adding || r.teachers.length === 0 ? (
               <div className="flex items-center gap-2">
                 <EntityCombo
+                  key={ready}
                   ref={r.teachers.length === 0 ? firstRef : undefined}
                   autoFocus={adding}
                   label="Новый преподаватель"

@@ -11,7 +11,7 @@ export type IssuedPassword = S<'IssuedPassword'>;
 
 const byId = (userId: string) => ({ path: { userId } });
 
-/** Имя и роль текущего пользователя видны в шапке, поэтому вместе со списком обновляем и его */
+/** Имя текущего пользователя видно в шапке, поэтому вместе со списком обновляем и его */
 const invalidate = (qc: QueryClient) =>
   Promise.all([invalidateCatalog(qc, ['users']), qc.invalidateQueries({ queryKey: keys.me })]);
 

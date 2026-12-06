@@ -1,7 +1,7 @@
-// Лента операций и откат. Мок меняет только записи и файлы импорта: остальному достаточно новой операции.
+// Лента операций и откат. Мок меняет только записи, составы годов и файлы импорта: остальному достаточно новой операции.
 import { http } from 'msw';
 import type { LogChange, LogSet, S } from '@/api/types';
-import { addLogSet, change, clone, db, find, nowIso } from '../db';
+import { addLogSet, change, clone, db, find, hasHoursIn, nowIso } from '../db';
 import { API, apiError, json, latency, notFound } from '../http';
 
 /** Состояние после отката: `prev`, а у созданной операцией сущности — удалённое текущее */
@@ -10,6 +10,10 @@ function reverted(c: LogChange): LogChange {
   if (c.entityType === 'record') {
     const r = find(db.records, c.entity.id);
     if (r) Object.assign(r, clone(next));
+  }
+  if (c.entityType === 'yearTeacher') {
+    const row = find(db.yearTeachers, c.entity.id);
+    if (row) Object.assign(row, clone(next));
   }
   return change(c.entityType, c.entity, c.new, next);
 }
@@ -56,6 +60,12 @@ export const handlers = [
       (c) => c.entityType === 'group' && !c.prev && db.records.some((r) => !r.deletedAt && r.groups.includes(c.entity.id)),
     );
     if (busy) return apiError(409, 'cannotRevert', 'group is used by records');
+    // откат не делает диспетчером человека с часами в году
+    const toDispatcher = ls.changes.some((c) => {
+      if (c.entityType !== 'yearTeacher' || !c.prev || c.prev.job !== 'dispatcher' || c.new.job === 'dispatcher') return false;
+      return hasHoursIn(c.new.yearId, c.new.userId);
+    });
+    if (toDispatcher) return apiError(409, 'teacherHasHours', 'person has hours in the year records');
     return json(addLogSet('revert', ls.yearId, ls.changes.map(reverted), ls.id));
   }),
 ];

@@ -26,6 +26,8 @@ const DEFAULT_ROUTES = [
   '/years/{year}/disciplines/{disciplineBig}?record={recordOver}|click=Править план|name=disciplines-plan',
   '/years/{year}/teachers|name=teachers',
   '/years/{year}/teachers/{teacherOverloaded}|name=teacher',
+  '/years/{year}/staff?id={teacherOverloaded}|name=staff',
+  '/years/{year}/staff?new=true|name=staff-new',
   '/years/{year}/files|name=files',
   '/years/{year}/log|name=log',
   '/years/{year}/settings|name=settings',

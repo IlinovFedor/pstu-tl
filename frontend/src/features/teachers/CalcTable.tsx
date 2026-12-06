@@ -4,9 +4,9 @@
 import { Fragment, useEffect, useId, type KeyboardEvent, type ReactNode } from 'react';
 import { cx } from '@/lib/cx';
 import { formatHours, formatMoney, formatNumber, formatSigned, formatWage } from '@/lib/format';
-import { roleLabel } from '@/lib/labels';
+import { jobLabel } from '@/lib/labels';
 import { Tag, WarnTag } from '@/ui/StatusBadge';
-import { deviation, deviationHint, type Calculations, type TeacherRow } from './view';
+import { deviation, deviationHint, goneLabel, type Calculations, type TeacherRow } from './view';
 
 export type CalcGroup = { id: string; label?: string; rows: TeacherRow[] };
 export type CalcSummary = { id: string; label: string; title?: string; calc: Calculations; kind?: 'incomplete' };
@@ -41,7 +41,8 @@ export function CalcTable({
   renderName: (r: TeacherRow) => ReactNode;
 }) {
   const domId = useId();
-  const ids = groups.flatMap((g) => g.rows.map((r) => r.id));
+  // строки различаются по id пользователя: он же в маршруте преподавателя
+  const ids = groups.flatMap((g) => g.rows.map((r) => r.userId));
   const activeIndex = activeId ? ids.indexOf(activeId) : -1;
   const interactive = !!onActiveChange;
 
@@ -142,24 +143,33 @@ export function CalcTable({
               </tr>
             )}
             {g.rows.map((r) => {
-              const active = r.id === activeId;
+              const active = r.userId === activeId;
+              const gone = goneLabel(r);
               return (
                 <tr
-                  key={r.id}
-                  id={`${domId}-${r.id}`}
+                  key={r.userId}
+                  id={`${domId}-${r.userId}`}
                   aria-selected={interactive ? active : undefined}
-                  onClick={() => onActiveChange?.(r.id)}
-                  onDoubleClick={() => onOpen?.(r.id)}
+                  onClick={() => onActiveChange?.(r.userId)}
+                  onDoubleClick={() => onOpen?.(r.userId)}
                   // отступы под закреплённые шапку и итоги при scrollIntoView
                   style={{ scrollMarginTop: 56, scrollMarginBottom: summaries ? 28 * summaries.length : 0 }}
-                  className={cx('h-8 cursor-default', active ? 'bg-selected' : interactive && 'hover:bg-selected', r.deletedAt && 'text-muted')}
+                  className={cx('h-8 cursor-default', active ? 'bg-selected' : interactive && 'hover:bg-selected', gone && 'text-muted')}
                 >
-                  <td className={cx(td, 'sticky left-0 z-10 bg-bg')} title={`${r.name} · ${roleLabel[r.role]}${r.deletedAt ? ' · удалён' : ''}`}>
+                  <td
+                    className={cx(td, 'sticky left-0 z-10 bg-bg')}
+                    title={`${r.user.name} · ${jobLabel[r.job]}${gone ? ` · ${gone.title}` : ''}`}
+                  >
                     {active && <span aria-hidden className="absolute inset-0 bg-selected" />}
                     {active && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-accent" />}
                     <span className="relative flex min-w-0 items-center gap-2">
-                      <span className={cx('truncate', r.deletedAt && 'line-through')}>{renderName(r)}</span>
-                      {r.deletedAt && <Tag tone="muted">удалён</Tag>}
+                      <span className={cx('truncate', gone && 'line-through')}>{renderName(r)}</span>
+                      <span className="shrink-0 text-sm text-muted">{jobLabel[r.job]}</span>
+                      {gone && (
+                        <Tag tone="muted" title={gone.title}>
+                          {gone.label}
+                        </Tag>
+                      )}
                     </span>
                   </td>
                   <Cells c={r} wage={r.wage} tolerance={tolerance} />
