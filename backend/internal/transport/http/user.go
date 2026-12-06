@@ -54,13 +54,13 @@ func apiTeacherWage(w *models.TeacherWage) (api.NilTeacherWage, error) {
 func newUserData(login, name string, role api.UserRole, departmentID api.NilUUID, wage api.NilTeacherWage) (models.UserData, error) {
 	modelRole, ok := userRoles[role]
 	if !ok {
-		return models.UserData{}, fmt.Errorf("%w: unexpected role %q", models.ErrBadRequest, role)
+		return models.UserData{}, fmt.Errorf("unexpected role %q", role)
 	}
 	var modelWage *models.TeacherWage
 	if w, ok := wage.Get(); ok {
 		v, ok := teacherWages[w]
 		if !ok {
-			return models.UserData{}, fmt.Errorf("%w: unexpected wage %v", models.ErrBadRequest, w)
+			return models.UserData{}, fmt.Errorf("unexpected wage %v", w)
 		}
 		modelWage = &v
 	}

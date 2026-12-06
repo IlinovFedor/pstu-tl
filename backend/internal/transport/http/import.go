@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/chess"
 	"github.com/IlinovFedor/pstu-tl/internal/models"
@@ -106,9 +105,6 @@ func (h *Handler) ImportFile(ctx context.Context, req *api.ImportFileReq, params
 }
 
 func (h *Handler) GetImportedFiles(ctx context.Context, params api.GetImportedFilesParams) (api.GetImportedFilesRes, error) {
-	if _, err := h.s.Years.GetYear(ctx, params.YearId); err != nil {
-		return nil, err
-	}
 	items, err := h.s.Imports.GetFiles(ctx, params.YearId, showDeleted(params.ShowDeleted))
 	if err != nil {
 		return nil, err
@@ -120,24 +116,8 @@ func (h *Handler) GetImportedFiles(ctx context.Context, params api.GetImportedFi
 	return &res, nil
 }
 
-// importedFile файл fileID года yearID: нет года - models.ErrUnknownYear, файла в этом году нет -
-// models.ErrFileNotFound
-func (h *Handler) importedFile(ctx context.Context, yearID, fileID uuid.UUID) (*models.FileImport, error) {
-	if _, err := h.s.Years.GetYear(ctx, yearID); err != nil {
-		return nil, err
-	}
-	file, err := h.s.Imports.GetFile(ctx, fileID)
-	if err != nil {
-		return nil, err
-	}
-	if file.YearID() != yearID {
-		return nil, fmt.Errorf("%w: file %v is not in year %v", models.ErrFileNotFound, fileID, yearID)
-	}
-	return file, nil
-}
-
 func (h *Handler) GetImportedFile(ctx context.Context, params api.GetImportedFileParams) (api.GetImportedFileRes, error) {
-	file, err := h.importedFile(ctx, params.YearId, params.FileId)
+	file, err := h.s.Imports.GetFile(ctx, params.YearId, params.FileId)
 	if err != nil {
 		return nil, err
 	}
@@ -146,10 +126,7 @@ func (h *Handler) GetImportedFile(ctx context.Context, params api.GetImportedFil
 
 // DownloadImportedFile байты файла под именем, с которым его загрузили
 func (h *Handler) DownloadImportedFile(ctx context.Context, params api.DownloadImportedFileParams) (api.DownloadImportedFileRes, error) {
-	if _, err := h.importedFile(ctx, params.YearId, params.FileId); err != nil {
-		return nil, err
-	}
-	data, name, err := h.s.Imports.GetFileData(ctx, params.FileId)
+	data, name, err := h.s.Imports.GetFileData(ctx, params.YearId, params.FileId)
 	if err != nil {
 		return nil, err
 	}
@@ -161,10 +138,7 @@ func (h *Handler) DownloadImportedFile(ctx context.Context, params api.DownloadI
 
 // DeleteImportedFile удаляет файл откатом его импорта и возвращает операцию fileDelete
 func (h *Handler) DeleteImportedFile(ctx context.Context, params api.DeleteImportedFileParams) (api.DeleteImportedFileRes, error) {
-	if _, err := h.importedFile(ctx, params.YearId, params.FileId); err != nil {
-		return nil, err
-	}
-	logSet, err := h.s.Imports.DeleteFile(ctx, params.FileId)
+	logSet, err := h.s.Imports.DeleteFile(ctx, params.YearId, params.FileId)
 	if err != nil {
 		return nil, err
 	}
@@ -173,10 +147,7 @@ func (h *Handler) DeleteImportedFile(ctx context.Context, params api.DeleteImpor
 
 // RestoreImportedFile восстанавливает файл откатом его последнего удаления и возвращает операцию fileRestore
 func (h *Handler) RestoreImportedFile(ctx context.Context, params api.RestoreImportedFileParams) (api.RestoreImportedFileRes, error) {
-	if _, err := h.importedFile(ctx, params.YearId, params.FileId); err != nil {
-		return nil, err
-	}
-	logSet, err := h.s.Imports.RestoreFile(ctx, params.FileId)
+	logSet, err := h.s.Imports.RestoreFile(ctx, params.YearId, params.FileId)
 	if err != nil {
 		return nil, err
 	}
@@ -198,10 +169,7 @@ func fileImportLogChange(l models.Log[models.FileImportData]) api.FileImportLogC
 }
 
 func (h *Handler) GetImportedFileHistory(ctx context.Context, params api.GetImportedFileHistoryParams) (api.GetImportedFileHistoryRes, error) {
-	if _, err := h.importedFile(ctx, params.YearId, params.FileId); err != nil {
-		return nil, err
-	}
-	entries, err := h.s.Imports.GetHistory(ctx, params.FileId)
+	entries, err := h.s.Imports.GetHistory(ctx, params.YearId, params.FileId)
 	if err != nil {
 		return nil, err
 	}

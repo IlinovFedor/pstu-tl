@@ -24,7 +24,7 @@ func newEnumMap[G comparable, P ~string](pairs map[G]P) enumMap[G, P] {
 func (m enumMap[G, P]) pg(g G) (P, error) {
 	p, ok := m.toPG[g]
 	if !ok {
-		return "", fmt.Errorf("%w: unknown %T %v", models.ErrBadRequest, g, g)
+		return "", fmt.Errorf("unknown %T %v", g, g)
 	}
 	return p, nil
 }

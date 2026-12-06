@@ -154,7 +154,7 @@ func (h *Handler) CreateGroup(ctx context.Context, req api.GroupRequest) (api.Cr
 		b := req.StudentGroupBase
 		groupType, ok := studentGroupTypes[b.GroupType]
 		if !ok {
-			return nil, fmt.Errorf("%w: unexpected group type %q", models.ErrBadRequest, b.GroupType)
+			return nil, fmt.Errorf("unexpected group type %q", b.GroupType)
 		}
 		item, err = h.s.Groups.CreateStudentGroup(ctx, b.FacultyId, b.SpecializationId, b.YearOfEnrollment, b.SequenceNumber, groupType)
 	case api.PostgraduateGroupBaseGroupRequest:
@@ -179,7 +179,7 @@ func (h *Handler) UpdateGroup(ctx context.Context, req api.GroupRequest, params 
 		b := req.StudentGroupBase
 		groupType, ok := studentGroupTypes[b.GroupType]
 		if !ok {
-			return nil, fmt.Errorf("%w: unexpected group type %q", models.ErrBadRequest, b.GroupType)
+			return nil, fmt.Errorf("unexpected group type %q", b.GroupType)
 		}
 		item, err = h.s.Groups.UpdateStudentGroup(ctx, params.GroupId, b.FacultyId, b.SpecializationId, b.YearOfEnrollment, b.SequenceNumber, groupType)
 	case api.PostgraduateGroupBaseGroupRequest:

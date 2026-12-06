@@ -2,7 +2,6 @@ package httptransport
 
 import (
 	"context"
-	"fmt"
 	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
@@ -162,10 +161,6 @@ func (h *Handler) RevertLogSet(ctx context.Context, params api.RevertLogSetParam
 	logSet, err := h.s.LogSets.Revert(ctx, params.LogSetId)
 	if err != nil {
 		return nil, err
-	}
-	// nil - откат ничего не записал; он пишет prev каждой сущности операции, так что это сбой
-	if logSet == nil {
-		return nil, fmt.Errorf("revert of log set %v changed nothing", params.LogSetId)
 	}
 	return h.logSetResult(ctx, logSet.ID())
 }

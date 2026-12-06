@@ -3,6 +3,7 @@ package usecases
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"slices"
 	"uuid"
@@ -49,6 +50,22 @@ func (s *UserService) GetUsers(ctx context.Context, filter UserFilter) ([]models
 
 func (s *UserService) GetUser(ctx context.Context, id uuid.UUID) (*models.User, error) {
 	return s.repo.GetUser(ctx, id)
+}
+
+// GetTeacher пользователь id, если он преподаватель (удалённый тоже). Нет такого пользователя или он
+// не преподаватель - models.ErrTeacherNotFound
+func (s *UserService) GetTeacher(ctx context.Context, id uuid.UUID) (*models.User, error) {
+	user, err := s.repo.GetUser(ctx, id)
+	if errors.Is(err, models.ErrUnknownUser) {
+		return nil, fmt.Errorf("%w: %v", models.ErrTeacherNotFound, id)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !user.Role().IsTeacher() {
+		return nil, fmt.Errorf("%w: %v", models.ErrTeacherNotFound, id)
+	}
+	return user, nil
 }
 
 // GetHistory история пользователя; смена пароля видна как LogSet password_change без изменений

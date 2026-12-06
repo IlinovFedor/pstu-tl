@@ -75,21 +75,21 @@ func keyOf[K, V comparable](m map[K]V, v V) (K, bool) {
 func newRecordData(req *api.RecordRequest) (models.RecordData, error) {
 	term, ok := terms[req.Term]
 	if !ok {
-		return models.RecordData{}, fmt.Errorf("%w: unexpected term %d", models.ErrBadRequest, req.Term)
+		return models.RecordData{}, fmt.Errorf("unexpected term %d", req.Term)
 	}
 	recordType, ok := recordTypes[req.RecordType]
 	if !ok {
-		return models.RecordData{}, fmt.Errorf("%w: unexpected record type %q", models.ErrBadRequest, req.RecordType)
+		return models.RecordData{}, fmt.Errorf("unexpected record type %q", req.RecordType)
 	}
 	subgroup, ok := subgroups[int(req.Subgroup)]
 	if !ok {
-		return models.RecordData{}, fmt.Errorf("%w: unexpected subgroup %d", models.ErrBadRequest, req.Subgroup)
+		return models.RecordData{}, fmt.Errorf("unexpected subgroup %d", req.Subgroup)
 	}
 	var requirements models.ClassroomRequirements
 	for _, v := range req.Requirements {
 		i := indexOfRequirement(v)
 		if i < 0 {
-			return models.RecordData{}, fmt.Errorf("%w: unexpected classroom requirement %q", models.ErrBadRequest, v)
+			return models.RecordData{}, fmt.Errorf("unexpected classroom requirement %q", v)
 		}
 		requirements |= classroomRequirements[i].bit
 	}

@@ -125,14 +125,11 @@ func (h *Handler) GetRecordsByYearAndTeacher(ctx context.Context, params api.Get
 	if err != nil {
 		return nil, err
 	}
-	teacher, ok, err := r.users.find(ctx, params.TeacherId)
+	teacher, err := h.s.Users.GetTeacher(ctx, params.TeacherId)
 	if err != nil {
 		return nil, err
 	}
-	if !ok || !teacher.Data().Role().IsTeacher() {
-		return nil, fmt.Errorf("%w: %v", models.ErrTeacherNotFound, params.TeacherId)
-	}
-	u, err := userResponse(&teacher)
+	u, err := userResponse(teacher)
 	if err != nil {
 		return nil, err
 	}
@@ -256,16 +253,13 @@ func (h *Handler) GetRecordsByYearAndDiscipline(ctx context.Context, params api.
 	if err != nil {
 		return nil, err
 	}
-	discipline, ok, err := r.disciplines.find(ctx, params.DisciplineId)
+	discipline, err := h.s.Disciplines.GetDiscipline(ctx, params.DisciplineId)
 	if err != nil {
 		return nil, err
 	}
-	if !ok {
-		return nil, fmt.Errorf("%w: %v", models.ErrUnknownDiscipline, params.DisciplineId)
-	}
 	plan, distributed := map[models.RecordType]int{}, map[models.RecordType]int{}
 	res := &api.GetRecordsByYearAndDisciplineOK{
-		Discipline: *disciplineResponse(&discipline),
+		Discipline: *disciplineResponse(discipline),
 		Records:    []api.RecordResponse{},
 	}
 	for i := range yl.records {
