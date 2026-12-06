@@ -265,7 +265,7 @@ func (f *fakeYearRepo) seed(name int) uuid.UUID {
 
 type userRepoStub struct{ UserRepository }
 
-// fakeUserRepo пользователи: login уникален среди всех, как уникальный индекс
+// fakeUserRepo пользователи: login и имя (без учёта регистра) уникальны среди всех, как уникальные индексы
 type fakeUserRepo struct {
 	userRepoStub
 	*fakeTable[models.UserData]
@@ -286,9 +286,21 @@ func (f *fakeUserRepo) loginTaken(id uuid.UUID, login string) bool {
 	return false
 }
 
+func (f *fakeUserRepo) nameTaken(id uuid.UUID, name string) bool {
+	for other, d := range f.rows {
+		if other != id && strings.EqualFold(d.Name(), name) {
+			return true
+		}
+	}
+	return false
+}
+
 func (f *fakeUserRepo) InsertUser(ctx context.Context, u *models.User) error {
 	if f.loginTaken(u.ID(), u.Login()) {
 		return models.ErrDuplicateLogin
+	}
+	if f.nameTaken(u.ID(), u.Name()) {
+		return models.ErrDuplicateName
 	}
 	if err := f.insert(ctx, u.ID(), u.Data()); err != nil {
 		return err
@@ -301,6 +313,9 @@ func (f *fakeUserRepo) SetStates(ctx context.Context, states map[uuid.UUID]model
 	for id, d := range states {
 		if f.loginTaken(id, d.Login()) {
 			return models.ErrDuplicateLogin
+		}
+		if f.nameTaken(id, d.Name()) {
+			return models.ErrDuplicateName
 		}
 	}
 	return f.fakeTable.SetStates(ctx, states)
@@ -328,7 +343,7 @@ func (f *fakeUserRepo) GetUsers(_ context.Context, filter UserFilter) ([]models.
 	var res []models.User
 	for id, d := range f.rows {
 		u := models.NewUser(id, d, f.hashes[id])
-		if (!filter.ShowDeleted && d.DeletedAt() != nil) || (filter.TeachersOnly && !d.IsTeacher()) ||
+		if (!filter.ShowDeleted && d.DeletedAt() != nil) ||
 			(filter.HasPassword != nil && u.HasPassword() != *filter.HasPassword) {
 			continue
 		}
@@ -366,20 +381,92 @@ func (f *fakeUserRepo) SetPasswordHashes(ctx context.Context, hashes map[uuid.UU
 	return nil
 }
 
-// seed пользователь без LogSet, как будто он уже был; login по id, чтобы не совпадали
+// seed пользователь без LogSet, как будто он уже был; login и имя по id, чтобы не совпадали
 func (f *fakeUserRepo) seed(role models.UserRole) uuid.UUID {
 	id := uuid.NewV7()
-	var wage *models.TeacherWage
-	if role.IsTeacher() {
-		wage = ptrTo(models.WageFull)
-	}
-	f.rows[id] = models.NewUserData("u"+strings.ReplaceAll(id.String(), "-", ""), "пользователь", role, ptrTo(uuid.NewV7()), wage, nil)
+	login := "u" + strings.ReplaceAll(id.String(), "-", "")
+	f.rows[id] = models.NewUserData(login, login, role, nil)
 	return id
 }
 
-// seedTeacher ассистент без LogSet
-func (f *fakeUserRepo) seedTeacher() uuid.UUID {
-	return f.seed(models.UserRoleAssistant)
+// --- Состав года ---
+
+type yearTeacherRepoStub struct{ YearTeacherRepository }
+
+// fakeYearTeacherRepo состав года: пара (год, пользователь) уникальна, как уникальный ключ
+type fakeYearTeacherRepo struct {
+	yearTeacherRepoStub
+	*fakeTable[models.YearTeacherData]
+	years *fakeYearRepo
+}
+
+func (f *fakeYearTeacherRepo) find(yearID, userID uuid.UUID) (uuid.UUID, bool) {
+	for id, d := range f.rows {
+		if d.YearID() == yearID && d.UserID() == userID {
+			return id, true
+		}
+	}
+	return uuid.Nil(), false
+}
+
+func (f *fakeYearTeacherRepo) InsertYearTeachers(ctx context.Context, teachers []*models.YearTeacher) error {
+	for _, t := range teachers {
+		if _, ok := f.find(t.YearID(), t.UserID()); ok {
+			return models.ErrAlreadyInYear
+		}
+		if err := f.insert(ctx, t.ID(), t.Data()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (f *fakeYearTeacherRepo) GetYearTeacher(_ context.Context, yearID, userID uuid.UUID) (*models.YearTeacher, error) {
+	id, ok := f.find(yearID, userID)
+	if !ok {
+		return nil, models.ErrUnknownYearTeacher
+	}
+	return models.NewYearTeacher(id, f.rows[id]), nil
+}
+
+func (f *fakeYearTeacherRepo) GetYearTeachers(_ context.Context, yearID uuid.UUID) ([]models.YearTeacher, error) {
+	var res []models.YearTeacher
+	for id, d := range f.rows {
+		if d.YearID() == yearID {
+			res = append(res, *models.NewYearTeacher(id, d))
+		}
+	}
+	return sortByID(res), nil
+}
+
+func (f *fakeYearTeacherRepo) GetLatestYearTeachers(_ context.Context, userIDs []uuid.UUID, exceptYearID uuid.UUID) (map[uuid.UUID]models.YearTeacherData, error) {
+	res := map[uuid.UUID]models.YearTeacherData{}
+	latestID := map[uuid.UUID]uuid.UUID{}
+	later := func(a, b uuid.UUID) bool { // строка a позже строки b: по году начала, затем по id
+		ya, yb := f.years.rows[f.rows[a].YearID()].Name(), f.years.rows[f.rows[b].YearID()].Name()
+		return ya > yb || ya == yb && compareUUID(a, b) > 0
+	}
+	for id, d := range f.rows {
+		if d.YearID() == exceptYearID || !slices.Contains(userIDs, d.UserID()) {
+			continue
+		}
+		if cur, ok := latestID[d.UserID()]; !ok || later(id, cur) {
+			latestID[d.UserID()] = id
+			res[d.UserID()] = d
+		}
+	}
+	return res, nil
+}
+
+// seed строка состава без LogSet; wage nil у преподавателя - полная ставка
+func (f *fakeYearTeacherRepo) seed(yearID, userID uuid.UUID, job models.Job) uuid.UUID {
+	id := uuid.NewV7()
+	var wage *models.TeacherWage
+	if job.IsTeacher() {
+		wage = ptrTo(models.DefaultWage)
+	}
+	f.rows[id] = models.NewYearTeacherData(yearID, userID, job, wage, nil)
+	return id
 }
 
 // fakeHasher «хеш» - пароль с префиксом
@@ -538,10 +625,31 @@ func (f *fakeFileImportRepo) GetFileImport(_ context.Context, id uuid.UUID) (*mo
 
 type recordsRepoStub struct{ RecordsRepository }
 
+// fakeRecordsRepo записи; назначение человеку не из состава года записи - models.ErrTeacherNotFound, как
+// поиск строки состава в репозитории
 type fakeRecordsRepo struct {
 	recordsRepoStub
 	*fakeTable[models.RecordData]
 	years map[uuid.UUID]uuid.UUID
+	staff *fakeYearTeacherRepo
+}
+
+func (f *fakeRecordsRepo) checkStaff(yearID uuid.UUID, d models.RecordData) error {
+	for _, t := range d.Teachers() {
+		if _, ok := f.staff.find(yearID, t.TeacherID()); !ok {
+			return fmt.Errorf("fake: %w: %v", models.ErrTeacherNotFound, t.TeacherID())
+		}
+	}
+	return nil
+}
+
+func (f *fakeRecordsRepo) SetStates(ctx context.Context, states map[uuid.UUID]models.RecordData) error {
+	for id, d := range states {
+		if err := f.checkStaff(f.years[id], d); err != nil {
+			return err
+		}
+	}
+	return f.fakeTable.SetStates(ctx, states)
 }
 
 func (f *fakeRecordsRepo) snapshot() func() {
@@ -569,6 +677,9 @@ func (f *fakeRecordsRepo) GetRecord(_ context.Context, id uuid.UUID) (*models.Re
 
 func (f *fakeRecordsRepo) InsertRecords(ctx context.Context, records []*models.Record) error {
 	for _, r := range records {
+		if err := f.checkStaff(r.YearID(), r.Data()); err != nil {
+			return err
+		}
 		if err := f.insert(ctx, r.ID(), r.Data()); err != nil {
 			return err
 		}
@@ -577,9 +688,12 @@ func (f *fakeRecordsRepo) InsertRecords(ctx context.Context, records []*models.R
 	return nil
 }
 
-func (f *fakeRecordsRepo) GetUsersWithHours(_ context.Context, userIDs []uuid.UUID) ([]uuid.UUID, error) {
+func (f *fakeRecordsRepo) GetUsersWithHours(_ context.Context, yearID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {
 	var res []uuid.UUID
-	for _, d := range f.rows {
+	for id, d := range f.rows {
+		if f.years[id] != yearID {
+			continue
+		}
 		for _, t := range d.Teachers() {
 			if slices.Contains(userIDs, t.TeacherID()) && !slices.Contains(res, t.TeacherID()) {
 				res = append(res, t.TeacherID())
@@ -604,6 +718,7 @@ type fakes struct {
 	specializations *fakeTable[models.SpecializationData]
 	groups          *fakeGroupRepo
 	users           *fakeUserRepo
+	yearTeachers    *fakeYearTeacherRepo
 	records         *fakeRecordsRepo
 	fileImports     *fakeFileImportRepo
 	fileExports     *fakeTable[models.FileExportData]
@@ -612,10 +727,12 @@ type fakes struct {
 
 func newFakes() *fakes {
 	sets := newFakeLogSetRepo()
-	records := &fakeRecordsRepo{fakeTable: newFakeTable[models.RecordData](sets, models.ErrUnknownRecord), years: map[uuid.UUID]uuid.UUID{}}
+	years := &fakeYearRepo{fakeTable: newFakeTable[models.YearData](sets, models.ErrUnknownYear)}
+	yearTeachers := &fakeYearTeacherRepo{fakeTable: newFakeTable[models.YearTeacherData](sets, models.ErrUnknownYearTeacher), years: years}
+	records := &fakeRecordsRepo{fakeTable: newFakeTable[models.RecordData](sets, models.ErrUnknownRecord), years: map[uuid.UUID]uuid.UUID{}, staff: yearTeachers}
 	f := &fakes{
 		logSets:         sets,
-		years:           &fakeYearRepo{fakeTable: newFakeTable[models.YearData](sets, models.ErrUnknownYear)},
+		years:           years,
 		faculties:       &fakeFacultyRepo{fakeTable: newFakeTable[models.FacultyData](sets, models.ErrUnknownFaculty)},
 		departments:     &fakeDepartmentRepo{fakeTable: newFakeTable[models.DepartmentData](sets, models.ErrUnknownDepartment)},
 		buildings:       &fakeBuildingRepo{fakeTable: newFakeTable[models.BuildingData](sets, models.ErrUnknownBuilding)},
@@ -624,6 +741,7 @@ func newFakes() *fakes {
 		specializations: newFakeTable[models.SpecializationData](sets, models.ErrUnknownSpecialization),
 		groups:          &fakeGroupRepo{fakeTable: newFakeTable[models.GroupData](sets, models.ErrUnknownGroup)},
 		users:           &fakeUserRepo{fakeTable: newFakeTable[models.UserData](sets, models.ErrUnknownUser), hashes: map[uuid.UUID]string{}},
+		yearTeachers:    yearTeachers,
 		records:         records,
 		fileImports:     &fakeFileImportRepo{fakeTable: newFakeTable[models.FileImportData](sets, models.ErrFileNotFound), years: map[uuid.UUID]uuid.UUID{}},
 		fileExports:     newFakeTable[models.FileExportData](sets, models.ErrFileNotFound),
@@ -633,7 +751,7 @@ func newFakes() *fakes {
 		return logCountIn(f.years.fakeTable, id) + logCountIn(f.faculties.fakeTable, id) +
 			logCountIn(f.departments.fakeTable, id) + logCountIn(f.disciplines, id) +
 			logCountIn(f.specializations, id) + logCountIn(f.groups.fakeTable, id) +
-			logCountIn(f.users.fakeTable, id) +
+			logCountIn(f.users.fakeTable, id) + logCountIn(f.yearTeachers.fakeTable, id) +
 			logCountIn(f.records.fakeTable, id) +
 			logCountIn(f.fileImports.fakeTable, id) + logCountIn(f.fileExports, id) +
 			logCountIn(f.fileReports, id) + logCountIn(f.buildings.fakeTable, id) +
@@ -641,7 +759,7 @@ func newFakes() *fakes {
 	}
 	f.tx = &fakeTransactor{logSets: sets, repos: []txRepo{
 		sets, f.years, f.faculties, f.departments, f.disciplines, f.specializations, f.groups,
-		f.users, f.records, f.fileImports, f.fileExports, f.fileReports, f.buildings, f.classrooms,
+		f.users, f.yearTeachers, f.records, f.fileImports, f.fileExports, f.fileReports, f.buildings, f.classrooms,
 	}}
 	return f
 }
@@ -657,6 +775,7 @@ func (f *fakes) logSetService() *LogSetService {
 		Groups:          f.groups,
 		Years:           f.years,
 		Users:           f.users,
+		YearTeachers:    f.yearTeachers,
 		Records:         f.records,
 		FileImports:     f.fileImports,
 		FileExports:     f.fileExports,

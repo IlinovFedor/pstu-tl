@@ -12,36 +12,19 @@ import (
 )
 
 func (e *testEnv) users() *UserService {
-	return NewUserService(e.f.tx, e.f.users, e.f.records, fakeHasher{})
+	return NewUserService(e.f.tx, e.f.users, fakeHasher{})
 }
 
-// teacherData ассистент; пустой login - сгенерировать
-func teacherData(login, name string, dep uuid.UUID, wage models.TeacherWage) models.UserData {
-	return models.NewUserData(login, name, models.UserRoleAssistant, &dep, &wage, nil)
-}
-
-func dispatcherData(login, name string, dep uuid.UUID) models.UserData {
-	return models.NewUserData(login, name, models.UserRoleDispatcher, &dep, nil, nil)
-}
-
-func TestUser_CreateValidatesRoleFields(t *testing.T) {
+func TestUser_CreateValidates(t *testing.T) {
 	ctx := context.Background()
 	e := newTestEnv()
 	us := e.users()
-	dep := e.f.departments.seed()
-	wage := models.WageFull
 
-	for name, data := range map[string]models.UserData{
-		"admin":                  models.NewUserData("root", "Админ", models.UserRoleAdmin, nil, nil, nil),
-		"no role":                models.NewUserData("x", "Икс", 0, &dep, nil, nil),
-		"bad login":              dispatcherData("Иванов", "Иванов", dep),
-		"dispatcher without dep": models.NewUserData("", "Диспетчер", models.UserRoleDispatcher, nil, nil, nil),
-		"dispatcher with wage":   models.NewUserData("", "Диспетчер", models.UserRoleDispatcher, &dep, &wage, nil),
-		"teacher without wage":   models.NewUserData("", "Иванов И. И.", models.UserRoleProfessor, &dep, nil, nil),
-		"unknown wage":           teacherData("", "Иванов И. И.", dep, 0.75),
-		"empty name":             teacherData("", "  ", dep, models.WageFull),
+	for name, tt := range map[string]struct{ login, name string }{
+		"bad login":  {"Иванов", "Иванов"},
+		"empty name": {"", "  "},
 	} {
-		if _, err := us.CreateUser(ctx, data, ""); !errors.Is(err, models.ErrBadRequest) {
+		if _, err := us.CreateUser(ctx, tt.login, tt.name, ""); !errors.Is(err, models.ErrBadRequest) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -49,13 +32,16 @@ func TestUser_CreateValidatesRoleFields(t *testing.T) {
 		t.Fatal("invalid users must not write a log set")
 	}
 
-	d, err := us.CreateUser(ctx, dispatcherData(" Disp ", "Диспетчер ЭТФ", dep), "secret")
+	d, err := us.CreateUser(ctx, " Disp ", "Диспетчер ЭТФ", "secret")
 	must(t, err)
-	if d.Login() != "disp" || d.PasswordHash() != "hash:secret" || d.IsTeacher() {
-		t.Fatalf("dispatcher: %q %q", d.Login(), d.PasswordHash())
+	if d.Login() != "disp" || d.PasswordHash() != "hash:secret" || d.Role() != models.UserRoleUser {
+		t.Fatalf("user: %q %q %v", d.Login(), d.PasswordHash(), d.Role())
 	}
-	if _, err := us.CreateUser(ctx, dispatcherData("DISP", "Другой", dep), ""); !errors.Is(err, models.ErrDuplicateLogin) {
+	if _, err := us.CreateUser(ctx, "DISP", "Другой", ""); !errors.Is(err, models.ErrDuplicateLogin) {
 		t.Fatalf("duplicate login: %v", err)
+	}
+	if _, err := us.CreateUser(ctx, "", "диспетчер этф", ""); !errors.Is(err, models.ErrDuplicateName) {
+		t.Fatalf("duplicate name: %v", err)
 	}
 }
 
@@ -63,104 +49,48 @@ func TestUser_GeneratedLogins(t *testing.T) {
 	ctx := context.Background()
 	e := newTestEnv()
 	us := e.users()
-	dep := e.f.departments.seed()
 
 	var logins []string
-	for _, name := range []string{"Архипов А. В.", "архипов  а.в.", "Архипов А. В.", "Диспетчер ЭТФ", "Щукина Ю. Ё."} {
-		u, err := us.CreateUser(ctx, teacherData("", name, dep, models.WageFull), "")
+	for _, name := range []string{"Архипов А. В.", "архипов  а.в.", "Диспетчер ЭТФ", "Щукина Ю. Ё."} {
+		u, err := us.CreateUser(ctx, "", name, "")
 		must(t, err)
 		logins = append(logins, u.Login())
 	}
-	want := []string{"arkhipov.av", "arkhipov.av2", "arkhipov.av3", "dispetcher.etf", "shchukina.iue"}
+	want := []string{"arkhipov.av", "arkhipov.av2", "dispetcher.etf", "shchukina.iue"}
 	for i := range want {
 		if logins[i] != want[i] {
 			t.Fatalf("logins: %q, want %q", logins, want)
 		}
 	}
 
-	// удалённый пользователь держит свой login
+	// удалённый пользователь держит свой login: имя освободили переименованием, login остался занят
 	first, _ := us.GetUsers(ctx, UserFilter{})
 	must(t, us.DeleteUser(ctx, first[0].ID()))
-	u, err := us.CreateUser(ctx, teacherData("", "Архипов А. В.", dep, models.WageFull), "")
+	_, err := us.UpdateUser(ctx, first[0].ID(), first[0].Login(), "Архипов Андрей")
 	must(t, err)
-	if u.Login() != "arkhipov.av4" {
+	u, err := us.CreateUser(ctx, "", "Архипов А. В.", "")
+	must(t, err)
+	if u.Login() != "arkhipov.av3" {
 		t.Fatalf("login after delete: %q", u.Login())
 	}
 }
 
-func TestUser_RoleChangeWithHours(t *testing.T) {
+func TestUser_UpdateKeepsRole(t *testing.T) {
 	ctx := context.Background()
 	e := newTestEnv()
 	us := e.users()
-	dep := e.f.departments.seed()
-	teacher, err := us.CreateUser(ctx, teacherData("t", "Иванов И. И.", dep, models.WageFull), "")
-	must(t, err)
+	admin := e.f.users.seed(models.UserRoleAdmin)
 
-	// без часов преподаватель становится диспетчером и обратно
-	_, err = us.UpdateUser(ctx, teacher.ID(), dispatcherData("t", "Иванов И. И.", dep))
+	got, err := us.UpdateUser(ctx, admin, "root", "Админ")
 	must(t, err)
-	if _, err := us.UpdateUser(ctx, teacher.ID(), models.NewUserData("t", "Иванов И. И.", models.UserRoleProfessor, &dep, nil, nil)); !errors.Is(err, models.ErrBadRequest) {
-		t.Fatalf("teacher without wage: %v", err)
+	if got.Role() != models.UserRoleAdmin || got.Login() != "root" || got.Name() != "Админ" {
+		t.Fatalf("update: %+v", got.Data())
 	}
-	_, err = us.UpdateUser(ctx, teacher.ID(), teacherData("t", "Иванов И. И.", dep, models.WageHalf))
-	must(t, err)
-
-	// часы на удалённой записи тоже держат роль
-	r := e.create(t, 10)
-	_, err = e.records.UpdateRecord(ctx, r.ID(), withTeachers(r, false, models.NewTeacherHours(teacher.ID(), 10, false)))
-	must(t, err)
-	_, err = e.records.DeleteRecord(ctx, r.ID())
-	must(t, err)
-	if _, err := us.UpdateUser(ctx, teacher.ID(), dispatcherData("t", "Иванов И. И.", dep)); !errors.Is(err, models.ErrTeacherHasHours) {
-		t.Fatalf("role change with hours: %v", err)
+	if _, err := us.UpdateUser(ctx, admin, "", "Админ"); !errors.Is(err, models.ErrBadRequest) {
+		t.Fatalf("empty login: %v", err)
 	}
-	// смена должности часы не трогает
-	prof := models.NewUserData("t", "Иванов И. И.", models.UserRoleProfessor, &dep, ptrTo(models.WageFull), nil)
-	_, err = us.UpdateUser(ctx, teacher.ID(), prof)
-	must(t, err)
-
-	// назначить admin нельзя
-	admin := models.NewUserData("t", "Иванов И. И.", models.UserRoleAdmin, nil, nil, nil)
-	if _, err := us.UpdateUser(ctx, teacher.ID(), admin); !errors.Is(err, models.ErrBadRequest) {
-		t.Fatalf("assign admin: %v", err)
-	}
-}
-
-func TestUser_RevertKeepsHoursOnTeachers(t *testing.T) {
-	ctx := context.Background()
-	e := newTestEnv()
-	us := e.users()
-	dep := e.f.departments.seed()
-	teacher, err := us.CreateUser(ctx, teacherData("t", "Иванов И. И.", dep, models.WageFull), "")
-	must(t, err)
-	r := e.create(t, 10)
-
-	// назначение, снятие, смена роли; откат снятия вернул бы часы диспетчеру
-	_, err = e.records.UpdateRecord(ctx, r.ID(), withTeachers(r, false, models.NewTeacherHours(teacher.ID(), 10, false)))
-	must(t, err)
-	clear, err := e.records.BatchEdit(ctx, RecordBatch{RecordIDs: []uuid.UUID{r.ID()}, ClearTeachers: true})
-	must(t, err)
-	_, err = us.UpdateUser(ctx, teacher.ID(), dispatcherData("t", "Иванов И. И.", dep))
-	must(t, err)
-	n := len(e.yearLogSets(t))
-	if _, err := e.logSets.Revert(ctx, clear.ID()); !errors.Is(err, models.ErrTeacherHasHours) {
-		t.Fatalf("revert that puts hours on a dispatcher: %v", err)
-	}
-	if got, _ := e.records.GetRecord(ctx, r.ID()); len(got.Teachers()) != 0 || len(e.yearLogSets(t)) != n {
-		t.Fatal("failed revert must change nothing")
-	}
-
-	// вернуть роль преподавателя, назначить часы; откат возврата роли сделал бы его диспетчером с часами
-	back, err := us.UpdateUser(ctx, teacher.ID(), teacherData("t", "Иванов И. И.", dep, models.WageFull))
-	must(t, err)
-	_, err = e.records.BatchEdit(ctx, RecordBatch{RecordIDs: []uuid.UUID{r.ID()}, AssignTeacher: ptrTo(back.ID())})
-	must(t, err)
-	history, _ := us.GetHistory(ctx, teacher.ID())
-	if _, err := e.logSets.Revert(ctx, history[len(history)-1].LogSet.ID()); !errors.Is(err, models.ErrTeacherHasHours) {
-		t.Fatalf("revert of role change with hours: %v", err)
-	}
-	if got, _ := us.GetUser(ctx, teacher.ID()); !got.IsTeacher() {
-		t.Fatal("failed revert must keep the role")
+	if _, err := us.UpdateUser(ctx, uuid.NewV7(), "x", "Икс"); !errors.Is(err, models.ErrUnknownUser) {
+		t.Fatalf("unknown user: %v", err)
 	}
 }
 
@@ -168,22 +98,17 @@ func TestUser_Passwords(t *testing.T) {
 	ctx := context.Background()
 	e := newTestEnv()
 	us := e.users()
-	dep := e.f.departments.seed()
-	a, err := us.CreateUser(ctx, teacherData("", "Архипов А. В.", dep, models.WageFull), "")
+	a, err := us.CreateUser(ctx, "", "Архипов А. В.", "")
 	must(t, err)
-	b, err := us.CreateUser(ctx, dispatcherData("", "Диспетчер", dep), "")
+	b, err := us.CreateUser(ctx, "", "Диспетчер", "")
 	must(t, err)
-	c, err := us.CreateUser(ctx, teacherData("", "Сидоров С. С.", dep, models.WageFull), "old")
+	c, err := us.CreateUser(ctx, "", "Сидоров С. С.", "old")
 	must(t, err)
 
 	without, err := us.GetUsers(ctx, UserFilter{HasPassword: ptrTo(false)})
 	must(t, err)
 	if len(without) != 2 {
 		t.Fatalf("users without password: %d", len(without))
-	}
-	teachers, _ := us.GetUsers(ctx, UserFilter{TeachersOnly: true})
-	if len(teachers) != 2 {
-		t.Fatalf("teachers only: %d", len(teachers))
 	}
 
 	issued, err := us.ResetPasswords(ctx, []uuid.UUID{b.ID(), a.ID(), b.ID()})
@@ -210,6 +135,9 @@ func TestUser_Passwords(t *testing.T) {
 	if _, err := us.ResetPasswords(ctx, nil); !errors.Is(err, models.ErrBadRequest) {
 		t.Fatalf("empty reset: %v", err)
 	}
+	if _, err := us.ResetPasswords(ctx, []uuid.UUID{e.f.users.seed(models.UserRoleAdmin)}); !errors.Is(err, models.ErrBadRequest) {
+		t.Fatalf("reset of an admin: %v", err)
+	}
 
 	changed, err := us.ChangePassword(ctx, b.ID(), "new")
 	must(t, err)
@@ -229,10 +157,9 @@ func TestUser_SystemUserIsReadOnly(t *testing.T) {
 	ctx := context.Background()
 	e := newTestEnv()
 	us := e.users()
-	dep := e.f.departments.seed()
 	sys := models.SystemUserID
 
-	_, errUpdate := us.UpdateUser(ctx, sys, dispatcherData("robot", "Робот", dep))
+	_, errUpdate := us.UpdateUser(ctx, sys, "robot", "Робот")
 	_, errChange := us.ChangePassword(ctx, sys, "secret")
 	_, errReset := us.ResetPasswords(ctx, []uuid.UUID{sys})
 	_, errRestore := us.RestoreUser(ctx, sys)
@@ -257,7 +184,7 @@ func TestUser_ListHidesService(t *testing.T) {
 	e := newTestEnv()
 	us := e.users()
 	admin := e.f.users.seed(models.UserRoleAdmin)
-	teacher := e.f.users.seedTeacher()
+	user := e.f.users.seed(models.UserRoleUser)
 	ids := func(filter UserFilter) []uuid.UUID {
 		users, err := us.GetUsers(ctx, filter)
 		must(t, err)
@@ -267,7 +194,7 @@ func TestUser_ListHidesService(t *testing.T) {
 		}
 		return res
 	}
-	if got := ids(UserFilter{ShowDeleted: true}); slices.Contains(got, admin) || !slices.Contains(got, teacher) {
+	if got := ids(UserFilter{ShowDeleted: true}); slices.Contains(got, admin) || !slices.Contains(got, user) {
 		t.Fatalf("list: %v", got)
 	}
 	if got := ids(UserFilter{ShowDeleted: true, WithService: true}); !slices.Contains(got, admin) {

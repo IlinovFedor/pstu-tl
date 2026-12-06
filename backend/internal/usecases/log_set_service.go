@@ -19,7 +19,8 @@ type LogStores struct {
 	Groups          LogStore[models.GroupData]
 	Years           LogStore[models.YearData]
 	Users           LogStore[models.UserData]
-	Records         RecordsRepository // и для проверки часов после отката
+	YearTeachers    YearTeacherRepository // и для проверки часов после отката
+	Records         RecordsRepository     // и для проверки часов после отката
 	FileImports     LogStore[models.FileImportData]
 	FileExports     LogStore[models.FileExportData]
 	FileReports     LogStore[models.FileReportData]
@@ -36,6 +37,7 @@ type LogSetChanges struct {
 	Groups          []models.Log[models.GroupData]
 	Years           []models.Log[models.YearData]
 	Users           []models.Log[models.UserData]
+	YearTeachers    []models.Log[models.YearTeacherData]
 	Records         []models.Log[models.RecordData]
 	FileImports     []models.Log[models.FileImportData]
 	FileExports     []models.Log[models.FileExportData]
@@ -48,7 +50,7 @@ type domainReverter func(ctx context.Context, logSetID uuid.UUID) error
 // LogSetService лента операций и их откат. Откат LogSet ставит каждой его сущности prev целиком,
 // не проверяя, менялась ли она после: более поздние правки перезаписываются, но остаются в логе.
 // Откат создания (prev = nil) ставит текущему состоянию deletedAt. Откат отката повторяет изменение.
-// Откат, после которого часы в записях оказались бы у не преподавателя, - models.ErrTeacherHasHours
+// Откат, после которого у диспетчера года оказались бы часы в записях этого года, - models.ErrTeacherHasHours
 type LogSetService struct {
 	transactor  Transactor
 	logSets     LogSetRepository
@@ -73,6 +75,7 @@ func NewLogSetService(transactor Transactor, logSets LogSetRepository, s LogStor
 			reverterOf(s.Groups, markDeleted[models.GroupData]),
 			reverterOf(s.Years, markDeleted[models.YearData]),
 			reverterOf(s.Users, markDeleted[models.UserData]),
+			reverterOf(s.YearTeachers, markDeleted[models.YearTeacherData]),
 			reverterOf(s.Records, markDeleted[models.RecordData]),
 			reverterOf(s.FileImports, markDeleted[models.FileImportData]),
 			reverterOf(s.FileExports, markDeleted[models.FileExportData]),
@@ -138,6 +141,7 @@ func (s *LogSetService) GetLogSet(ctx context.Context, id uuid.UUID) (*models.Lo
 		logsOf(ctx, st.Groups, id, &c.Groups),
 		logsOf(ctx, st.Years, id, &c.Years),
 		logsOf(ctx, st.Users, id, &c.Users),
+		logsOf(ctx, st.YearTeachers, id, &c.YearTeachers),
 		logsOf(ctx, st.Records, id, &c.Records),
 		logsOf(ctx, st.FileImports, id, &c.FileImports),
 		logsOf(ctx, st.FileExports, id, &c.FileExports),
@@ -261,7 +265,7 @@ func (s *LogSetService) revertAs(ctx context.Context, target *models.LogSet, kin
 				return err
 			}
 		}
-		return s.ensureHoursOnTeachers(ctx, targetID)
+		return s.ensureHoursOnTeachers(ctx, target)
 	})
 	// откат пишет prev каждой сущности target, а у target она есть всегда: пустые LogSet не сохраняются
 	if err == nil && res == nil {
@@ -270,51 +274,51 @@ func (s *LogSetService) revertAs(ctx context.Context, target *models.LogSet, kin
 	return res, err
 }
 
-// ensureHoursOnTeachers проверяет после отката logSetID, что часы в записях есть только у преподавателей.
-// Нарушить это может откат правки роли и откат записи к назначениям пользователя, который с тех пор стал
-// не преподавателем; откат создания записи часы не меняет
-func (s *LogSetService) ensureHoursOnTeachers(ctx context.Context, logSetID uuid.UUID) error {
-	var ids []uuid.UUID
-	userLogs, err := s.stores.Users.GetLogsByLogSet(ctx, logSetID)
+// ensureHoursOnTeachers проверяет после отката target, что в затронутых им годах у диспетчеров нет часов
+// в записях. Нарушить это может откат правки должности в составе года и откат записи к назначениям человека,
+// который с тех пор стал в этом году диспетчером; откат создания записи часы не меняет
+func (s *LogSetService) ensureHoursOnTeachers(ctx context.Context, target *models.LogSet) error {
+	years := map[uuid.UUID]bool{}
+	teacherLogs, err := s.stores.YearTeachers.GetLogsByLogSet(ctx, target.ID())
 	if err != nil {
 		return err
 	}
-	for _, l := range userLogs {
-		ids = append(ids, l.EntityID())
+	for _, l := range teacherLogs {
+		years[l.New().YearID()] = true
 	}
-	recordLogs, err := s.stores.Records.GetLogsByLogSet(ctx, logSetID)
+	recordLogs, err := s.stores.Records.GetLogsByLogSet(ctx, target.ID())
 	if err != nil {
 		return err
 	}
 	for _, l := range recordLogs {
-		if prev, ok := l.Prev(); ok {
-			for _, t := range prev.Teachers() {
-				ids = append(ids, t.TeacherID())
+		if _, ok := l.Prev(); !ok {
+			continue
+		}
+		// записи LogSet - записи его года; у LogSet без года год берётся из записи
+		if y := target.YearID(); y != nil {
+			years[*y] = true
+			continue
+		}
+		record, err := s.stores.Records.GetRecord(ctx, l.EntityID())
+		if err != nil {
+			return err
+		}
+		years[record.YearID()] = true
+	}
+	for yearID := range years {
+		staff, err := s.stores.YearTeachers.GetYearTeachers(ctx, yearID)
+		if err != nil {
+			return err
+		}
+		var dispatchers []uuid.UUID
+		for _, t := range staff {
+			if !t.IsTeacher() {
+				dispatchers = append(dispatchers, t.UserID())
 			}
 		}
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	states, err := s.stores.Users.GetStates(ctx, ids)
-	if err != nil {
-		return err
-	}
-	var notTeachers []uuid.UUID
-	for id, state := range states {
-		if !state.IsTeacher() {
-			notTeachers = append(notTeachers, id)
+		if err := ensureNoHours(ctx, s.stores.Records, yearID, dispatchers); err != nil {
+			return err
 		}
-	}
-	if len(notTeachers) == 0 {
-		return nil
-	}
-	withHours, err := s.stores.Records.GetUsersWithHours(ctx, notTeachers)
-	if err != nil {
-		return err
-	}
-	if len(withHours) > 0 {
-		return fmt.Errorf("%w: %v", models.ErrTeacherHasHours, withHours)
 	}
 	return nil
 }
