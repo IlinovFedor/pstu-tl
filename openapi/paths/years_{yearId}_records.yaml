@@ -36,7 +36,7 @@ post:
   tags:
     - Records
   summary: Создать запись вручную
-  description: Одна операция `create` года. Пользователь, которого нет или который не преподаватель, - 404 `teacherNotFound`; удалённый преподаватель допустим.
+  description: Одна операция `create` года. `teacherId` назначений - id пользователя из состава года записи; человека нет в составе года или он там `dispatcher` - 404 `teacherNotFound`; удалённый пользователь и удалённая строка состава допустимы.
   requestBody:
     required: true
     content:

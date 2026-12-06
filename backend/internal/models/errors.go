@@ -7,8 +7,10 @@ var (
 	ErrUnauthorized = errors.New("unauthorized")
 	ErrForbidden    = errors.New("forbidden")
 	ErrUnknownYear  = errors.New("year not found")
-	// ErrTeacherNotFound пользователя нет или он не преподаватель (роль не должность)
-	ErrTeacherNotFound       = errors.New("teacher not found")
+	// ErrTeacherNotFound человека нет в составе года или он там не преподаватель (диспетчер)
+	ErrTeacherNotFound = errors.New("teacher not found")
+	// ErrUnknownYearTeacher строки состава года нет
+	ErrUnknownYearTeacher    = errors.New("year teacher not found")
 	ErrUnknownGroup          = errors.New("group not found")
 	ErrUnknownDiscipline     = errors.New("discipline not found")
 	ErrUnknownFaculty        = errors.New("faculty not found")
@@ -32,14 +34,20 @@ var (
 	// после её удаления
 	ErrLiveFileExists = errors.New("year already has a live file")
 
-	// ErrTeacherHasHours у пользователя есть часы в записях (в том числе удалённых), а операция сделала бы
-	// его не преподавателем: смена роли на dispatcher, откат LogSet
+	// ErrTeacherHasHours у человека есть часы в записях года (в том числе удалённых), а операция сделала бы
+	// его в этом году не преподавателем: смена должности на диспетчера, откат LogSet
 	ErrTeacherHasHours = errors.New("teacher has hours")
+
+	// ErrJobRequired у человека нет строк состава в других годах, а должность новой строки не задана
+	ErrJobRequired = errors.New("job is required")
+
+	// ErrAlreadyInYear человек уже есть в составе года, в том числе удалённой строкой: её восстанавливают
+	ErrAlreadyInYear = errors.New("user is already in the year staff")
 
 	// ErrDuplicateLogin login уже занят, в том числе удалённым пользователем
 	ErrDuplicateLogin = errors.New("duplicate login")
 
 	// ErrDuplicateName имя или ключ справочника уже занят, в том числе удалённой сущностью:
-	// имя справочника, аудитория в корпусе, ключ группы, пара (кафедра, имя) пользователя
+	// имя справочника, аудитория в корпусе, ключ группы, имя пользователя
 	ErrDuplicateName = errors.New("duplicate name")
 )

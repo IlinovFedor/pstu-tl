@@ -1,4 +1,4 @@
-// Общие запросы фундамента: текущий пользователь, годы, списки справочников и преподавателей для комбобоксов.
+// Общие запросы фундамента: текущий пользователь, годы, списки справочников и пользователей.
 // Мутации справочников, пользователей и годов живут в queries/<область>.ts своих экранов.
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap } from '../client';
@@ -84,14 +84,9 @@ export function useCatalog<K extends CatalogKind>(kind: K, showDeleted = false) 
   return useQuery(catalogQuery(kind, showDeleted));
 }
 
-export const usersQuery = (params: { teachersOnly?: boolean; hasPassword?: boolean; showDeleted?: boolean } = {}) =>
+export const usersQuery = (params: { hasPassword?: boolean; showDeleted?: boolean } = {}) =>
   queryOptions({
     queryKey: keys.users(params),
     queryFn: () => unwrap(api.GET('/users', { params: { query: params } })),
     staleTime: 60_000,
   });
-
-/** Преподаватели (роль-должность), включая удалённых — для комбобоксов назначений */
-export function useTeachers() {
-  return useQuery(usersQuery({ teachersOnly: true, showDeleted: true }));
-}

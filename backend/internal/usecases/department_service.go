@@ -7,7 +7,7 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 )
 
-// DepartmentService CRUD кафедр: кафедры преподавателей и групп аспирантов. Каждый вызов, который пишет, - один LogSet без года; откат через LogSetService
+// DepartmentService CRUD кафедр: кафедры групп аспирантов. Каждый вызов, который пишет, - один LogSet без года; откат через LogSetService
 type DepartmentService struct {
 	transactor Transactor
 	repo       DepartmentRepository

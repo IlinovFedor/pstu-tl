@@ -2,14 +2,16 @@ description: |
   Код ошибки. Соответствует ошибкам `models`:
   - `badRequest` - ErrBadRequest (в том числе повторное удаление, восстановление неудалённого, неверный тип группы);
   - `unauthorized`, `forbidden` - ErrUnauthorized, ErrForbidden;
-  - `unknownYear`, `teacherNotFound`, `unknownGroup`, `unknownDiscipline`, `unknownFaculty`, `unknownSpecialization`, `unknownDepartment`, `unknownBuilding`, `unknownClassroom`, `unknownUser`, `fileNotFound`, `unknownRecord`, `unknownLogSet` - сущность не найдена (ErrUnknown*, ErrTeacherNotFound, ErrFileNotFound). `teacherNotFound` - пользователя нет или он не преподаватель (роль не должность);
+  - `unknownYear`, `teacherNotFound`, `unknownYearTeacher`, `unknownGroup`, `unknownDiscipline`, `unknownFaculty`, `unknownSpecialization`, `unknownDepartment`, `unknownBuilding`, `unknownClassroom`, `unknownUser`, `fileNotFound`, `unknownRecord`, `unknownLogSet` - сущность не найдена (404; ErrUnknown*, ErrTeacherNotFound, ErrFileNotFound). `teacherNotFound` - человека нет в составе года записи (удалённая строка состава считается) или он там диспетчер; `unknownYearTeacher` - ErrUnknownYearTeacher: человека нет в составе года, к строке которого обращается запрос;
   - `cannotRevert` - ErrCannotRevert;
   - `duplicateFileName`, `duplicateFileData` - ErrDuplicateFileName, ErrDuplicateFileData;
+  - `jobRequired` - ErrJobRequired (400): добавление в состав года без `job` человека, у которого нет строк состава в других годах;
   - `invalidFileData` - ErrInvalidFileData (файл не читается как шахматка, в нём нет строк или есть ошибки ячеек);
   - `liveFileExists` - ErrLiveFileExists: в году уже есть живая шахматка, новую загружают или старую восстанавливают после её удаления;
   - `duplicateLogin` - ErrDuplicateLogin (логин занят, в том числе удалённым пользователем);
-  - `duplicateName` - ErrDuplicateName (409): имя или ключ справочника занят, в том числе удалённой сущностью: имя справочника, аудитория в корпусе, ключ группы, пара (кафедра, имя) пользователя;
-  - `teacherHasHours` - ErrTeacherHasHours: у пользователя есть часы в записях (в том числе удалённых), а операция сделала бы его не преподавателем (смена роли, откат);
+  - `duplicateName` - ErrDuplicateName (409): имя или ключ справочника занят, в том числе удалённой сущностью: имя справочника, аудитория в корпусе, ключ группы, имя пользователя;
+  - `teacherHasHours` - ErrTeacherHasHours (409): у человека есть часы в записях года (в том числе удалённых), а операция сделала бы его в этом году диспетчером (смена должности в составе года, откат);
+  - `alreadyInYear` - ErrAlreadyInYear (409): человек уже есть в составе года, в том числе удалённой строкой - её восстанавливают (`POST /years/{yearId}/users/{userId}/restore`);
   - `notImplemented` - ручка ещё не реализована (501);
   - `internal` - внутренняя ошибка сервера (500), подробности только в логах сервера
 type: string
@@ -19,6 +21,7 @@ enum:
   - forbidden
   - unknownYear
   - teacherNotFound
+  - unknownYearTeacher
   - unknownGroup
   - unknownDiscipline
   - unknownFaculty
@@ -34,9 +37,11 @@ enum:
   - duplicateFileName
   - duplicateFileData
   - invalidFileData
+  - jobRequired
   - liveFileExists
   - duplicateLogin
   - duplicateName
   - teacherHasHours
+  - alreadyInYear
   - notImplemented
   - internal

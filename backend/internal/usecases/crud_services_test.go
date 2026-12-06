@@ -26,9 +26,16 @@ func newTestEnv() *testEnv {
 	return &testEnv{
 		f:       f,
 		yearID:  f.years.seed(2023),
-		records: NewRecordService(f.tx, f.records, f.users),
+		records: NewRecordService(f.tx, f.records, f.yearTeachers),
 		logSets: f.logSetService(),
 	}
+}
+
+// teacher пользователь-ассистент в составе года testEnv, без LogSet
+func (e *testEnv) teacher() uuid.UUID {
+	id := e.f.users.seed(models.UserRoleUser)
+	e.f.yearTeachers.seed(e.yearID, id, models.JobAssistant)
+	return id
 }
 
 func must(t *testing.T, err error) {
@@ -74,7 +81,7 @@ func (e *testEnv) hours(t *testing.T, id uuid.UUID) int {
 func TestRecord_CheckRefs(t *testing.T) {
 	ctx := context.Background()
 	e := newTestEnv()
-	teacher := e.f.users.seedTeacher()
+	teacher := e.teacher()
 	twice := testRecordData(10)
 	twice.SetTeachers([]models.TeacherHours{models.NewTeacherHours(teacher, 5, false), models.NewTeacherHours(teacher, 5, false)})
 	extra := testRecordData(10)
@@ -198,7 +205,7 @@ func TestRecord_TeachersBatchRevert(t *testing.T) {
 	e := newTestEnv()
 	r1 := e.create(t, 10)
 	r2 := e.create(t, 20)
-	teacher := e.f.users.seedTeacher()
+	teacher := e.teacher()
 
 	// назначения на удалённой записи и часы больше часов записи разрешены
 	_, err := e.records.DeleteRecord(ctx, r2.ID())
@@ -267,8 +274,14 @@ func TestRecord_TeachersBatchRevert(t *testing.T) {
 	if _, err := e.records.BatchEdit(ctx, RecordBatch{RecordIDs: []uuid.UUID{r1.ID()}, AssignTeacher: &unknown}); !errors.Is(err, models.ErrTeacherNotFound) {
 		t.Fatalf("batch with unknown teacher: %v", err)
 	}
-	// пользователь не преподаватель - тоже ErrTeacherNotFound
-	dispatcher := e.f.users.seed(models.UserRoleDispatcher)
+	// диспетчер года и человек из состава другого года - тоже ErrTeacherNotFound
+	dispatcher := e.f.users.seed(models.UserRoleUser)
+	e.f.yearTeachers.seed(e.yearID, dispatcher, models.JobDispatcher)
+	stranger := e.f.users.seed(models.UserRoleUser)
+	e.f.yearTeachers.seed(e.f.years.seed(2024), stranger, models.JobProfessor)
+	if _, err := e.records.UpdateRecord(ctx, r1.ID(), withTeachers(r1, false, models.NewTeacherHours(stranger, 1, false))); !errors.Is(err, models.ErrTeacherNotFound) {
+		t.Fatalf("update with a teacher of another year: %v", err)
+	}
 	if _, err := e.records.UpdateRecord(ctx, r1.ID(), withTeachers(r1, false, models.NewTeacherHours(dispatcher, 1, false))); !errors.Is(err, models.ErrTeacherNotFound) {
 		t.Fatalf("update with a dispatcher: %v", err)
 	}
@@ -279,8 +292,9 @@ func TestRecord_TeachersBatchRevert(t *testing.T) {
 		t.Fatal("unknown teacher must not write a log set")
 	}
 
-	// удалённый преподаватель разрешён
+	// удалённый пользователь и удалённый из состава года преподаватель разрешены
 	must(t, e.users().DeleteUser(ctx, teacher))
+	must(t, NewYearTeacherService(e.f.tx, e.f.yearTeachers, e.f.records).DeleteYearTeacher(ctx, e.yearID, teacher))
 	if _, err := e.records.UpdateRecord(ctx, r1.ID(), withTeachers(r1, false, models.NewTeacherHours(teacher, 1, true))); err != nil {
 		t.Fatalf("deleted teacher must be allowed: %v", err)
 	}
@@ -372,13 +386,12 @@ func TestCatalogs_LogSetsWithoutYear(t *testing.T) {
 	ctx := context.Background()
 	e := newTestEnv()
 	us := e.users()
-	dep := e.f.departments.seed()
-	teacher, err := us.CreateUser(ctx, teacherData("", " Иванов  И. ", dep, models.WageFull), "")
+	teacher, err := us.CreateUser(ctx, "", " Иванов  И. ", "")
 	must(t, err)
 	if teacher.Name() != "Иванов И." || teacher.Login() != "ivanov.i" || teacher.HasPassword() {
 		t.Fatalf("created teacher: %q %q", teacher.Name(), teacher.Login())
 	}
-	_, err = us.UpdateUser(ctx, teacher.ID(), teacherData("ivanov.i", "петров", dep, models.WageHalf))
+	_, err = us.UpdateUser(ctx, teacher.ID(), "ivanov.i", "петров")
 	must(t, err)
 	must(t, us.DeleteUser(ctx, teacher.ID()))
 	if err := us.DeleteUser(ctx, teacher.ID()); !errors.Is(err, models.ErrBadRequest) {
@@ -393,7 +406,7 @@ func TestCatalogs_LogSetsWithoutYear(t *testing.T) {
 	_, err = e.logSets.Revert(ctx, catalog[1].ID())
 	must(t, err)
 	got, _ := us.GetUser(ctx, teacher.ID())
-	if got.Name() != "Иванов И." || *got.Wage() != models.WageFull || got.DeletedAt() != nil {
+	if got.Name() != "Иванов И." || got.DeletedAt() != nil {
 		t.Fatalf("revert must put prev: %+v", got.Data())
 	}
 	h, _ := us.GetHistory(ctx, teacher.ID())

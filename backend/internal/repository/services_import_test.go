@@ -16,8 +16,6 @@ import (
 
 // Импорт шахматки на настоящих репозиториях. Разбор подменён: байты файла - ключ готового chess.File
 
-const itas = "ИТАС"
-
 func chessRow(discipline string, hours int, teachers ...chess.TeacherHours) chess.Row {
 	return chess.Row{
 		RowNum: 12, Sheet: "Осенний семестр", Term: models.TermFirst, Discipline: discipline,
@@ -30,16 +28,13 @@ func chessRow(discipline string, hours int, teachers ...chess.TeacherHours) ches
 	}
 }
 
-// chessFile шахматка кафедры ИТАС со справочниками строк
+// chessFile шахматка со справочниками строк и двумя преподавателями в заголовках
 func chessFile(hash string, rows ...chess.Row) *chess.File {
 	f := &chess.File{
-		Department:  itas,
-		Departments: []string{itas, "АТП"},
-		Buildings:   []chess.Building{{Name: "гл.", Classrooms: []string{"101", "102"}}},
+		Buildings: []chess.Building{{Name: "гл.", Classrooms: []string{"101", "102"}}},
 		Teachers: []chess.Teacher{
-			{Department: itas, Name: "Архипов А. В.", Job: models.UserRoleAssociateProfessor},
-			{Department: itas, Name: "Сидоров С. С.", Job: models.UserRoleProfessor},
-			{Department: "АТП", Name: "Архипов А. В.", Job: models.UserRoleAssistant},
+			{Name: "Архипов А. В.", Job: models.JobAssociateProfessor},
+			{Name: "Сидоров С. С.", Job: models.JobProfessor},
 		},
 		Rows: rows,
 		Hash: hash,
@@ -101,14 +96,14 @@ func recordsByHours(t *testing.T, s services, yearID uuid.UUID) map[int][]models
 
 func teacherID(t *testing.T, s services, name string) uuid.UUID {
 	t.Helper()
-	users, err := s.users.GetUsers(t.Context(), usecases.UserFilter{TeachersOnly: true})
+	users, err := s.users.GetUsers(t.Context(), usecases.UserFilter{ShowDeleted: true})
 	mustNoErr(t, err)
 	for _, u := range users {
 		if u.Name() == name {
 			return u.ID()
 		}
 	}
-	t.Fatalf("no teacher %q", name)
+	t.Fatalf("no user %q", name)
 	return uuid.Nil()
 }
 
@@ -138,11 +133,13 @@ func TestServicesImportReplacePlan(t *testing.T) {
 	if len(catalogFeed) != 2 || catalogFeed[0].LogSet.Kind() != models.LogSetKindCreate || catalogFeed[0].ChangesCount() < 10 {
 		t.Fatalf("catalog feed = %+v", catalogFeed)
 	}
-	// преподаватели всех кафедр КафедраMap, включая однофамильцев другой кафедры
-	users, err := s.users.GetUsers(ctx, usecases.UserFilter{TeachersOnly: true})
+	// преподаватели из заголовков - пользователи и состав года
+	users, err := s.users.GetUsers(ctx, usecases.UserFilter{})
 	mustNoErr(t, err)
-	if len(users) != 3 {
-		t.Fatalf("teachers = %+v", users)
+	staff, err := s.staff.GetYearTeachers(ctx, yearID, false)
+	mustNoErr(t, err)
+	if len(users) != 2 || len(staff) != 2 {
+		t.Fatalf("users = %+v, staff = %+v", users, staff)
 	}
 
 	// одна живая шахматка в году
@@ -289,34 +286,86 @@ func TestServicesImportRealFiles(t *testing.T) {
 	}
 }
 
-// часы на пользователе с той же парой (кафедра, имя), но не преподавателе - ошибка ячейки; без часов - не ошибка
-func TestServicesImportNotTeacher(t *testing.T) {
+// состав года из заголовков: должность из файла, удалённая строка восстанавливается со своей ставкой,
+// новый получает ставку по умолчанию; удаление файла откатывает и состав. Имя ищется среди всех
+// пользователей, найденный удалённый остаётся удалённым
+func TestServicesImportStaff(t *testing.T) {
 	file := chessFile("a", chessRow("Информатика", 10, chess.TeacherHours{Teacher: "Архипов А. В.", Hours: 10, Cell: "R12"}))
-	s, fs, yearID := newImportServices(t, map[string]*chess.File{"a": file})
+	file.Teachers = append(file.Teachers, chess.Teacher{Name: "Петров П. П.", Job: models.JobDean})
+	s, _, yearID := newImportServices(t, map[string]*chess.File{"a": file})
 	ctx := t.Context()
-	dep, err := s.departments.CreateDepartment(ctx, itas)
+	arkhipov, err := s.users.CreateUser(ctx, "arkhipov", "архипов а. в.", "")
 	mustNoErr(t, err)
-	_, err = s.users.CreateUser(ctx, models.NewUserData("arkhipov", "Архипов А. В.", models.UserRoleDispatcher,
-		ptr(dep.ID()), nil, nil), "")
+	sidorov, err := s.users.CreateUser(ctx, "sidorov", "Сидоров С. С.", "")
 	mustNoErr(t, err)
+	mustNoErr(t, s.users.DeleteUser(ctx, sidorov.ID()))
+	_, err = s.staff.CreateYearTeacher(ctx, yearID, arkhipov.ID(), ptr(models.JobDispatcher), nil)
+	mustNoErr(t, err)
+	_, err = s.staff.CreateYearTeacher(ctx, yearID, sidorov.ID(), ptr(models.JobAssistant), ptr(models.TeacherWage(0.5)))
+	mustNoErr(t, err)
+	mustNoErr(t, s.staff.DeleteYearTeacher(ctx, yearID, sidorov.ID()))
 
-	_, _, err = s.imports.ImportFile(ctx, yearID, []byte("a"), "шахматка.xlsm", true)
-	wantErr(t, err, models.ErrInvalidFileData)
-	var parseErr *chess.ParseError
-	if !errors.As(err, &parseErr) || len(parseErr.Cells()) != 1 || parseErr.Cells()[0].Cell() != "R12" ||
-		!errors.Is(parseErr.Cells()[0], models.ErrTeacherNotFound) {
-		t.Fatalf("err = %v", err)
-	}
-	files, err := s.imports.GetFiles(ctx, yearID, true)
+	imported, importSet, err := s.imports.ImportFile(ctx, yearID, []byte("a"), "шахматка.xlsm", false)
 	mustNoErr(t, err)
-	stored, errList := fs.ListFiles()
-	mustNoErr(t, errList)
-	if len(files) != 0 || len(stored) != 0 {
-		t.Fatalf("files = %+v, stored = %v", files, stored)
+	petrov := teacherID(t, s, "Петров П. П.")
+	if teacherID(t, s, "архипов а. в.") != arkhipov.ID() {
+		t.Fatal("existing user must be found by name")
+	}
+	if u, _ := s.users.GetUser(ctx, sidorov.ID()); u.DeletedAt() == nil {
+		t.Fatal("found deleted user must stay deleted")
+	}
+	for name, tt := range map[string]struct {
+		userID uuid.UUID
+		job    models.Job
+		wage   models.TeacherWage
+	}{
+		"dispatcher becomes a teacher": {arkhipov.ID(), models.JobAssociateProfessor, models.DefaultWage},
+		"deleted row is restored":      {sidorov.ID(), models.JobProfessor, 0.5},
+		"new row":                      {petrov, models.JobDean, models.DefaultWage},
+	} {
+		got, err := s.staff.GetYearTeacher(ctx, yearID, tt.userID)
+		mustNoErr(t, err)
+		if got.Job() != tt.job || got.Wage() == nil || *got.Wage() != tt.wage || got.DeletedAt() != nil {
+			t.Errorf("%s: %+v", name, got.Data())
+		}
+	}
+	_, changes, err := s.logSets.GetLogSet(ctx, importSet.ID())
+	mustNoErr(t, err)
+	if len(changes.YearTeachers) != 3 || len(changes.Records) != 1 {
+		t.Fatalf("import changes: %d staff, %d records", len(changes.YearTeachers), len(changes.Records))
 	}
 
-	_, _, err = s.imports.ImportFile(ctx, yearID, []byte("a"), "шахматка.xlsm", false)
+	// удаление файла откатывает состав: диспетчер снова диспетчер, восстановленная строка снова удалена,
+	// новая удалена
+	_, err = s.logSets.DeleteFile(ctx, imported.ID())
 	mustNoErr(t, err)
+	if got, _ := s.staff.GetYearTeacher(ctx, yearID, arkhipov.ID()); got.Job() != models.JobDispatcher {
+		t.Fatalf("arkhipov after delete: %+v", got.Data())
+	}
+	for _, id := range []uuid.UUID{sidorov.ID(), petrov} {
+		if got, _ := s.staff.GetYearTeacher(ctx, yearID, id); got.DeletedAt() == nil {
+			t.Fatalf("row %v must be deleted again: %+v", id, got.Data())
+		}
+	}
+
+	// новая загрузка с часами снова делает его преподавателем; часы вне импорта не дают удалить файл:
+	// откат сделал бы его диспетчером с часами в году. Часы самого импорта откатываются вместе с ним
+	withHours, _, err := s.imports.ImportFile(ctx, yearID, []byte("a"), "с часами.xlsm", true)
+	mustNoErr(t, err)
+	records, err := s.records.GetRecords(ctx, yearID, false)
+	mustNoErr(t, err)
+	if len(records) != 1 || len(records[0].Teachers()) != 1 || records[0].Teachers()[0].TeacherID() != arkhipov.ID() {
+		t.Fatalf("records = %+v", records)
+	}
+	extra := records[0].Data()
+	extra.SetTeachers([]models.TeacherHours{models.NewTeacherHours(arkhipov.ID(), 2, true)})
+	_, err = s.records.CreateRecord(ctx, yearID, extra)
+	mustNoErr(t, err)
+	_, err = s.logSets.DeleteFile(ctx, withHours.ID())
+	wantErr(t, err, models.ErrTeacherHasHours)
+	if got, _ := s.staff.GetYearTeacher(ctx, yearID, arkhipov.ID()); got.Job() != models.JobAssociateProfessor {
+		t.Fatalf("failed delete must keep the staff: %+v", got.Data())
+	}
 }
 
 // failingStorage хранилище, которое не может записать файл

@@ -9,7 +9,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '@/ui/DataState';
 import { Checkbox, SearchInput } from '@/ui/fields';
 import { Panel } from '@/ui/Panel';
 import { CalcTable, type CalcSummary } from './CalcTable';
-import { deviation, groupTeachers } from './view';
+import { deviation, goneLabel, groupTeachers } from './view';
 
 const route = getRouteApi('/years/$yearId/teachers/');
 
@@ -52,7 +52,12 @@ export function TeachersPage() {
         { id: 'tier1', label: 'Итого: ассист. и ст. преп.', calc: data.summaryTier1 },
         { id: 'tier2', label: 'Итого: доценты', calc: data.summaryTier2 },
         { id: 'tier3', label: 'Итого: проф., зав. каф. и деканы', calc: data.summaryTier3 },
-        { id: 'overall', label: 'Всего', title: 'Все строки ведомости, включая удалённых преподавателей', calc: data.summaryOverall },
+        {
+          id: 'overall',
+          label: 'Всего',
+          title: 'Все строки ведомости, включая удалённых пользователей и удалённых из состава года',
+          calc: data.summaryOverall,
+        },
         {
           id: 'incomplete',
           label: 'Не распределено',
@@ -110,12 +115,12 @@ export function TeachersPage() {
               renderName={(r) => (
                 <Link
                   to="/years/$yearId/teachers/$teacherId"
-                  params={{ yearId, teacherId: r.id }}
+                  params={{ yearId, teacherId: r.userId }}
                   search={{ q: search.q, dev: search.dev }}
                   tabIndex={-1}
-                  className={r.deletedAt ? 'hover:text-hover' : 'text-accent hover:text-hover'}
+                  className={goneLabel(r) ? 'hover:text-hover' : 'text-accent hover:text-hover'}
                 >
-                  {r.name}
+                  {r.user.name}
                 </Link>
               )}
             />
@@ -123,14 +128,18 @@ export function TeachersPage() {
           {!groups.length && (
             <EmptyState
               action={
-                data.summaryTeachers.length > 0 && (
+                data.summaryTeachers.length > 0 ? (
                   <Button compact onPress={() => setSearch({ q: '', dev: false })}>
                     Сбросить фильтр
                   </Button>
+                ) : (
+                  <Link to="/years/$yearId/staff" params={{ yearId }} className="text-accent hover:text-hover">
+                    Добавить в состав года
+                  </Link>
                 )
               }
             >
-              {data.summaryTeachers.length ? 'Нет преподавателей по фильтру' : 'Преподавателей нет'}
+              {data.summaryTeachers.length ? 'Нет преподавателей по фильтру' : 'В составе года нет преподавателей'}
             </EmptyState>
           )}
         </div>

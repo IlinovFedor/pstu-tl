@@ -4,8 +4,8 @@ import "github.com/IlinovFedor/pstu-tl/internal/models"
 
 // Options что разбирать помимо строк и справочников
 type Options struct {
-	// TeacherHours читать часы преподавателей (колонки после PK). Без него Row.Teachers пусты,
-	// а колонки преподавателей не читаются вовсе
+	// TeacherHours читать часы преподавателей (колонки после PK). Без него Row.Teachers пусты;
+	// File.Teachers заполняется всегда
 	TeacherHours bool
 }
 
@@ -15,12 +15,12 @@ type Building struct {
 	Classrooms []string
 }
 
-// Teacher преподаватель из листа КафедраMap: «Доц. Архипов А. В.» даёт Job = доцент, Name = «Архипов А. В.».
-// Ключ - (Department, Name)
+// Teacher преподаватель из заголовка колонки листа семестра: «Доц. Архипов А. В.» даёт Job = доцент,
+// Name = «Архипов А. В.». Один преподаватель на обоих листах - один Teacher; имена сравниваются без учёта
+// регистра и ё/е
 type Teacher struct {
-	Department string
-	Name       string
-	Job        models.UserRole
+	Name string
+	Job  models.Job
 }
 
 // Group группа из ячейки «Факультет, группа»: `ЭТФ   РИС -21-1,2бз` даёт две группы с номерами 1 и 2.
@@ -33,7 +33,7 @@ type Group struct {
 	GroupType        models.GroupType
 }
 
-// TeacherHours часы преподавателя кафедры файла (File.Department) в строке
+// TeacherHours часы преподавателя в строке
 type TeacherHours struct {
 	Teacher string // Teacher.Name
 	Hours   int
@@ -68,20 +68,19 @@ type Row struct {
 //
 // Справочники идут отдельными списками для upsert при импорте. В списках убраны только точные
 // повторы, порядок - порядок появления в файле; варианты одного имени в разном регистре остаются, их
-// склеивает БД. Ссылки строк на корпус, аудиторию и преподавателей в написании КорпусMap и КафедраMap,
-// поэтому каждая ссылка строки точно есть в своём списке
+// склеивает БД. Ссылки строк на корпус и аудиторию в написании КорпусMap, поэтому каждая ссылка строки
+// точно есть в своём списке
 type File struct {
-	Department  string   // кафедра файла (`ИТАС`) в написании КафедраMap: чьи колонки преподавателей на листах семестров
-	Departments []string // все кафедры КафедраMap, и с одними вакансиями тоже; Department среди них
-	Buildings   []Building
-	Teachers    []Teacher // все кафедры листа КафедраMap
+	Buildings []Building
+	// Teachers преподаватели из заголовков колонок обоих листов семестров в порядке первого появления
+	Teachers []Teacher
 	// Disciplines, Faculties, Specializations и Groups собраны из Rows
 	Disciplines     []string
 	Faculties       []string
 	Specializations []string
 	Groups          []Group
 	Rows            []Row
-	// Hash SHA-256 (hex) плана строк: по нему не загружают один план дважды. Справочники, кафедра файла и часы
+	// Hash SHA-256 (hex) плана строк: по нему не загружают один план дважды. Справочники и часы
 	// преподавателей не входят, порядок строк не важен: план с распределением и без него - один хеш
 	Hash string
 }

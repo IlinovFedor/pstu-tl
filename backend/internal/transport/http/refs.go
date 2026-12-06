@@ -86,6 +86,9 @@ type refs struct {
 	users           *lazyIndex[models.User]
 	years           *lazyIndex[models.Year]
 	deleted         models.DeletedIDs
+	// staff составы годов (удалённые строки тоже) по году, загружаются при первом обращении
+	staff     map[uuid.UUID][]models.YearTeacher
+	loadStaff func(ctx context.Context, yearID uuid.UUID) ([]models.YearTeacher, error)
 }
 
 func (h *Handler) refs() *refs {
@@ -118,6 +121,10 @@ func (h *Handler) refs() *refs {
 		years: newLazyIndex(func(ctx context.Context) ([]models.Year, error) {
 			return s.Years.GetYears(ctx, true)
 		}),
+		staff: map[uuid.UUID][]models.YearTeacher{},
+		loadStaff: func(ctx context.Context, yearID uuid.UUID) ([]models.YearTeacher, error) {
+			return s.YearTeachers.GetYearTeachers(ctx, yearID, true)
+		},
 	}
 }
 
@@ -141,9 +148,38 @@ func (r *refs) user(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
 	return entityRef(id, item.Name(), item.DeletedAt()), err
 }
 
-// deletedIDs удалённые дисциплины, группы, аудитории и пользователи - ссылки записей, для мягких ошибок
+// yearStaff состав года yearID, удалённые строки тоже
+func (r *refs) yearStaff(ctx context.Context, yearID uuid.UUID) ([]models.YearTeacher, error) {
+	if staff, ok := r.staff[yearID]; ok {
+		return staff, nil
+	}
+	staff, err := r.loadStaff(ctx, yearID)
+	if err != nil {
+		return nil, err
+	}
+	r.staff[yearID] = staff
+	return staff, nil
+}
+
+// deletedYearTeacherIDs пользователи, чья строка состава года yearID удалена, для мягких ошибок записей
+// этого года (models.RecordData.Issues)
+func (r *refs) deletedYearTeacherIDs(ctx context.Context, yearID uuid.UUID) (models.DeletedIDs, error) {
+	staff, err := r.yearStaff(ctx, yearID)
+	if err != nil {
+		return nil, err
+	}
+	res := models.DeletedIDs{}
+	for _, t := range staff {
+		if t.DeletedAt() != nil {
+			res[t.UserID()] = true
+		}
+	}
+	return res, nil
+}
+
+// deletedEntityIDs удалённые дисциплины, группы, аудитории и пользователи - ссылки записей, для мягких ошибок
 // (models.RecordData.Issues)
-func (r *refs) deletedIDs(ctx context.Context) (models.DeletedIDs, error) {
+func (r *refs) deletedEntityIDs(ctx context.Context) (models.DeletedIDs, error) {
 	if r.deleted != nil {
 		return r.deleted, nil
 	}

@@ -8,70 +8,23 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/usecases"
 )
 
-// userRoles роли в API и models. admin и system в запросах разбираются: отказ даёт usecase (400)
+// userRoles роли в API и models
 var userRoles = newEnumMap(map[api.UserRole]models.UserRole{
-	api.UserRoleAdmin:              models.UserRoleAdmin,
-	api.UserRoleDispatcher:         models.UserRoleDispatcher,
-	api.UserRoleAssistant:          models.UserRoleAssistant,
-	api.UserRoleAssociateProfessor: models.UserRoleAssociateProfessor,
-	api.UserRoleDepartmentHead:     models.UserRoleDepartmentHead,
-	api.UserRoleProfessor:          models.UserRoleProfessor,
-	api.UserRoleSeniorLecturer:     models.UserRoleSeniorLecturer,
-	api.UserRoleDean:               models.UserRoleDean,
-	api.UserRoleSystem:             models.UserRoleSystem,
+	api.UserRoleSystem: models.UserRoleSystem,
+	api.UserRoleAdmin:  models.UserRoleAdmin,
+	api.UserRoleUser:   models.UserRoleUser,
 })
-
-// teacherWages ставки в API и models
-var teacherWages = newEnumMap(map[api.TeacherWage]models.TeacherWage{
-	api.TeacherWage025: models.WageQuarter,
-	api.TeacherWage05:  models.WageHalf,
-	api.TeacherWage1:   models.WageFull,
-})
-
-func apiTeacherWage(w *models.TeacherWage) (api.NilTeacherWage, error) {
-	if w == nil {
-		return api.NilTeacherWage{Null: true}, nil
-	}
-	v, err := teacherWages.api(*w)
-	if err != nil {
-		return api.NilTeacherWage{}, err
-	}
-	return api.NewNilTeacherWage(v), nil
-}
-
-// newUserData данные пользователя из полей запроса; login пустой - сгенерировать (только при создании)
-func newUserData(login, name string, role api.UserRole, departmentID api.NilUUID, wage api.NilTeacherWage) (models.UserData, error) {
-	modelRole, err := userRoles.model(role)
-	if err != nil {
-		return models.UserData{}, err
-	}
-	var modelWage *models.TeacherWage
-	if w, ok := wage.Get(); ok {
-		v, err := teacherWages.model(w)
-		if err != nil {
-			return models.UserData{}, err
-		}
-		modelWage = &v
-	}
-	return models.NewUserData(login, name, modelRole, departmentID.Ptr(), modelWage, nil), nil
-}
 
 func userData(d models.UserData) (api.UserData, error) {
 	role, err := userRoles.api(d.Role())
 	if err != nil {
 		return api.UserData{}, err
 	}
-	wage, err := apiTeacherWage(d.Wage())
-	if err != nil {
-		return api.UserData{}, err
-	}
 	return api.UserData{
-		Name:         d.Name(),
-		Role:         role,
-		DepartmentId: api.NewNilUUIDFromPtr(d.DepartmentID()),
-		Wage:         wage,
-		Login:        api.UserLogin(d.Login()),
-		DeletedAt:    api.NewNilDateTimeFromPtr(d.DeletedAt()),
+		Name:      d.Name(),
+		Role:      role,
+		Login:     api.UserLogin(d.Login()),
+		DeletedAt: api.NewNilDateTimeFromPtr(d.DeletedAt()),
 	}, nil
 }
 
@@ -82,22 +35,17 @@ func userResponse(u *models.User) (*api.UserResponse, error) {
 		return nil, err
 	}
 	return &api.UserResponse{
-		ID:           u.ID(),
-		Name:         d.Name,
-		Role:         d.Role,
-		DepartmentId: d.DepartmentId,
-		Wage:         d.Wage,
-		Login:        d.Login,
-		DeletedAt:    d.DeletedAt,
-		HasPassword:  u.HasPassword(),
+		ID:          u.ID(),
+		Name:        d.Name,
+		Role:        d.Role,
+		Login:       d.Login,
+		DeletedAt:   d.DeletedAt,
+		HasPassword: u.HasPassword(),
 	}, nil
 }
 
 func (h *Handler) GetUsers(ctx context.Context, params api.GetUsersParams) (api.GetUsersRes, error) {
-	filter := usecases.UserFilter{
-		ShowDeleted:  showDeleted(params.ShowDeleted),
-		TeachersOnly: params.TeachersOnly.Or(false),
-	}
+	filter := usecases.UserFilter{ShowDeleted: showDeleted(params.ShowDeleted)}
 	if v, ok := params.HasPassword.Get(); ok {
 		filter.HasPassword = &v
 	}
@@ -129,11 +77,7 @@ func (h *Handler) GetUser(ctx context.Context, params api.GetUserParams) (api.Ge
 
 // CreateUser создаёт пользователя; без login он генерируется из имени, без password пользователь создаётся без пароля
 func (h *Handler) CreateUser(ctx context.Context, req *api.UserCreateRequest) (api.CreateUserRes, error) {
-	data, err := newUserData(string(req.Login.Or("")), req.Name, req.Role, req.DepartmentId, req.Wage)
-	if err != nil {
-		return nil, err
-	}
-	item, err := h.s.Users.CreateUser(ctx, data, req.Password.Or(""))
+	item, err := h.s.Users.CreateUser(ctx, string(req.Login.Or("")), req.Name, req.Password.Or(""))
 	if err != nil {
 		return nil, err
 	}
@@ -141,11 +85,7 @@ func (h *Handler) CreateUser(ctx context.Context, req *api.UserCreateRequest) (a
 }
 
 func (h *Handler) UpdateUser(ctx context.Context, req *api.UserRequest, params api.UpdateUserParams) (api.UpdateUserRes, error) {
-	data, err := newUserData(string(req.Login), req.Name, req.Role, req.DepartmentId, req.Wage)
-	if err != nil {
-		return nil, err
-	}
-	item, err := h.s.Users.UpdateUser(ctx, params.UserId, data)
+	item, err := h.s.Users.UpdateUser(ctx, params.UserId, string(req.Login), req.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -187,15 +127,13 @@ func (h *Handler) ResetPasswords(ctx context.Context, req *api.ResetPasswordsReq
 			return api.IssuedPassword{}, err
 		}
 		return api.IssuedPassword{
-			ID:           u.ID,
-			Name:         u.Name,
-			Role:         u.Role,
-			DepartmentId: u.DepartmentId,
-			Wage:         u.Wage,
-			Login:        u.Login,
-			DeletedAt:    u.DeletedAt,
-			HasPassword:  u.HasPassword,
-			Password:     p.Password,
+			ID:          u.ID,
+			Name:        u.Name,
+			Role:        u.Role,
+			Login:       u.Login,
+			DeletedAt:   u.DeletedAt,
+			HasPassword: u.HasPassword,
+			Password:    p.Password,
 		}, nil
 	})
 	if err != nil {

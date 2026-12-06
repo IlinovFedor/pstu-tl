@@ -26,16 +26,17 @@ type RecordBatch struct {
 // RecordService правки записей (строк шахматки) человеком: создание, изменение, удаление, восстановление,
 // массовая правка преподавателей. Каждый вызов - один LogSet года записи; откат через LogSetService.
 // Права (IsAdminOrDispatcher) проверяет вызывающий слой. Часы преподавателей больше часов записи, назначения
-// на удалённой записи и на удалённого преподавателя разрешены; пользователь, которого нет или который
-// не преподаватель (роль не должность), - models.ErrTeacherNotFound
+// на удалённой записи, на удалённого пользователя и на удалённого из состава года разрешены. Назначить можно
+// только преподавателя из состава года записи: человека нет в составе или он там диспетчер -
+// models.ErrTeacherNotFound
 type RecordService struct {
-	transactor  Transactor
-	recordsRepo RecordsRepository
-	userRepo    UserRepository
+	transactor      Transactor
+	recordsRepo     RecordsRepository
+	yearTeacherRepo YearTeacherRepository
 }
 
-func NewRecordService(transactor Transactor, recordsRepo RecordsRepository, userRepo UserRepository) *RecordService {
-	return &RecordService{transactor: transactor, recordsRepo: recordsRepo, userRepo: userRepo}
+func NewRecordService(transactor Transactor, recordsRepo RecordsRepository, yearTeacherRepo YearTeacherRepository) *RecordService {
+	return &RecordService{transactor: transactor, recordsRepo: recordsRepo, yearTeacherRepo: yearTeacherRepo}
 }
 
 // GetRecords записи года; года нет - models.ErrUnknownYear
@@ -52,31 +53,32 @@ func (s *RecordService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.
 	return entityHistory(ctx, s.recordsRepo, id, models.ErrUnknownRecord)
 }
 
-// ensureTeachersExist проверяет, что пользователи есть и они преподаватели (удалённые тоже подходят)
-func (s *RecordService) ensureTeachersExist(ctx context.Context, ids []uuid.UUID) error {
+// ensureTeachers проверяет, что пользователи ids - преподаватели в составе года yearID (удалённые строки
+// состава и удалённые пользователи подходят)
+func (s *RecordService) ensureTeachers(ctx context.Context, yearID uuid.UUID, ids []uuid.UUID) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	users, err := s.userRepo.GetUsersByIDs(ctx, ids)
+	staff, err := s.yearTeacherRepo.GetYearTeachers(ctx, yearID)
 	if err != nil {
 		return err
 	}
-	found := make(map[uuid.UUID]bool, len(users))
-	for _, u := range users {
-		found[u.ID()] = u.IsTeacher()
+	teachers := make(map[uuid.UUID]bool, len(staff))
+	for _, t := range staff {
+		teachers[t.UserID()] = t.IsTeacher()
 	}
 	for _, id := range ids {
-		if !found[id] {
-			return fmt.Errorf("%w: %v", models.ErrTeacherNotFound, id)
+		if !teachers[id] {
+			return fmt.Errorf("%w: %v in year %v", models.ErrTeacherNotFound, id, yearID)
 		}
 	}
 	return nil
 }
 
-// checkRecord проверяет преподавателей назначений (models.ErrTeacherNotFound): роль внешним ключом не
-// выразить. Один преподаватель дважды с тем же isExtra - models.ErrBadRequest. Год, дисциплину, группы
-// и аудиторию проверяют внешние ключи (models.ErrUnknown* из репозитория; удалённые допустимы)
-func (s *RecordService) checkRecord(ctx context.Context, data models.RecordData) error {
+// checkRecord проверяет преподавателей назначений по составу года yearID (models.ErrTeacherNotFound): должность
+// внешним ключом не выразить. Один преподаватель дважды с тем же isExtra - models.ErrBadRequest. Год,
+// дисциплину, группы и аудиторию проверяют внешние ключи (models.ErrUnknown* из репозитория; удалённые допустимы)
+func (s *RecordService) checkRecord(ctx context.Context, yearID uuid.UUID, data models.RecordData) error {
 	type key struct {
 		teacherID uuid.UUID
 		isExtra   bool
@@ -91,12 +93,12 @@ func (s *RecordService) checkRecord(ctx context.Context, data models.RecordData)
 		seen[k] = true
 		ids = append(ids, t.TeacherID())
 	}
-	return s.ensureTeachersExist(ctx, ids)
+	return s.ensureTeachers(ctx, yearID, ids)
 }
 
 // CreateRecord создаёт запись в году; deletedAt данных игнорируется
 func (s *RecordService) CreateRecord(ctx context.Context, yearID uuid.UUID, data models.RecordData) (*models.Record, error) {
-	if err := s.checkRecord(ctx, data); err != nil {
+	if err := s.checkRecord(ctx, yearID, data); err != nil {
 		return nil, err
 	}
 	data.SetDeletedAt(nil)
@@ -117,10 +119,10 @@ func (s *RecordService) UpdateRecord(ctx context.Context, id uuid.UUID, data mod
 	if err != nil {
 		return nil, err
 	}
-	if err := s.checkRecord(ctx, data); err != nil {
+	yearID := record.YearID()
+	if err := s.checkRecord(ctx, yearID, data); err != nil {
 		return nil, err
 	}
-	yearID := record.YearID()
 	_, err = inLogSet(ctx, s.transactor, models.LogSetKindUpdate, &yearID, func(ctx context.Context) error {
 		states, err := s.recordsRepo.GetStates(ctx, []uuid.UUID{id})
 		if err != nil {
@@ -176,12 +178,6 @@ func (s *RecordService) BatchEdit(ctx context.Context, batch RecordBatch) (*mode
 	if batch.AssignTeacher != nil && batch.ClearTeachers {
 		return nil, fmt.Errorf("%w: cannot assign and clear in one batch", models.ErrBadRequest)
 	}
-	if batch.AssignTeacher != nil {
-		if err := s.ensureTeachersExist(ctx, []uuid.UUID{*batch.AssignTeacher}); err != nil {
-			return nil, err
-		}
-	}
-
 	var ids []uuid.UUID
 	for _, id := range batch.RecordIDs {
 		if !slices.Contains(ids, id) {
@@ -200,6 +196,11 @@ func (s *RecordService) BatchEdit(ctx context.Context, batch RecordBatch) (*mode
 			yearID = record.YearID()
 		} else if record.YearID() != yearID {
 			return nil, fmt.Errorf("%w: records from different years", models.ErrBadRequest)
+		}
+	}
+	if batch.AssignTeacher != nil {
+		if err := s.ensureTeachers(ctx, yearID, []uuid.UUID{*batch.AssignTeacher}); err != nil {
+			return nil, err
 		}
 	}
 

@@ -3,7 +3,6 @@ package usecases
 import (
 	"context"
 	"crypto/rand"
-	"errors"
 	"fmt"
 	"slices"
 	"uuid"
@@ -22,20 +21,18 @@ type IssuedPassword struct {
 	Password string
 }
 
-// UserService пользователи, в том числе преподаватели. Каждый вызов, который пишет данные, -
-// один LogSet без года; смена паролей - LogSet password_change без видимых изменений.
-// Роли admin и system через сервис не назначаются. Системного пользователя (models.SystemUserID) сервис
-// не меняет никак - models.ErrBadRequest, см. checkNotSystem. Несуществующая кафедра - models.ErrUnknownDepartment;
-// удалённая кафедра подходит
+// UserService пользователи (учётки). Каждый вызов, который пишет данные, - один LogSet без года; смена
+// паролей - LogSet password_change без видимых изменений. Через сервис создаются только пользователи с ролью
+// user, роль не меняется. Системного пользователя (models.SystemUserID) сервис не меняет никак -
+// models.ErrBadRequest, см. checkNotSystem. Должности и ставки - в составе года (YearTeacherService)
 type UserService struct {
-	transactor  Transactor
-	repo        UserRepository
-	recordsRepo RecordsRepository
-	hasher      PasswordHasher
+	transactor Transactor
+	repo       UserRepository
+	hasher     PasswordHasher
 }
 
-func NewUserService(transactor Transactor, repo UserRepository, recordsRepo RecordsRepository, hasher PasswordHasher) *UserService {
-	return &UserService{transactor: transactor, repo: repo, recordsRepo: recordsRepo, hasher: hasher}
+func NewUserService(transactor Transactor, repo UserRepository, hasher PasswordHasher) *UserService {
+	return &UserService{transactor: transactor, repo: repo, hasher: hasher}
 }
 
 // GetUsers пользователи по фильтру; служебные (admin, system) только с filter.WithService
@@ -51,39 +48,21 @@ func (s *UserService) GetUser(ctx context.Context, id uuid.UUID) (*models.User, 
 	return s.repo.GetUser(ctx, id)
 }
 
-// GetTeacher пользователь id, если он преподаватель (удалённый тоже). Нет такого пользователя или он
-// не преподаватель - models.ErrTeacherNotFound
-func (s *UserService) GetTeacher(ctx context.Context, id uuid.UUID) (*models.User, error) {
-	user, err := s.repo.GetUser(ctx, id)
-	if errors.Is(err, models.ErrUnknownUser) {
-		return nil, fmt.Errorf("%w: %v", models.ErrTeacherNotFound, id)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if !user.Role().IsTeacher() {
-		return nil, fmt.Errorf("%w: %v", models.ErrTeacherNotFound, id)
-	}
-	return user, nil
-}
-
 // GetHistory история пользователя; смена пароля видна как LogSet password_change без изменений
 func (s *UserService) GetHistory(ctx context.Context, id uuid.UUID) ([]models.LogEntry[models.UserData], error) {
 	return entityHistory(ctx, s.repo, id, models.ErrUnknownUser)
 }
 
-// CreateUser создаёт пользователя. Пустой login генерируется из имени (models.LoginBase, первый свободный);
-// пустой password - пользователь без пароля. deletedAt данных игнорируется
-func (s *UserService) CreateUser(ctx context.Context, data models.UserData, password string) (*models.User, error) {
-	if data.Role() == models.UserRoleAdmin || data.Role() == models.UserRoleSystem {
-		return nil, fmt.Errorf("%w: admin and system roles are not assignable", models.ErrBadRequest)
-	}
-	data.SetDeletedAt(nil)
+// CreateUser создаёт пользователя с ролью user. Пустой login генерируется из имени (models.LoginBase, первый
+// свободный); пустой password - пользователь без пароля. Занятый login - models.ErrDuplicateLogin, занятое
+// имя - models.ErrDuplicateName
+func (s *UserService) CreateUser(ctx context.Context, login, name, password string) (*models.User, error) {
+	data := models.NewUserData(login, name, models.UserRoleUser, nil)
 	generate := data.Login() == ""
 	if generate {
 		data.SetLogin(models.LoginBase(data.Name())) // для Validate; свободный login выбирается в транзакции
 	}
-	if err := s.validate(data); err != nil {
+	if err := data.Validate(); err != nil {
 		return nil, err
 	}
 	hash, err := s.hash(password)
@@ -108,32 +87,16 @@ func (s *UserService) CreateUser(ctx context.Context, data models.UserData, pass
 	return user, nil
 }
 
-// UpdateUser заменяет данные пользователя целиком; удалённый остаётся удалённым. Назначить роль admin или system нельзя,
-// сохранить её у такого пользователя можно. Если пользователь перестаёт быть преподавателем, а у него есть часы в записях
-// (включая удалённые) - models.ErrTeacherHasHours
-func (s *UserService) UpdateUser(ctx context.Context, id uuid.UUID, data models.UserData) (*models.User, error) {
+// UpdateUser меняет login и имя пользователя; роль и удаление остаются
+func (s *UserService) UpdateUser(ctx context.Context, id uuid.UUID, login, name string) (*models.User, error) {
 	if err := checkNotSystem(id); err != nil {
-		return nil, err
-	}
-	if err := s.validate(data); err != nil {
 		return nil, err
 	}
 	next, err := changeState(ctx, s.transactor, s.repo, models.LogSetKindUpdate, nil, id, models.ErrUnknownUser,
 		func(cur models.UserData) (models.UserData, error) {
-			if (data.Role() == models.UserRoleAdmin || data.Role() == models.UserRoleSystem) && cur.Role() != data.Role() {
-				return cur, fmt.Errorf("%w: admin and system roles are not assignable", models.ErrBadRequest)
-			}
-			if cur.IsTeacher() && !data.IsTeacher() {
-				withHours, err := s.recordsRepo.GetUsersWithHours(ctx, []uuid.UUID{id})
-				if err != nil {
-					return cur, err
-				}
-				if len(withHours) > 0 {
-					return cur, fmt.Errorf("%w: %v", models.ErrTeacherHasHours, id)
-				}
-			}
-			data.SetDeletedAt(cur.DeletedAt())
-			return data, nil
+			cur.SetLogin(login)
+			cur.SetName(name)
+			return cur, cur.Validate()
 		})
 	if err != nil {
 		return nil, err
@@ -146,8 +109,6 @@ func (s *UserService) UpdateUser(ctx context.Context, id uuid.UUID, data models.
 	return user, nil
 }
 
-// DeleteUser мягко удаляет пользователя: он не может войти, а преподаватель не считается живым.
-// Часы преподавателя остаются в записях
 func (s *UserService) DeleteUser(ctx context.Context, id uuid.UUID) error {
 	if err := checkNotSystem(id); err != nil {
 		return err
@@ -230,7 +191,7 @@ func (s *UserService) ResetPasswords(ctx context.Context, ids []uuid.UUID) ([]Is
 			return nil, fmt.Errorf("%w: %v", models.ErrUnknownUser, id)
 		case user.DeletedAt() != nil:
 			return nil, fmt.Errorf("%w: user %v is deleted", models.ErrBadRequest, id)
-		case user.Role() == models.UserRoleAdmin || user.Role() == models.UserRoleSystem:
+		case user.Role().IsService():
 			return nil, fmt.Errorf("%w: admin and system passwords are not reset here", models.ErrBadRequest)
 		}
 		password := temporaryPassword()
@@ -264,11 +225,6 @@ func (s *UserService) setPasswordHashes(ctx context.Context, hashes map[uuid.UUI
 		return s.repo.SetPasswordHashes(ctx, hashes)
 	})
 	return err
-}
-
-// validate данные пользователя; кафедру проверяет внешний ключ (models.ErrUnknownDepartment из репозитория)
-func (s *UserService) validate(data models.UserData) error {
-	return data.Validate()
 }
 
 // hash пустой пароль - пустой хеш (пароля нет)

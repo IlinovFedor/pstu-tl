@@ -8,6 +8,7 @@ parameters:
   - name: teacherId
     in: path
     required: true
+    description: Id пользователя (не строки состава года)
     schema:
       type: string
       format: uuid
@@ -19,7 +20,7 @@ get:
   responses:
     '200':
       description: |
-        Записи года, в которых у преподавателя есть часы, с распределением целиком (видны и другие преподаватели записи). Отдаются живые записи и удалённые записи с распределением (issue `deletedRecordWithDistribution`). Удалённый преподаватель тоже отдаётся, с `deletedAt`
+        Записи года, в которых у преподавателя есть часы, с распределением целиком (видны и другие преподаватели записи). Отдаются живые записи и удалённые записи с распределением (issue `deletedRecordWithDistribution`). Преподаватель - его строка состава этого года с должностью и ставкой этого года; удалённый из состава года или удалённый пользователь тоже отдаётся (`deletedAt`, `user.deletedAt`). Человека нет в составе года или он там `dispatcher` - 404 `teacherNotFound`
       content:
         application/json:
           schema:
@@ -30,9 +31,9 @@ get:
               - records
             properties:
               teacher:
-                $ref: ../components/schemas/UserResponse.yaml
+                $ref: ../components/schemas/YearTeacherResponse.yaml
               calculations:
-                description: Калькуляция преподавателя в году, как его строка в `/years/{yearId}/teachers`
+                description: Калькуляция преподавателя в году по должности и ставке этого года, как его строка в `/years/{yearId}/teachers`
                 $ref: ../components/schemas/Calculations.yaml
               records:
                 type: array

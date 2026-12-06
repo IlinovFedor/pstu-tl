@@ -13,7 +13,7 @@ tags:
   - name: Catalog faculties
     description: Управление справочником факультетов
   - name: Catalog departments
-    description: Управление справочником кафедр (кафедры преподавателей и групп аспирантов)
+    description: Управление справочником кафедр (кафедры групп аспирантов)
   - name: Catalog buildings
     description: Управление справочником корпусов
   - name: Catalog classrooms
@@ -21,7 +21,7 @@ tags:
   - name: Catalog specializations
     description: Управление справочником специальностей
   - name: Catalog users
-    description: Управление пользователями, в том числе преподавателями
+    description: Управление пользователями (учётками людей). Должности и ставки - в составе года
   - name: Years
     description: Управление справочником учебных годов
   - name: Import
@@ -36,6 +36,8 @@ tags:
     description: Сравнение по годам
   - name: Year's disciplines
     description: Просмотр нагрузки по дисциплинам
+  - name: Year's staff
+    description: Управление составом года - преподаватели и диспетчеры года с должностью и ставкой этого года
   - name: Year's teachers
     description: Просмотр нагрузки по преподавателям
   - name: Log sets
@@ -150,6 +152,14 @@ paths:
     $ref: paths/years_{yearId}_disciplines.yaml
   /years/{yearId}/disciplines/{disciplineId}:
     $ref: paths/years_{yearId}_disciplines_{disciplineId}.yaml
+  /years/{yearId}/users:
+    $ref: paths/years_{yearId}_users.yaml
+  /years/{yearId}/users/{userId}:
+    $ref: paths/years_{yearId}_users_{userId}.yaml
+  /years/{yearId}/users/{userId}/restore:
+    $ref: paths/years_{yearId}_users_{userId}_restore.yaml
+  /years/{yearId}/users/{userId}/history:
+    $ref: paths/years_{yearId}_users_{userId}_history.yaml
   /years/{yearId}/teachers:
     $ref: paths/years_{yearId}_teachers.yaml
   /years/{yearId}/teachers/{teacherId}:

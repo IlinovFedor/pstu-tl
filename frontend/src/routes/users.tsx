@@ -5,8 +5,6 @@ export type UsersSearch = {
   /** выбранный пользователь */
   id?: string;
   q?: string;
-  /** только преподаватели */
-  teachers?: boolean;
   /** только без пароля */
   nopass?: boolean;
   /** показывать удалённых */
@@ -25,7 +23,6 @@ export const Route = createFileRoute('/users')({
   validateSearch: (s: Record<string, unknown>): UsersSearch => ({
     id: text(s.id),
     q: text(s.q),
-    teachers: flag(s.teachers),
     nopass: flag(s.nopass),
     deleted: flag(s.deleted),
     new: flag(s.new),

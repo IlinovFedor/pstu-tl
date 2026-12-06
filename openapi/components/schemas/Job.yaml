@@ -1,0 +1,20 @@
+description: |
+  Должность человека в учебном году (строка состава года):
+  - `dispatcher` - диспетчер года: распределяет нагрузку; без ставки и часов в записях;
+  - `assistant` - ассистент;
+  - `associateProfessor` - доцент;
+  - `departmentHead` - заведующий кафедрой;
+  - `professor` - профессор;
+  - `seniorLecturer` - старший преподаватель;
+  - `dean` - декан.
+
+  Все должности, кроме `dispatcher`, - преподавательские: у них есть ставка, и только им назначаются часы в записях года. Стоимость часа заочников по должности: `extHourlyWageTier1` - ассистент и старший преподаватель, `extHourlyWageTier2` - доцент, `extHourlyWageTier3` - профессор, заведующий кафедрой и декан
+type: string
+enum:
+  - dispatcher
+  - assistant
+  - associateProfessor
+  - departmentHead
+  - professor
+  - seniorLecturer
+  - dean

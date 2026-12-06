@@ -54,7 +54,8 @@ func copyPtr[T any](p *T) *T {
 	return &v
 }
 
-// TeacherHours назначение преподавателя на часы записи (колонки преподавателей шахматки)
+// TeacherHours назначение преподавателя на часы записи (колонки преподавателей шахматки). teacherID - id
+// пользователя; он должен быть в составе года записи
 type TeacherHours struct {
 	teacherID uuid.UUID
 	hours     int

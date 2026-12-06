@@ -15,18 +15,19 @@ func NewServices(db *repository.DB, storage usecases.FileStorage, hasher usecase
 		Files:           repository.NewFileImportRepository(db),
 		Faculties:       repository.NewFacultyRepository(db),
 		Specializations: repository.NewSpecializationRepository(db),
-		Departments:     repository.NewDepartmentRepository(db),
 		Disciplines:     repository.NewDisciplineRepository(db),
 		Buildings:       repository.NewBuildingRepository(db),
 		Classrooms:      repository.NewClassroomRepository(db),
 		Groups:          repository.NewGroupRepository(db),
 		Users:           repository.NewUserRepository(db),
+		YearTeachers:    repository.NewYearTeacherRepository(db),
 		Records:         repository.NewRecordsRepository(db),
 		LogSets:         repository.NewLogSetRepository(db),
 	}
+	departments := repository.NewDepartmentRepository(db)
 	logSets := usecases.NewLogSetService(db, repos.LogSets, usecases.LogStores{
 		Faculties:       repos.Faculties,
-		Departments:     repos.Departments,
+		Departments:     departments,
 		Buildings:       repos.Buildings,
 		Classrooms:      repos.Classrooms,
 		Disciplines:     repos.Disciplines,
@@ -34,6 +35,7 @@ func NewServices(db *repository.DB, storage usecases.FileStorage, hasher usecase
 		Groups:          repos.Groups,
 		Years:           repos.Years,
 		Users:           repos.Users,
+		YearTeachers:    repos.YearTeachers,
 		Records:         repos.Records,
 		FileImports:     repos.Files,
 		// экспорта и отчётов пока нет в схеме: логов у них нет
@@ -42,15 +44,16 @@ func NewServices(db *repository.DB, storage usecases.FileStorage, hasher usecase
 	})
 	return httptransport.Services{
 		Faculties:       usecases.NewFacultyService(db, repos.Faculties),
-		Departments:     usecases.NewDepartmentService(db, repos.Departments),
+		Departments:     usecases.NewDepartmentService(db, departments),
 		Buildings:       usecases.NewBuildingService(db, repos.Buildings),
 		Classrooms:      usecases.NewClassroomService(db, repos.Classrooms),
 		Specializations: usecases.NewSpecializationService(db, repos.Specializations),
 		Disciplines:     usecases.NewDisciplineService(db, repos.Disciplines),
 		Groups:          usecases.NewGroupService(db, repos.Groups),
-		Users:           usecases.NewUserService(db, repos.Users, repos.Records, hasher),
+		Users:           usecases.NewUserService(db, repos.Users, hasher),
 		Years:           usecases.NewYearService(db, repos.Years),
-		Records:         usecases.NewRecordService(db, repos.Records, repos.Users),
+		YearTeachers:    usecases.NewYearTeacherService(db, repos.YearTeachers, repos.Records),
+		Records:         usecases.NewRecordService(db, repos.Records, repos.YearTeachers),
 		Imports:         usecases.NewFileImportService(db, repos, logSets, storage, nil),
 		LogSets:         logSets,
 	}

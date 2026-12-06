@@ -3,12 +3,12 @@ package httptransport
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"slices"
 	"uuid"
 
 	"github.com/IlinovFedor/pstu-tl/internal/models"
 	"github.com/IlinovFedor/pstu-tl/internal/transport/http/api"
-	"github.com/IlinovFedor/pstu-tl/internal/usecases"
 )
 
 // yearLoad записи года (удалённые тоже) с формами обучения - вход сводных ведомостей
@@ -67,21 +67,24 @@ func (h *Handler) GetYearTeachers(ctx context.Context, params api.GetYearTeacher
 	if err != nil {
 		return nil, err
 	}
-	teachers, err := h.s.Users.GetUsers(ctx, usecases.UserFilter{ShowDeleted: true, TeachersOnly: true})
+	staff, err := r.yearStaff(ctx, params.YearId)
 	if err != nil {
 		return nil, err
 	}
-	sum := models.YearTeachersSummary(yl.year.Data(), teachers, yl.load)
+	deletedUsers := models.DeletedIDs{}
+	if err := addDeleted(ctx, r.users, deletedUsers); err != nil {
+		return nil, err
+	}
+	sum := models.YearTeachersSummary(yl.year.Data(), staff, deletedUsers, yl.load)
 	res := &api.GetYearTeachersOK{SummaryTeachers: make([]api.GetYearTeachersOKSummaryTeachersItem, 0, len(sum.Rows))}
 	for _, row := range sum.Rows {
-		u, err := userResponse(&row.Teacher)
+		t, err := yearTeacherResponse(ctx, r, &row.Teacher)
 		if err != nil {
 			return nil, err
 		}
 		ac := apiCalculations(row.Calculation)
 		res.SummaryTeachers = append(res.SummaryTeachers, api.GetYearTeachersOKSummaryTeachersItem{
-			ID: u.ID, Name: u.Name, Role: u.Role, DepartmentId: u.DepartmentId, Wage: u.Wage, Login: u.Login,
-			DeletedAt: u.DeletedAt, HasPassword: u.HasPassword,
+			ID: t.ID, Job: t.Job, Wage: t.Wage, YearId: t.YearId, UserId: t.UserId, User: t.User, DeletedAt: t.DeletedAt,
 			FullTimeHoursTerm1: ac.FullTimeHoursTerm1, FullTimeHoursTerm2: ac.FullTimeHoursTerm2,
 			PostgraduateHoursTerm1: ac.PostgraduateHoursTerm1, PostgraduateHoursTerm2: ac.PostgraduateHoursTerm2,
 			ExtraHoursTerm1: ac.ExtraHoursTerm1, ExtraHoursTerm2: ac.ExtraHoursTerm2,
@@ -98,27 +101,34 @@ func (h *Handler) GetYearTeachers(ctx context.Context, params api.GetYearTeacher
 	return res, nil
 }
 
+// GetRecordsByYearAndTeacher записи года с часами преподавателя; teacherId - пользователь, его строка состава
+// года (удалённая тоже) с должностью преподавателя. Нет строки или там диспетчер - models.ErrTeacherNotFound
 func (h *Handler) GetRecordsByYearAndTeacher(ctx context.Context, params api.GetRecordsByYearAndTeacherParams) (api.GetRecordsByYearAndTeacherRes, error) {
 	r := h.refs()
 	yl, err := h.yearLoad(ctx, r, params.YearId)
 	if err != nil {
 		return nil, err
 	}
-	teacher, err := h.s.Users.GetTeacher(ctx, params.TeacherId)
+	staff, err := r.yearStaff(ctx, params.YearId)
 	if err != nil {
 		return nil, err
 	}
-	u, err := userResponse(teacher)
+	i := slices.IndexFunc(staff, func(t models.YearTeacher) bool { return t.UserID() == params.TeacherId })
+	if i < 0 || !staff[i].IsTeacher() {
+		return nil, fmt.Errorf("%w: user %v in year %v", models.ErrTeacherNotFound, params.TeacherId, params.YearId)
+	}
+	teacher := staff[i]
+	t, err := yearTeacherResponse(ctx, r, &teacher)
 	if err != nil {
 		return nil, err
 	}
 	res := &api.GetRecordsByYearAndTeacherOK{
-		Teacher:      *u,
-		Calculations: apiCalculations(models.TeacherCalculation(yl.year.Data(), teacher.ID(), teacher.Data(), yl.load)),
+		Teacher:      t,
+		Calculations: apiCalculations(models.TeacherCalculation(yl.year.Data(), teacher.Data(), yl.load)),
 		Records:      []api.RecordResponse{},
 	}
 	for i := range yl.records {
-		if !yl.records[i].Data().HasTeacher(teacher.ID()) {
+		if !yl.records[i].Data().HasTeacher(teacher.UserID()) {
 			continue
 		}
 		rec, err := recordResponse(ctx, r, &yl.records[i])
@@ -162,11 +172,15 @@ func (h *Handler) GetYearDisciplines(ctx context.Context, params api.GetYearDisc
 	if err != nil {
 		return nil, err
 	}
-	deleted, err := r.deletedIDs(ctx)
+	deletedEntities, err := r.deletedEntityIDs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	summaries := models.YearDisciplines(yl.records, deleted, showDeleted(params.ShowDeleted))
+	deletedYearTeachers, err := r.deletedYearTeacherIDs(ctx, params.YearId)
+	if err != nil {
+		return nil, err
+	}
+	summaries := models.YearDisciplines(yl.records, deletedEntities, deletedYearTeachers, showDeleted(params.ShowDeleted))
 	res := make(api.GetYearDisciplinesOKApplicationJSON, 0, len(summaries))
 	for _, sum := range summaries {
 		discipline, err := r.disciplines.get(ctx, sum.DisciplineID)

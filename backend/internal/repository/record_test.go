@@ -2,6 +2,7 @@ package repository_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -13,7 +14,8 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/repository"
 )
 
-// recordWorld справочники для записей: год, дисциплина, группы, преподаватели, аудитория
+// recordWorld справочники для записей: год, дисциплина, группы, преподаватели (пользователи в составе года),
+// аудитория
 type recordWorld struct {
 	year       uuid.UUID
 	discipline uuid.UUID
@@ -31,11 +33,36 @@ func insertYear(ctx context.Context, db *repository.DB, deletedAt *time.Time) (u
 	return id, err
 }
 
-// newRecordWorld nGroups групп и nTeachers преподавателей; справочники вставляются сырым SQL
+// insertStaff ставит пользователей в состав года сырым SQL внутри ctx с LogSet: профессора со ставкой 1
+func insertStaff(ctx context.Context, db *repository.DB, yearID uuid.UUID, users ...uuid.UUID) error {
+	for _, u := range users {
+		if err := repository.ExecForTest(ctx, db, `INSERT INTO year_teacher (id, year_id, user_id, job, wage)
+			VALUES ($1, $2, $3, 'professor', 1)`, uuid.NewV7(), yearID, u); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// newYearWithStaff новый год с составом users
+func newYearWithStaff(t *testing.T, db *repository.DB, deletedAt *time.Time, users ...uuid.UUID) uuid.UUID {
+	t.Helper()
+	var id uuid.UUID
+	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
+		var err error
+		if id, err = insertYear(ctx, db, deletedAt); err != nil {
+			return err
+		}
+		return insertStaff(ctx, db, id, users...)
+	})
+	return id
+}
+
+// newRecordWorld nGroups групп и nTeachers преподавателей в составе года; справочники вставляются сырым SQL
 func newRecordWorld(t *testing.T, db *repository.DB, nGroups, nTeachers int) recordWorld {
 	t.Helper()
 	w := recordWorld{discipline: uuid.NewV7(), classroom: uuid.NewV7()}
-	spec, faculty, dep, building := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	spec, faculty, building := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
 		exec := func(sql string, args ...any) error { return repository.ExecForTest(ctx, db, sql, args...) }
 		var err error
@@ -49,7 +76,6 @@ func newRecordWorld(t *testing.T, db *repository.DB, nGroups, nTeachers int) rec
 			{`INSERT INTO discipline (id, name) VALUES ($1, 'Физика')`, []any{w.discipline}},
 			{`INSERT INTO specialization (id, name) VALUES ($1, 'Электроэнергетика')`, []any{spec}},
 			{`INSERT INTO faculty (id, name) VALUES ($1, 'ЭТФ')`, []any{faculty}},
-			{`INSERT INTO department (id, name) VALUES ($1, 'КЭС')`, []any{dep}},
 			{`INSERT INTO building (id, name) VALUES ($1, 'Главный')`, []any{building}},
 			{`INSERT INTO classroom (id, building_id, name) VALUES ($1, $2, '101')`, []any{w.classroom, building}},
 		} {
@@ -67,13 +93,13 @@ func newRecordWorld(t *testing.T, db *repository.DB, nGroups, nTeachers int) rec
 		}
 		for i := range nTeachers {
 			id := uuid.NewV7()
-			if err := exec(`INSERT INTO users (id, login, name, role, department_id, wage)
-				VALUES ($1, $2, $2, 'professor', $3, 'full')`, id, fmt.Sprintf("teacher%d", i), dep); err != nil {
+			if err := exec(`INSERT INTO users (id, login, name, role) VALUES ($1, $2, $2, 'user')`,
+				id, fmt.Sprintf("teacher%d", i)); err != nil {
 				return err
 			}
 			w.teachers = append(w.teachers, id)
 		}
-		return nil
+		return insertStaff(ctx, db, w.year, w.teachers...)
 	})
 	return w
 }
@@ -294,11 +320,7 @@ func TestRecordsByYear(t *testing.T) {
 	repo := repository.NewRecordsRepository(db)
 	w := newRecordWorld(t, db, 2, 2)
 	other := w
-	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
-		var err error
-		other.year, err = insertYear(ctx, db, nil)
-		return err
-	})
+	other.year = newYearWithStaff(t, db, nil, w.teachers...)
 	live1, live2 := fullRecord(w), newRecord(w, nil, models.SubgroupTypeBoth, nil)
 	gone := fullRecord(w)
 	d := gone.Data()
@@ -335,36 +357,107 @@ func TestRecordsByYear(t *testing.T) {
 	wantErr(t, err, models.ErrUnknownYear)
 }
 
+// GetUsersWithHours по году записи: удалённые записи считаются, часы в другом году - нет
 func TestRecordUsersWithHours(t *testing.T) {
 	db, _ := newDB(t)
 	repo := repository.NewRecordsRepository(db)
 	w := newRecordWorld(t, db, 1, 5)
-	deletedYear := w
-	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
-		var err error
-		deletedYear.year, err = insertYear(ctx, db, ptr(now()))
-		return err
-	})
-	// 0 - живая запись, 1 - удалённая запись удалённого года, 2 - назначение с нулём часов, 3 - без записей
+	other := w
+	other.year = newYearWithStaff(t, db, ptr(now()), w.teachers...)
+	// 0 - живая запись, 1 - удалённая запись, 2 - назначение с нулём часов, 3 - без записей,
+	// 4 - часы только в другом (удалённом) году
 	live := newRecord(w, nil, models.SubgroupTypeBoth, []models.TeacherHours{models.NewTeacherHours(w.teachers[0], 10, false)})
-	gone := newRecord(deletedYear, nil, models.SubgroupTypeBoth, []models.TeacherHours{models.NewTeacherHours(w.teachers[1], 5, true)})
+	gone := newRecord(w, nil, models.SubgroupTypeBoth, []models.TeacherHours{models.NewTeacherHours(w.teachers[1], 5, true)})
 	d := gone.Data()
 	d.SetDeletedAt(ptr(now()))
 	gone.SetData(d)
 	zero := newRecord(w, nil, models.SubgroupTypeBoth, []models.TeacherHours{models.NewTeacherHours(w.teachers[2], 0, false)})
+	foreign := newRecord(other, nil, models.SubgroupTypeBoth, []models.TeacherHours{models.NewTeacherHours(w.teachers[4], 3, false)})
 	inLogSet(t, db, models.LogSetKindCreate, &w.year, func(ctx context.Context) error {
-		return repo.InsertRecords(ctx, []*models.Record{live, gone, zero})
+		return repo.InsertRecords(ctx, []*models.Record{live, gone, zero, foreign})
 	})
 
-	got, err := repo.GetUsersWithHours(t.Context(), []uuid.UUID{w.teachers[3], w.teachers[2], w.teachers[1], w.teachers[0], uuid.NewV7()})
+	all := []uuid.UUID{w.teachers[4], w.teachers[3], w.teachers[2], w.teachers[1], w.teachers[0], uuid.NewV7()}
+	got, err := repo.GetUsersWithHours(t.Context(), w.year, all)
 	mustNoErr(t, err)
 	want := []uuid.UUID{w.teachers[0], w.teachers[1], w.teachers[2]}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
-	got, err = repo.GetUsersWithHours(t.Context(), nil)
+	got, err = repo.GetUsersWithHours(t.Context(), other.year, all)
+	mustNoErr(t, err)
+	if want := []uuid.UUID{w.teachers[4]}; !slices.Equal(got, want) {
+		t.Fatalf("other year: got %v, want %v", got, want)
+	}
+	got, err = repo.GetUsersWithHours(t.Context(), w.year, nil)
 	if err != nil || len(got) != 0 {
 		t.Fatalf("empty = %v, %v", got, err)
+	}
+}
+
+// назначение - строка состава года записи: человека нет в составе года - ErrTeacherNotFound, удалённый из
+// состава (удалённая строка) подходит; чтение отдаёт id пользователя
+func TestRecordTeacherInYearStaff(t *testing.T) {
+	db, pool := newDB(t)
+	repo := repository.NewRecordsRepository(db)
+	w := newRecordWorld(t, db, 1, 3)
+	other := w
+	other.year = newYearWithStaff(t, db, nil, w.teachers[2]) // teachers[2] есть и в другом году
+	stranger := uuid.NewV7()                                 // пользователь только в составе другого года
+	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
+		return errors.Join(
+			repository.ExecForTest(ctx, db, "INSERT INTO users (id, login, name, role) VALUES ($1, 'stranger', 'Чужой', 'user')", stranger),
+			insertStaff(ctx, db, other.year, stranger),
+			repository.ExecForTest(ctx, db, "UPDATE year_teacher SET deleted_at = now() WHERE year_id = $1 AND user_id = $2",
+				w.year, w.teachers[1]))
+	})
+
+	insert := func(teacherID uuid.UUID) (*models.Record, error) {
+		r := newRecord(w, nil, models.SubgroupTypeBoth, []models.TeacherHours{models.NewTeacherHours(teacherID, 4, false)})
+		_, err := db.WithLogSet(t.Context(), models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindCreate, &w.year, nil),
+			func(ctx context.Context) error { return repo.InsertRecords(ctx, []*models.Record{r}) })
+		return r, err
+	}
+	_, err := insert(stranger)
+	wantErr(t, err, models.ErrTeacherNotFound)
+	_, err = insert(uuid.NewV7())
+	wantErr(t, err, models.ErrTeacherNotFound)
+	staffDeleted, err := insert(w.teachers[1])
+	mustNoErr(t, err)
+	rec, err := insert(w.teachers[2])
+	mustNoErr(t, err)
+
+	// в record_teacher - строка состава года записи, наружу - id пользователя
+	var yearOfRow uuid.UUID
+	mustNoErr(t, pool.QueryRow(t.Context(), `SELECT y.year_id FROM record_teacher t JOIN year_teacher y ON y.id = t.year_teacher_id
+		WHERE t.record_id = $1`, rec.ID()).Scan(&yearOfRow))
+	if yearOfRow != w.year {
+		t.Fatalf("row of year %v, want %v", yearOfRow, w.year)
+	}
+	for _, r := range []*models.Record{staffDeleted, rec} {
+		got, err := repo.GetRecord(t.Context(), r.ID())
+		mustNoErr(t, err)
+		sameRecord(t, "teacher by user id", got.Data(), r.Data())
+	}
+
+	set := func(id uuid.UUID, teacherID uuid.UUID) error {
+		d := rec.Data()
+		d.SetTeachers([]models.TeacherHours{models.NewTeacherHours(teacherID, 5, true)})
+		_, err := db.WithLogSet(t.Context(), models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindUpdate, &w.year, nil),
+			func(ctx context.Context) error { return repo.SetStates(ctx, map[uuid.UUID]models.RecordData{id: d}) })
+		return err
+	}
+	wantErr(t, set(rec.ID(), stranger), models.ErrTeacherNotFound)
+	wantErr(t, set(uuid.NewV7(), w.teachers[0]), models.ErrUnknownRecord)
+	mustNoErr(t, set(rec.ID(), w.teachers[0]))
+
+	// лог записи хранит id пользователя
+	history, err := repo.GetEntityLogs(t.Context(), rec.ID())
+	mustNoErr(t, err)
+	last := history[len(history)-1]
+	prev, _ := last.Prev()
+	if ts := last.New().Teachers(); len(ts) != 1 || ts[0].TeacherID() != w.teachers[0] || prev.Teachers()[0].TeacherID() != w.teachers[2] {
+		t.Fatalf("log teachers: %+v -> %+v", prev.Teachers(), ts)
 	}
 }
 

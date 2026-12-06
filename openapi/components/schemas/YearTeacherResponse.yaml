@@ -1,0 +1,20 @@
+description: |
+  Строка состава года для ответов: человек в учебном году с должностью и ставкой этого года. `id` - id строки; в остальных ссылках на человека (`teacherId` назначений, `{userId}` и `{teacherId}` в путях) - id пользователя. Пользователь приходит сразу с именем (`EntityRef`): `user.deletedAt` - удалён сам пользователь, `deletedAt` - строка удалена из состава года
+allOf:
+  - $ref: ./EntityId.yaml
+  - $ref: ./YearTeacherRequest.yaml
+  - type: object
+    required:
+      - yearId
+      - userId
+      - user
+    properties:
+      yearId:
+        type: string
+        format: uuid
+      userId:
+        type: string
+        format: uuid
+      user:
+        $ref: ./EntityRef.yaml
+  - $ref: ./SoftDeleted.yaml

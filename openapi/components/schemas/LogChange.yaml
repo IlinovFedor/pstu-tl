@@ -9,6 +9,7 @@ oneOf:
   - $ref: ./GroupLogChange.yaml
   - $ref: ./UserLogChange.yaml
   - $ref: ./YearLogChange.yaml
+  - $ref: ./YearTeacherLogChange.yaml
   - $ref: ./RecordLogChange.yaml
   - $ref: ./FileImportLogChange.yaml
 discriminator:
@@ -23,5 +24,6 @@ discriminator:
     group: ./GroupLogChange.yaml
     user: ./UserLogChange.yaml
     year: ./YearLogChange.yaml
+    yearTeacher: ./YearTeacherLogChange.yaml
     record: ./RecordLogChange.yaml
     fileImport: ./FileImportLogChange.yaml

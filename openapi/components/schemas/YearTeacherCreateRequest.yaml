@@ -1,0 +1,14 @@
+description: |
+  Добавление человека в состав года. Не заданные `job` и `wage` берутся из последней строки человека в других годах (по году начала, затем по времени создания строки; удалённые строки и годы тоже). Строк в других годах нет - `job` обязательна (иначе 400 `jobRequired`), ставка 1. Ставки нет и в последней строке (там диспетчер) - ставка 1. `wage` у `dispatcher` - 400
+type: object
+required:
+  - userId
+properties:
+  userId:
+    description: Пользователь. Которого нет - 404 `unknownUser`; удалённый допустим
+    type: string
+    format: uuid
+  job:
+    $ref: ./Job.yaml
+  wage:
+    $ref: ./TeacherWage.yaml

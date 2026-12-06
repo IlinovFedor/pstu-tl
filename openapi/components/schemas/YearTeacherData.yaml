@@ -1,0 +1,15 @@
+description: Состояние строки состава года (YearTeacherData). Год и пользователь строки не меняются. Удалённая строка - человек удалён из состава года, его назначения в записях остаются (issue `deletedYearTeacher`)
+allOf:
+  - $ref: ./YearTeacherRequest.yaml
+  - type: object
+    required:
+      - yearId
+      - userId
+    properties:
+      yearId:
+        type: string
+        format: uuid
+      userId:
+        type: string
+        format: uuid
+  - $ref: ./SoftDeleted.yaml

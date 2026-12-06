@@ -1,7 +1,7 @@
 // Годы (мутации и история), автозаполнение, автоудаление и сравнение.
 import { http } from 'msw';
 import type { LogChange, S } from '@/api/types';
-import { addLogSet, change, clone, db, find, historyOf, nowIso, recordData, recordName, recordResponse, ref, type DbRecord } from '../db';
+import { addLogSet, change, clone, db, find, historyOf, isTeacherIn, nowIso, recordData, recordName, recordResponse, ref, type DbRecord } from '../db';
 import { KIND, newId, seedId, SEED } from '../ids';
 import { API, apiError, json, latency, noContent, notFound } from '../http';
 
@@ -89,9 +89,12 @@ export const handlers = [
     const source = q.get('sourceYearId') ?? '';
     if (!find(db.years, yearId) || !find(db.years, source)) return notFound('unknownYear');
     const only = q.getAll('teacherIds');
+    // часы получают только преподаватели состава этого года; без teacherIds — все они
+    if (only.some((id) => !isTeacherIn(yearId, id))) return notFound('teacherNotFound');
+    const allowed = (id: string) => (only.length ? only.includes(id) : isTeacherIn(yearId, id));
     const from = new Map(alive(source).map((r) => [matchKey(r), r]));
     return apply('autofill', yearId, (r) => {
-      const moved = from.get(matchKey(r))?.teachers.filter((t) => !only.length || only.includes(t.teacherId));
+      const moved = from.get(matchKey(r))?.teachers.filter((t) => allowed(t.teacherId));
       if (!moved?.length) return null;
       const ids = new Set(moved.map((t) => t.teacherId));
       return [...r.teachers.filter((t) => !ids.has(t.teacherId)), ...clone(moved)];

@@ -27,7 +27,7 @@ get:
   responses:
     '200':
       description: |
-        Записи дисциплины в году с распределением. Отдаются живые записи и удалённые записи с непустым распределением (у них `deletedAt` и issue `deletedRecordWithDistribution`); удалённые без распределения отдаются только с `showDeleted`. Назначения удалённых преподавателей тоже отдаются (issue `deletedTeacher`)
+        Записи дисциплины в году с распределением. Отдаются живые записи и удалённые записи с непустым распределением (у них `deletedAt` и issue `deletedRecordWithDistribution`); удалённые без распределения отдаются только с `showDeleted`. Назначения удалённых пользователей и удалённых из состава года тоже отдаются (issues `deletedTeacher`, `deletedYearTeacher`)
       content:
         application/json:
           schema:

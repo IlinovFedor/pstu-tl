@@ -15,14 +15,14 @@ import (
 // maxImportFileSize наибольший размер загружаемой шахматки
 const maxImportFileSize = 20 << 20
 
-// cellErrorCodes коды ошибок ячеек (ImportCellError.code): ошибки разбора chess и ошибка импорта
+// cellErrorCodes коды ошибок ячеек (ImportCellError.code): ошибки разбора chess
 var cellErrorCodes = []struct {
 	err  error
 	code api.ImportCellErrorCode
 }{
 	{chess.ErrMissingColumn, api.ImportCellErrorCodeMissingColumn},
-	{chess.ErrUnknownDepartment, api.ImportCellErrorCodeUnknownDepartment},
 	{chess.ErrUnexpectedJob, api.ImportCellErrorCodeUnexpectedJob},
+	{chess.ErrConflictingJob, api.ImportCellErrorCodeConflictingJob},
 	{chess.ErrUnknownTeacher, api.ImportCellErrorCodeUnknownTeacher},
 	{chess.ErrEmptyDiscipline, api.ImportCellErrorCodeEmptyDiscipline},
 	{chess.ErrUnparsableGroupCell, api.ImportCellErrorCodeUnparsableGroupCell},
@@ -35,7 +35,6 @@ var cellErrorCodes = []struct {
 	{chess.ErrUnknownClassroom, api.ImportCellErrorCodeUnknownClassroom},
 	{chess.ErrIncompleteClassroom, api.ImportCellErrorCodeIncompleteClassroom},
 	{chess.ErrDuplicateTeacherColumn, api.ImportCellErrorCodeDuplicateTeacherColumn},
-	{models.ErrTeacherNotFound, api.ImportCellErrorCodeTeacherNotFound},
 }
 
 func importCellError(c chess.CellError) (api.ImportCellError, error) {

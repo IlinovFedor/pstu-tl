@@ -1,12 +1,14 @@
 // Хранилище мока в памяти и производные поля по формулам из описаний схемы.
 // Мок нужен для глаз: правдоподобно, но не эталон бизнес-логики.
-import type { LogChange, LogEntry, LogSet, LogSetKind, RecordResponse, S, UserResponse } from '@/api/types';
+import type { Job, LogChange, LogEntry, LogSet, LogSetKind, RecordResponse, S, UserResponse, YearTeacher } from '@/api/types';
 import { groupTypeShort, studyFormOf } from '@/lib/labels';
 import { newId } from './ids';
 import { seed } from './seed';
 
 export type Named = { id: string; name: string; deletedAt: string | null };
 export type DbUser = UserResponse & { password: string | null };
+/** Строка состава года */
+export type DbYearTeacher = S<'YearTeacherData'> & { id: string };
 export type DbRecord = S<'RecordData'> & { id: string; yearId: string };
 export type DbGroup = S<'GroupData'> & { id: string };
 export type DbClassroom = S<'ClassroomData'> & { id: string };
@@ -23,6 +25,8 @@ export type Db = {
   classrooms: DbClassroom[];
   groups: DbGroup[];
   years: S<'YearResponse'>[];
+  /** Составы всех годов */
+  yearTeachers: DbYearTeacher[];
   records: DbRecord[];
   /** Операции от старых к новым */
   logSets: LogSet[];
@@ -69,8 +73,8 @@ export function studyFormOfGroup(groupId: string): S<'StudyForm'> {
 
 // ---------- пользователи ----------
 
-const teacherRoles = ['assistant', 'seniorLecturer', 'associateProfessor', 'professor', 'departmentHead', 'dean'];
-export const isTeacher = (u: { role: string }) => teacherRoles.includes(u.role);
+/** Служебные пользователи (admin, system): их нет в списке пользователей и в составах годов */
+export const isService = (u: { role: S<'UserRole'> }) => u.role !== 'user';
 
 export function userResponse(u: DbUser): UserResponse {
   const { password: _password, ...rest } = u;
@@ -80,6 +84,32 @@ export function userResponse(u: DbUser): UserResponse {
 export function userRef(id: string): S<'EntityRef'> {
   const u = find(db.users, id);
   return { id, name: u?.name ?? '?', deletedAt: u?.deletedAt ?? null };
+}
+
+// ---------- состав года ----------
+
+export function staffRow(yearId: string, userId: string): DbYearTeacher | undefined {
+  return db.yearTeachers.find((t) => t.yearId === yearId && t.userId === userId);
+}
+
+/** Преподаватель состава года (строка есть, удалённая тоже, и не диспетчер): только ему назначаются часы */
+export function isTeacherIn(yearId: string, userId: string): boolean {
+  const row = staffRow(yearId, userId);
+  return !!row && row.job !== 'dispatcher';
+}
+
+/** Есть часы в записях года, включая удалённые записи */
+export function hasHoursIn(yearId: string, userId: string): boolean {
+  return db.records.some((r) => r.yearId === yearId && r.teachers.some((t) => t.teacherId === userId));
+}
+
+export function yearTeacherData(row: DbYearTeacher): S<'YearTeacherData'> {
+  const { id: _id, ...data } = row;
+  return clone(data);
+}
+
+export function yearTeacherResponse(row: DbYearTeacher): YearTeacher {
+  return { ...clone(row), user: userRef(row.userId) };
 }
 
 // ---------- записи ----------
@@ -108,6 +138,7 @@ export function recordResponse(r: DbRecord): RecordResponse {
     if (r.groups.some((id) => find(db.groups, id)?.deletedAt)) issues.push('deletedGroup');
     if (cl?.deletedAt) issues.push('deletedClassroom');
     if (r.teachers.some((t) => find(db.users, t.teacherId)?.deletedAt)) issues.push('deletedTeacher');
+    if (r.teachers.some((t) => staffRow(r.yearId, t.teacherId)?.deletedAt)) issues.push('deletedYearTeacher');
   }
   return {
     id: r.id,
@@ -164,17 +195,17 @@ function emptyCalc(): S<'Calculations'> {
 }
 
 /** Ставочная группа по должности: 1 — ассистенты и ст. преп., 2 — доценты, 3 — профессора, зав. каф. и деканы */
-export function tierOf(role: S<'UserRole'>): 1 | 2 | 3 | null {
-  if (role === 'assistant' || role === 'seniorLecturer') return 1;
-  if (role === 'associateProfessor') return 2;
-  if (role === 'professor' || role === 'departmentHead' || role === 'dean') return 3;
+export function tierOf(job: Job): 1 | 2 | 3 | null {
+  if (job === 'assistant' || job === 'seniorLecturer') return 1;
+  if (job === 'associateProfessor') return 2;
+  if (job === 'professor' || job === 'departmentHead' || job === 'dean') return 3;
   return null;
 }
 
-/** Калькуляция преподавателя в году по формулам из описания Calculations */
+/** Калькуляция преподавателя в году по формулам из описания Calculations: должность и ставка — из состава года */
 export function calculations(yearId: string, teacherId: string): S<'Calculations'> {
   const year = find(db.years, yearId)!;
-  const user = find(db.users, teacherId);
+  const row = staffRow(yearId, teacherId);
   const c = emptyCalc();
   for (const r of db.records) {
     if (r.yearId !== yearId || r.deletedAt) continue;
@@ -204,10 +235,10 @@ export function calculations(yearId: string, teacherId: string): S<'Calculations
   const norm = year.wageNormalHours;
   c.calculatedWage = round2(main / norm);
   c.extraWage = round2(extra / norm);
-  const tier = user ? tierOf(user.role) : null;
+  const tier = row ? tierOf(row.job) : null;
   const rate = tier === 1 ? year.extHourlyWageTier1 : tier === 2 ? year.extHourlyWageTier2 : year.extHourlyWageTier3;
   c.partTimeCostYearly = (c.partTimeHoursTerm1 + c.partTimeHoursTerm2) * rate;
-  c.wageDiffHours = main - norm * (user?.wage ?? 0);
+  c.wageDiffHours = Math.round(main - norm * (row?.wage ?? 0));
   return c;
 }
 

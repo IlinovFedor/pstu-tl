@@ -1,0 +1,15 @@
+description: Изменение строки состава года в одной операции. `entityType = yearTeacher`, `entity.id` - id строки, `entity.name` - имя пользователя
+allOf:
+  - $ref: ./LogChangeBase.yaml
+  - type: object
+    required:
+      - prev
+      - new
+    properties:
+      prev:
+        description: Состояние до операции; `null`, если строка создана в ней
+        oneOf:
+          - $ref: ./YearTeacherData.yaml
+          - type: 'null'
+      new:
+        $ref: ./YearTeacherData.yaml

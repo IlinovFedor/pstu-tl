@@ -1,7 +1,7 @@
 // Тело экрана преподавателя: калькуляция, быстрые выборы и массовые действия, таблица записей, панель записи.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { S, RecordResponse, UserResponse } from '@/api/types';
+import type { S, RecordResponse, YearTeacher } from '@/api/types';
 import { BatchActions } from '@/features/records/BatchActions';
 import { RecordPanel, type RecordPanelHandle } from '@/features/records/RecordPanel';
 import { RecordPlanForm, type PlanFormState } from '@/features/records/RecordPlanForm';
@@ -23,7 +23,7 @@ export function TeacherRecords({
   toolbarSlot,
 }: {
   yearId: string;
-  data: { teacher: UserResponse; calculations: S<'Calculations'>; records: RecordResponse[] };
+  data: { teacher: YearTeacher; calculations: S<'Calculations'>; records: RecordResponse[] };
   tolerance: number | undefined;
   recordId: string | undefined;
   onRecordChange: (id: string | undefined) => void;
@@ -61,7 +61,7 @@ export function TeacherRecords({
           label="Калькуляция"
           groups={[{ id: 'one', rows: [{ ...data.teacher, ...data.calculations }] }]}
           tolerance={tolerance}
-          renderName={(r) => r.name}
+          renderName={(r) => r.user.name}
         />
       </div>
       {/* поиск и быстрые выборы уезжают в шапку экрана: так при открытой панели видно 10 строк */}

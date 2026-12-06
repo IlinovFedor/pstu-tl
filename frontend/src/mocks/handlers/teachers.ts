@@ -5,13 +5,13 @@ import {
   calculations,
   db,
   find,
-  isTeacher,
   recordResponse,
+  staffRow,
   studyFormOfGroup,
   sumCalculations,
   tierOf,
-  userResponse,
   visibleRecords,
+  yearTeacherResponse,
 } from '../db';
 import { API, json, latency, notFound } from '../http';
 
@@ -38,10 +38,16 @@ export const handlers = [
     const withHours = new Set(
       db.records.filter((r) => r.yearId === yearId && !r.deletedAt).flatMap((r) => r.teachers.map((t) => t.teacherId)),
     );
-    const rows = db.users
-      .filter((u) => isTeacher(u) && (!u.deletedAt || withHours.has(u.id)))
-      .map((u) => ({ ...userResponse(u), ...calculations(yearId, u.id) }));
-    const tier = (n: 1 | 2 | 3) => sumCalculations(rows.filter((r) => tierOf(r.role) === n));
+    // преподаватели состава года: живые строка и пользователь, или есть часы в живых записях года
+    const rows = db.yearTeachers
+      .filter(
+        (t) =>
+          t.yearId === yearId &&
+          t.job !== 'dispatcher' &&
+          ((!t.deletedAt && !find(db.users, t.userId)?.deletedAt) || withHours.has(t.userId)),
+      )
+      .map((t) => ({ ...yearTeacherResponse(t), ...calculations(yearId, t.userId) }));
+    const tier = (n: 1 | 2 | 3) => sumCalculations(rows.filter((r) => tierOf(r.job) === n));
     return json({
       summaryTier1: tier(1),
       summaryTier2: tier(2),
@@ -55,10 +61,10 @@ export const handlers = [
   http.get(`${API}/years/:yearId/teachers/:teacherId`, async ({ params }) => {
     await latency();
     const yearId = params.yearId as string;
-    const u = find(db.users, params.teacherId as string);
     if (!find(db.years, yearId)) return notFound('unknownYear');
-    if (!u || !isTeacher(u)) return notFound('teacherNotFound');
-    const records = visibleRecords(yearId, (r) => r.teachers.some((t) => t.teacherId === u.id)).map(recordResponse);
-    return json({ teacher: userResponse(u), calculations: calculations(yearId, u.id), records });
+    const row = staffRow(yearId, params.teacherId as string);
+    if (!row || row.job === 'dispatcher') return notFound('teacherNotFound');
+    const records = visibleRecords(yearId, (r) => r.teachers.some((t) => t.teacherId === row.userId)).map(recordResponse);
+    return json({ teacher: yearTeacherResponse(row), calculations: calculations(yearId, row.userId), records });
   }),
 ];

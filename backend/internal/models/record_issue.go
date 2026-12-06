@@ -17,13 +17,15 @@ const (
 	RecordIssueDeletedGroup
 	// RecordIssueDeletedClassroom аудитория записи удалена из справочника
 	RecordIssueDeletedClassroom
-	// RecordIssueDeletedTeacher часть часов назначена удалённому преподавателю
+	// RecordIssueDeletedTeacher часть часов назначена удалённому пользователю
 	RecordIssueDeletedTeacher
+	// RecordIssueDeletedYearTeacher часть часов назначена человеку, удалённому из состава года
+	RecordIssueDeletedYearTeacher
 	// RecordIssueDeletedRecordWithDistribution запись удалена, а назначения у неё есть
 	RecordIssueDeletedRecordWithDistribution
 )
 
-// DeletedIDs id удалённых сущностей справочников. Id - UUID, так что одного множества хватает на все справочники
+// DeletedIDs множество id удалённых сущностей. Id - UUID, так что одного множества хватает на сущности разных доменов
 type DeletedIDs map[uuid.UUID]bool
 
 // IsComplete запись распределена полностью: распределённые часы равны часам записи
@@ -31,10 +33,12 @@ func (r RecordData) IsComplete() bool {
 	return r.DistributedHours() == r.hours
 }
 
-// Issues мягкие ошибки записи в порядке RecordIssue; deleted - удалённые сущности справочников.
+// Issues мягкие ошибки записи в порядке RecordIssue. deletedEntities - удалённые дисциплины, группы, аудитории
+// и пользователи (RecordIssueDeleted{Discipline,Group,Classroom,Teacher}); deletedYearTeachers - пользователи,
+// чья строка состава года записи удалена (RecordIssueDeletedYearTeacher).
 // Ссылки на удалённое проверяются только у живой записи и в любом году: так видно, что изменилось
 // в справочниках. Недораспределение ошибкой не считается: его показывает IsComplete
-func (r RecordData) Issues(deleted DeletedIDs) []RecordIssue {
+func (r RecordData) Issues(deletedEntities, deletedYearTeachers DeletedIDs) []RecordIssue {
 	var issues []RecordIssue
 	if r.DistributedHours() > r.hours {
 		issues = append(issues, RecordIssueOverDistributed)
@@ -45,17 +49,20 @@ func (r RecordData) Issues(deleted DeletedIDs) []RecordIssue {
 		}
 		return issues
 	}
-	if deleted[r.disciplineID] {
+	if deletedEntities[r.disciplineID] {
 		issues = append(issues, RecordIssueDeletedDiscipline)
 	}
-	if slices.ContainsFunc(r.groups, func(id uuid.UUID) bool { return deleted[id] }) {
+	if slices.ContainsFunc(r.groups, func(id uuid.UUID) bool { return deletedEntities[id] }) {
 		issues = append(issues, RecordIssueDeletedGroup)
 	}
-	if r.classroomID != nil && deleted[*r.classroomID] {
+	if r.classroomID != nil && deletedEntities[*r.classroomID] {
 		issues = append(issues, RecordIssueDeletedClassroom)
 	}
-	if slices.ContainsFunc(r.teachers, func(t TeacherHours) bool { return deleted[t.teacherID] }) {
+	if slices.ContainsFunc(r.teachers, func(t TeacherHours) bool { return deletedEntities[t.teacherID] }) {
 		issues = append(issues, RecordIssueDeletedTeacher)
+	}
+	if slices.ContainsFunc(r.teachers, func(t TeacherHours) bool { return deletedYearTeachers[t.teacherID] }) {
+		issues = append(issues, RecordIssueDeletedYearTeacher)
 	}
 	return issues
 }

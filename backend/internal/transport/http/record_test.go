@@ -109,7 +109,6 @@ func newRecordEnv(t *testing.T, c *client) recordEnv {
 	e.discipline = createRef(t, c, "/disciplines", "Математика")
 	faculty := createRef(t, c, "/faculties", "ЭТФ")
 	asu := createRef(t, c, "/specializations", "АСУ")
-	department := createRef(t, c, "/departments", "ИТАС")
 	e.group1 = createWith(t, c, "/groups", map[string]any{
 		"facultyId": faculty, "specializationId": asu, "yearOfEnrollment": 2021, "sequenceNumber": 1, "groupType": "bachelor",
 	})
@@ -119,10 +118,31 @@ func newRecordEnv(t *testing.T, c *client) recordEnv {
 	e.group1Name, e.group2Name = "ЭТФ АСУ-21-1б", "ЭТФ АСУ-23-2б"
 	building := createRef(t, c, "/buildings", "гл.")
 	e.classroom = createWith(t, c, "/classrooms", map[string]any{"name": "101", "buildingId": building})
-	e.teacher1 = createWith(t, c, "/users", map[string]any{"name": "Архипов А. В.", "role": "professor", "departmentId": department, "wage": 1})
-	e.teacher2 = createWith(t, c, "/users", map[string]any{"name": "Борисов Б. Б.", "role": "assistant", "departmentId": department, "wage": 0.5})
-	e.dispatcher = createWith(t, c, "/users", map[string]any{"name": "Петрова П. П.", "role": "dispatcher", "departmentId": department, "wage": nil})
+	e.teacher1 = createUser(t, c, "Архипов А. В.")
+	e.teacher2 = createUser(t, c, "Борисов Б. Б.")
+	e.dispatcher = createUser(t, c, "Петрова П. П.")
+	addStaff(t, c, e.year, e.teacher1, "professor", 1)
+	addStaff(t, c, e.year, e.teacher2, "assistant", 0.5)
+	addStaff(t, c, e.year, e.dispatcher, "dispatcher", nil)
 	return e
+}
+
+// createUser создаёт пользователя name и возвращает его id
+func createUser(t *testing.T, c *client, name string) string {
+	t.Helper()
+	return createWith(t, c, "/users", map[string]any{"name": name})
+}
+
+// addStaff добавляет пользователя в состав года с должностью job и ставкой wage (nil - без ставки)
+func addStaff(t *testing.T, c *client, yearID, userID, job string, wage any) yearTeacher {
+	t.Helper()
+	body := map[string]any{"userId": userID, "job": job}
+	if wage != nil {
+		body["wage"] = wage
+	}
+	var res yearTeacher
+	c.do(http.MethodPost, "/years/"+yearID+"/users", body).expect(t, http.StatusCreated, &res)
+	return res
 }
 
 // createWith создаёт сущность и возвращает её id
@@ -321,6 +341,8 @@ func TestRecords(t *testing.T) {
 
 	// ошибки запроса
 	const unknownID = "01900000-0000-7000-8000-000000000000"
+	outsider := createUser(t, c, "Сидоров С. С.")
+	addStaff(t, c, e.otherYear, outsider, "assistant", nil)
 	for name, tc := range map[string]struct {
 		mutate func(body map[string]any)
 		status int
@@ -328,6 +350,7 @@ func TestRecords(t *testing.T) {
 	}{
 		"unknown teacher":    {func(b map[string]any) { b["teachers"] = []any{assign(unknownID, 1, false)} }, http.StatusNotFound, "teacherNotFound"},
 		"not a teacher":      {func(b map[string]any) { b["teachers"] = []any{assign(e.dispatcher, 1, false)} }, http.StatusNotFound, "teacherNotFound"},
+		"not in year staff":  {func(b map[string]any) { b["teachers"] = []any{assign(outsider, 1, false)} }, http.StatusNotFound, "teacherNotFound"},
 		"unknown discipline": {func(b map[string]any) { b["disciplineId"] = unknownID }, http.StatusNotFound, "unknownDiscipline"},
 		"unknown group":      {func(b map[string]any) { b["groups"] = []string{e.group1, unknownID} }, http.StatusNotFound, "unknownGroup"},
 		"unknown classroom":  {func(b map[string]any) { b["classroomId"] = unknownID }, http.StatusNotFound, "unknownClassroom"},
@@ -440,13 +463,16 @@ type ref struct {
 func TestRecordDeletedRefs(t *testing.T) {
 	c := newClient(t)
 	e := newRecordEnv(t, c)
-	body := e.request(10, assign(e.teacher1, 10, false))
+	body := e.request(10, assign(e.teacher1, 6, false), assign(e.teacher2, 4, false))
 	body["groups"], body["classroomId"] = []string{e.group1, e.group2}, e.classroom
 	created := createRecord(t, c, e.year, body)
 	if !slices.Equal(created.Issues, []string{}) {
 		t.Fatalf("live refs: %+v", created.Issues)
 	}
-	for _, path := range []string{"/disciplines/" + e.discipline, "/groups/" + e.group1, "/classrooms/" + e.classroom, "/users/" + e.teacher1} {
+	for _, path := range []string{
+		"/disciplines/" + e.discipline, "/groups/" + e.group1, "/classrooms/" + e.classroom, "/users/" + e.teacher1,
+		"/years/" + e.year + "/users/" + e.teacher2,
+	} {
 		c.do(http.MethodDelete, path, nil).expect(t, http.StatusNoContent, nil)
 	}
 
@@ -462,14 +488,16 @@ func TestRecordDeletedRefs(t *testing.T) {
 		Issues []string `json:"issues"`
 	}
 	c.do(http.MethodGet, "/records/"+created.ID, nil).expect(t, http.StatusOK, &got)
-	if !slices.Equal(got.Issues, []string{"deletedDiscipline", "deletedGroup", "deletedClassroom", "deletedTeacher"}) {
+	if !slices.Equal(got.Issues, []string{"deletedDiscipline", "deletedGroup", "deletedClassroom", "deletedTeacher", "deletedYearTeacher"}) {
 		t.Fatalf("issues: %v", got.Issues)
 	}
 	deleted := map[string]bool{}
 	for _, g := range got.Groups {
 		deleted[g.Group.ID] = g.Group.DeletedAt != nil
 	}
+	// ссылка на преподавателя - пользователь: удалённый из состава года пользователь не удалён
 	if got.Discipline.DeletedAt == nil || got.Classroom.DeletedAt == nil || got.Teachers[0].Teacher.DeletedAt == nil ||
+		got.Teachers[1].Teacher.DeletedAt != nil ||
 		!deleted[e.group1] || deleted[e.group2] {
 		t.Fatalf("refs: %+v", got)
 	}

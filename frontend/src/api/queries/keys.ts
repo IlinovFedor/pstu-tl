@@ -21,8 +21,10 @@ export const keys = {
   record: (yearId: string, recordId: string) => ['years', yearId, 'records', recordId] as const,
   recordHistory: (yearId: string, recordId: string) => ['years', yearId, 'records', recordId, 'history'] as const,
   catalog: (kind: CatalogKind, showDeleted = false) => ['catalog', kind, { showDeleted }] as const,
-  users: (params: { teachersOnly?: boolean; hasPassword?: boolean; showDeleted?: boolean } = {}) =>
-    ['users', params] as const,
+  users: (params: { hasPassword?: boolean; showDeleted?: boolean } = {}) => ['users', params] as const,
+  /** Состав года; строки удалённых пользователей приходят всегда, удалённые из состава — с showDeleted */
+  yearStaff: (yearId: string, showDeleted = false) => ['years', yearId, 'staff', { showDeleted }] as const,
+  yearStaffHistory: (yearId: string, userId: string) => ['years', yearId, 'staff', userId, 'history'] as const,
   logSets: (yearId: string | null) => ['log-sets', yearId ?? 'catalog'] as const,
 };
 

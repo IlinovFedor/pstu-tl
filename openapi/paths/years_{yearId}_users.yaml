@@ -1,0 +1,69 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+get:
+  operationId: GetYearUsers
+  summary: Получить состав года
+  description: Строки состава года - преподаватели и диспетчеры года с должностью и ставкой этого года. Строки удалённых пользователей тоже отдаются (с `user.deletedAt`); удалённые из состава года (удалённые строки) - только с `showDeleted`. Новый год состав прошлого не копирует
+  parameters:
+    - $ref: ../components/parameters/ShowDeleted.yaml
+  tags:
+    - Year's staff
+  responses:
+    '200':
+      description: Состав года
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../components/schemas/YearTeacherResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
+post:
+  operationId: CreateYearUser
+  summary: Добавить человека в состав года
+  description: |
+    Создаёт строку состава года, одна операция `create` этого года. Не заданные должность и ставка берутся из последней строки человека в других годах (см. `YearTeacherCreateRequest`).
+
+    Год, которого нет, - 404 `unknownYear`; пользователь, которого нет, - 404 `unknownUser`. Должность не задана, а строк человека в других годах нет, - 400; ставка у `dispatcher` - 400. Строка человека в году уже есть, живая или удалённая, - 409 `alreadyInYear`: удалённую восстанавливают (`POST /years/{yearId}/users/{userId}/restore`)
+  tags:
+    - Year's staff
+  requestBody:
+    description: Пользователь и, если нужно, его должность и ставка в этом году
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/YearTeacherCreateRequest.yaml
+  responses:
+    '201':
+      description: Новая строка состава года
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/YearTeacherResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '409':
+      $ref: ../components/responses/Conflict.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml

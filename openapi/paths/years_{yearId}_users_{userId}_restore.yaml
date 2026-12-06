@@ -1,0 +1,37 @@
+parameters:
+  - name: yearId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  - name: userId
+    in: path
+    required: true
+    description: Id пользователя (не строки состава года)
+    schema:
+      type: string
+      format: uuid
+post:
+  operationId: RestoreYearUser
+  summary: Вернуть человека в состав года
+  description: Снимает `deletedAt` строки с прежними должностью и ставкой, одна операция `restore` этого года. Строка не удалена - 400; строки нет - 404 `unknownYearTeacher`
+  tags:
+    - Year's staff
+  responses:
+    '200':
+      description: Строка состава года восстановлена
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/YearTeacherResponse.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '500':
+      $ref: ../components/responses/InternalServerError.yaml
