@@ -1,11 +1,9 @@
 description: |
-  Код ошибки ячейки шахматки. Значение `x` соответствует ошибке ErrX:
-  - разбора (`chess`): `missingColumn`, `unexpectedJob`, `conflictingJob`, `unknownTeacher`, `emptyDiscipline`, `unparsableGroupCell`, `unexpectedGroupType`, `unexpectedSubgroup`, `unexpectedRecordType`, `unparsableNumber`, `unexpectedRequirement`, `unknownBuilding`, `unknownClassroom`, `incompleteClassroom`, `duplicateTeacherColumn`. Из них про колонки преподавателей:
+  Код ошибки ячейки шахматки, ошибки разбора (`chess`). Значение `x` соответствует ошибке ErrX: `missingColumn`, `unexpectedJob`, `conflictingJob`, `unknownTeacher`, `emptyDiscipline`, `unparsableGroupCell`, `unexpectedGroupType`, `unexpectedSubgroup`, `unexpectedRecordType`, `unparsableNumber`, `unexpectedRequirement`, `unknownBuilding`, `unknownClassroom`, `incompleteClassroom`, `duplicateTeacherColumn`. Из них про колонки преподавателей:
     - `unexpectedJob` - неизвестная приставка должности в заголовке колонки преподавателя (известные: «Асс.», «Доц.», «Ст. пр.», «Проф.», «Зав. каф.», «Декан»);
     - `conflictingJob` - один человек в заголовках колонок (на одном или обоих листах семестров) с разными должностями;
     - `unknownTeacher` - ненулевые часы в колонке преподавателя без имени в заголовке (только при `teacherHours`);
-    - `duplicateTeacherColumn` - две колонки одного человека на одном листе;
-  - импорта: `teacherNotFound` - ErrTeacherNotFound (`models`): имя в заголовке колонки преподавателя принадлежит служебному пользователю (`admin`, `system`), такого человека нельзя внести в состав года
+    - `duplicateTeacherColumn` - две колонки одного человека на одном листе
 type: string
 enum:
   - missingColumn
@@ -23,4 +21,3 @@ enum:
   - unknownClassroom
   - incompleteClassroom
   - duplicateTeacherColumn
-  - teacherNotFound
