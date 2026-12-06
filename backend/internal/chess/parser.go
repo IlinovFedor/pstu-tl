@@ -268,8 +268,8 @@ func teacherKey(name string) string {
 	return strings.ReplaceAll(norm(name), "ё", "е")
 }
 
-// parseTeacher «Доц. Архипов А. В.» - «Архипов А. В.», доцент
-func parseTeacher(value string) (string, models.Job, bool) {
+// ParseTeacher «Доц. Архипов А. В.» - «Архипов А. В.», доцент
+func ParseTeacher(value string) (string, models.Job, bool) {
 	lower := strings.ToLower(value)
 	for _, j := range jobs {
 		if rest, ok := strings.CutPrefix(lower, j.prefix+" "); ok && strings.TrimSpace(rest) != "" {
@@ -370,7 +370,7 @@ func (p *parser) teacherColumns(sheet string, rows [][]string, from int) []teach
 		if strings.HasPrefix(norm(value), vacancyPrefix) {
 			continue
 		}
-		name, job, ok := parseTeacher(value)
+		name, job, ok := ParseTeacher(value)
 		if !ok {
 			p.fail(ErrUnexpectedJob, sheet, 0, c, value)
 			continue
@@ -433,7 +433,7 @@ func (p *parser) parseRow(sheet string, term models.Term, rows [][]string, r int
 		row.Discipline = collapse(v)
 	}
 	v, c := get(headerGroup)
-	groups, err := parseGroups(v)
+	groups, err := ParseGroups(v)
 	if err != nil {
 		p.fail(err, sheet, r, c, v)
 	}
@@ -534,8 +534,8 @@ func parseNumber(v string) (int, error) {
 	return int(math.Round(f)), nil
 }
 
-// parseGroups `ЭТФ   РИС -21-1,2бз` - группы 1 и 2
-func parseGroups(v string) ([]Group, error) {
+// ParseGroups `ЭТФ   РИС -21-1,2бз` - группы 1 и 2
+func ParseGroups(v string) ([]Group, error) {
 	m := regexGroup.FindStringSubmatch(collapse(v))
 	if m == nil {
 		return nil, ErrUnparsableGroupCell
