@@ -1,14 +1,25 @@
-// Экспорт: «Сформировать» и список файлов. У FileExportResponse нет имени — файл называется по времени из id.
+// Вкладка «Экспорт»: «Сформировать» и список файлов. В URL: «Показать удалённые». У FileExportResponse нет имени — файл называется по времени из id.
+import { getRouteApi } from '@tanstack/react-router';
 import { useDownload, useCreateExport, useExportedFiles, useToggleExportedFile, type ExportFileResponse } from '@/api/queries/files';
 import { formatDateTime, timeFromUuidV7 } from '@/lib/format';
 import { Button } from '@/ui/Button';
 import { useConfirm } from '@/ui/ConfirmDialog';
 import { FormError } from '@/ui/DataState';
-import { Panel } from '@/ui/Panel';
 import { useToast } from '@/ui/Toast';
 import { FileTable } from './FileTable';
+import { FilesScreen, ListTitle } from './FilesScreen';
 
-export function ExportSection({ yearId, showDeleted }: { yearId: string; showDeleted: boolean }) {
+const route = getRouteApi('/years/$yearId/export');
+
+export function ExportPage() {
+  const { yearId } = route.useParams();
+  return <ExportScreen key={yearId} yearId={yearId} />;
+}
+
+function ExportScreen({ yearId }: { yearId: string }) {
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
+  const showDeleted = !!search.deleted;
   const files = useExportedFiles(yearId, showDeleted);
   const create = useCreateExport(yearId);
   const toggle = useToggleExportedFile(yearId);
@@ -29,23 +40,23 @@ export function ExportSection({ yearId, showDeleted }: { yearId: string; showDel
   };
 
   return (
-    <Panel
-      aria-label="Экспорт"
+    <FilesScreen
       title="Экспорт"
-      className="w-[300px] shrink-0 border-l border-l-border"
-      bodyClassName="flex min-h-0 flex-1 flex-col"
-    >
-      <div className="flex shrink-0 flex-col gap-2 px-3 pb-3">
-        <div className="flex items-center gap-3">
-          <Button variant="primary" isDisabled={create.isPending} onPress={() => create.mutate()}>
-            Сформировать
-          </Button>
-          {create.isPending && <span className="text-muted">Формируется…</span>}
-        </div>
-        <FormError error={create.error} />
-      </div>
-      <h3 className="shrink-0 border-t border-border px-3 pt-2 pb-1 text-sm font-medium text-muted">Сформированные файлы</h3>
-      <div className="min-h-0 flex-1">
+      showDeleted={showDeleted}
+      onShowDeleted={(v) => void navigate({ search: (s) => ({ ...s, deleted: v || undefined }), replace: true })}
+      form={
+        <>
+          <div className="flex items-center gap-3">
+            <Button variant="primary" isDisabled={create.isPending} onPress={() => create.mutate()}>
+              Сформировать
+            </Button>
+            {create.isPending && <span className="text-muted">Формируется…</span>}
+          </div>
+          <FormError error={create.error} />
+        </>
+      }
+      listHeader={<ListTitle>Сформированные файлы</ListTitle>}
+      list={
         <FileTable
           label="Файлы экспорта"
           isLoading={files.isLoading}
@@ -69,7 +80,7 @@ export function ExportSection({ yearId, showDeleted }: { yearId: string; showDel
             };
           })}
         />
-      </div>
-    </Panel>
+      }
+    />
   );
 }

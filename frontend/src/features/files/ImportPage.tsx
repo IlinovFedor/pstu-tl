@@ -1,8 +1,9 @@
-// Импорт шахматки: форма (файл, загрузка распределения), ошибки ячеек и список загруженных файлов.
+// Вкладка «Импорт»: форма шахматки (файл, загрузка распределения), ошибки ячеек и список загруженных файлов.
+// В URL: «Показать удалённые» и открытая история файла.
 import { useState } from 'react';
 import { DropZone, FileTrigger } from 'react-aria-components';
 import { FileUp } from 'lucide-react';
-import { Link } from '@tanstack/react-router';
+import { getRouteApi, Link } from '@tanstack/react-router';
 import { isApiError } from '@/api/errors';
 import {
   useDownload,
@@ -14,19 +15,20 @@ import {
   type ImportCellError,
   type ImportFileResponse,
 } from '@/api/queries/files';
+import { useYears } from '@/api/queries/common';
 import type { S } from '@/api/types';
 import { cx } from '@/lib/cx';
-import { formatDateTime, timeFromUuidV7 } from '@/lib/format';
+import { formatDateTime, formatYearName, timeFromUuidV7 } from '@/lib/format';
 import { Button } from '@/ui/Button';
 import { useConfirm } from '@/ui/ConfirmDialog';
 import { FormError } from '@/ui/DataState';
 import { Checkbox } from '@/ui/fields';
 import { HistoryDrawer } from '@/ui/HistoryDrawer';
 import { Icon } from '@/ui/Icon';
-import { Panel } from '@/ui/Panel';
 import { useToast } from '@/ui/Toast';
 import { CellErrors } from './CellErrors';
 import { FileTable } from './FileTable';
+import { FilesScreen, ListTitle } from './FilesScreen';
 
 function cellsOf(error: unknown): ImportCellError[] {
   if (!isApiError(error) || error.status !== 400) return [];
@@ -35,19 +37,22 @@ function cellsOf(error: unknown): ImportCellError[] {
 
 const contentText = (f: ImportFileResponse) => (f.teacherHours ? 'план и распределение' : 'только план');
 
-export function ImportSection({
-  yearId,
-  yearLabel,
-  showDeleted,
-  historyId,
-  onHistory,
-}: {
-  yearId: string;
-  yearLabel: string;
-  showDeleted: boolean;
-  historyId: string | null;
-  onHistory: (id: string | null) => void;
-}) {
+const route = getRouteApi('/years/$yearId/import');
+
+export function ImportPage() {
+  const { yearId } = route.useParams();
+  // key: форма и результат загрузки одного года не переносятся в другой
+  return <ImportScreen key={yearId} yearId={yearId} />;
+}
+
+function ImportScreen({ yearId }: { yearId: string }) {
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
+  const showDeleted = !!search.deleted;
+  const historyId = search.history ?? null;
+  const onHistory = (id: string | null) => void navigate({ search: (s) => ({ ...s, history: id ?? undefined }) });
+  const year = useYears(true).data?.find((y) => y.id === yearId);
+  const yearLabel = year ? `год ${formatYearName(year.name)}` : 'текущий год';
   const files = useImportedFiles(yearId, showDeleted);
   // новые сверху
   const list = files.data && [...files.data].sort((a, b) => b.id.localeCompare(a.id));
@@ -114,63 +119,68 @@ export function ImportSection({
   const historyName = files.data?.find((f) => f.id === historyId)?.name;
 
   return (
-    <Panel aria-label="Импорт" title="Импорт шахматки" className="flex-1" bodyClassName="flex min-h-0 flex-1 flex-col">
-      <form
-        className="flex shrink-0 flex-col gap-2 px-3 pb-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <DropZone
-          aria-label="Файл шахматки"
-          getDropOperation={() => 'copy'}
-          onDrop={(e) => {
-            const item = e.items.find((i) => i.kind === 'file');
-            if (item?.kind === 'file') void item.getFile().then(pick);
-          }}
-          className="flex h-12 items-center gap-3 rounded-sm border border-dashed border-border px-2 data-[drop-target]:border-accent data-[drop-target]:bg-selected"
-        >
-          <FileTrigger acceptedFileTypes={['.xlsm', '.xlsx']} onSelect={(l) => l?.[0] && pick(l[0])}>
-            <Button icon={<Icon as={FileUp} />}>Выбрать файл</Button>
-          </FileTrigger>
-          <span className={cx('min-w-0 truncate', !file && 'text-muted')} title={file?.name}>
-            {file ? file.name : 'или перетащите .xlsm сюда'}
-          </span>
-        </DropZone>
+    <FilesScreen
+      title="Импорт шахматки"
+      showDeleted={showDeleted}
+      onShowDeleted={(v) => void navigate({ search: (s) => ({ ...s, deleted: v || undefined }), replace: true })}
+      form={
+        <>
+          <form
+            className="flex shrink-0 flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit();
+            }}
+          >
+            <DropZone
+              aria-label="Файл шахматки"
+              getDropOperation={() => 'copy'}
+              onDrop={(e) => {
+                const item = e.items.find((i) => i.kind === 'file');
+                if (item?.kind === 'file') void item.getFile().then(pick);
+              }}
+              className="flex h-12 items-center gap-3 rounded-sm border border-dashed border-border px-2 data-[drop-target]:border-accent data-[drop-target]:bg-selected"
+            >
+              <FileTrigger acceptedFileTypes={['.xlsm', '.xlsx']} onSelect={(l) => l?.[0] && pick(l[0])}>
+                <Button icon={<Icon as={FileUp} />}>Выбрать файл</Button>
+              </FileTrigger>
+              <span className={cx('min-w-0 truncate', !file && 'text-muted')} title={file?.name}>
+                {file ? file.name : 'или перетащите .xlsm сюда'}
+              </span>
+            </DropZone>
 
-        <Checkbox isSelected={teacherHours} onChange={setTeacherHours}>
-          Загрузить распределение — часы из колонок преподавателей
-        </Checkbox>
+            <Checkbox isSelected={teacherHours} onChange={setTeacherHours}>
+              Загрузить распределение — часы из колонок преподавателей
+            </Checkbox>
 
-        <div className="flex items-center gap-3">
-          <Button type="submit" variant="primary" isDisabled={!file || !!live || upload.isPending}>
-            Загрузить
-          </Button>
-          {upload.isPending && <span className="text-muted">Загрузка…</span>}
-          {upload.isSuccess && (
-            <span role="status" className="min-w-0 truncate">
-              Файл «{upload.data.file.name}» загружен.{' '}
-              <Link to="/years/$yearId/log" params={{ yearId }} className="text-accent hover:text-hover">
-                Журнал
-              </Link>
-            </span>
-          )}
-          {live && !upload.isPending ? (
-            <span className="min-w-0 truncate text-sm text-muted" title={live.name}>
-              Сначала удалите шахматку «{live.name}»
-            </span>
-          ) : (
-            !file && !upload.isSuccess && <span className="text-sm text-muted">Выберите файл шахматки</span>
-          )}
-        </div>
-        <FormError error={upload.error} />
-      </form>
-
-      {cells.length > 0 && <CellErrors cells={cells} />}
-
-      <h3 className="shrink-0 border-t border-border px-3 pt-2 pb-1 text-sm font-medium text-muted">Загруженные файлы</h3>
-      <div className="min-h-0 flex-1">
+            <div className="flex items-center gap-3">
+              <Button type="submit" variant="primary" isDisabled={!file || !!live || upload.isPending}>
+                Загрузить
+              </Button>
+              {upload.isPending && <span className="text-muted">Загрузка…</span>}
+              {upload.isSuccess && (
+                <span role="status" className="min-w-0 truncate">
+                  Файл «{upload.data.file.name}» загружен.{' '}
+                  <Link to="/years/$yearId/log" params={{ yearId }} className="text-accent hover:text-hover">
+                    Журнал
+                  </Link>
+                </span>
+              )}
+              {live && !upload.isPending ? (
+                <span className="min-w-0 truncate text-sm text-muted" title={live.name}>
+                  Сначала удалите шахматку «{live.name}»
+                </span>
+              ) : (
+                !file && !upload.isSuccess && <span className="text-sm text-muted">Выберите файл шахматки</span>
+              )}
+            </div>
+            <FormError error={upload.error} />
+          </form>
+          {cells.length > 0 && <CellErrors cells={cells} />}
+        </>
+      }
+      listHeader={<ListTitle>Загруженные файлы</ListTitle>}
+      list={
         <FileTable
           label="Файлы импорта"
           isLoading={files.isLoading}
@@ -191,8 +201,8 @@ export function ImportSection({
             onHistory: () => onHistory(f.id),
           }))}
         />
-      </div>
-
+      }
+    >
       <HistoryDrawer
         isOpen={!!historyId}
         onClose={() => onHistory(null)}
@@ -202,6 +212,6 @@ export function ImportSection({
         error={history.error}
         onRetry={() => void history.refetch()}
       />
-    </Panel>
+    </FilesScreen>
   );
 }

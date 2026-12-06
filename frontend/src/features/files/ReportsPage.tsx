@@ -1,5 +1,6 @@
-// Отчёты по преподавателям: форма и список файлов DOCX, «Скачать всё zip».
+// Вкладка «Отчёты» по преподавателям: форма и список файлов DOCX, «Скачать всё zip». В URL: «Показать удалённые».
 import { useState } from 'react';
+import { getRouteApi } from '@tanstack/react-router';
 import { Archive } from 'lucide-react';
 import { useCreateReports, useDownload, useReports, useToggleReport, type ReportFileResponse } from '@/api/queries/files';
 import { useYearTeacherItems } from '@/api/queries/staff';
@@ -9,12 +10,23 @@ import { useConfirm } from '@/ui/ConfirmDialog';
 import { FormError } from '@/ui/DataState';
 import { Checkbox } from '@/ui/fields';
 import { Icon } from '@/ui/Icon';
-import { Panel } from '@/ui/Panel';
 import { useToast } from '@/ui/Toast';
 import { FileTable } from './FileTable';
+import { FilesScreen, ListTitle } from './FilesScreen';
 import { SurnamePicker } from './SurnamePicker';
 
-export function ReportsSection({ yearId, showDeleted }: { yearId: string; showDeleted: boolean }) {
+const route = getRouteApi('/years/$yearId/reports');
+
+export function ReportsPage() {
+  const { yearId } = route.useParams();
+  // key: выбор преподавателей одного года не переносится в другой
+  return <ReportsScreen key={yearId} yearId={yearId} />;
+}
+
+function ReportsScreen({ yearId }: { yearId: string }) {
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
+  const showDeleted = !!search.deleted;
   const reports = useReports(yearId, showDeleted);
   const teachers = useYearTeacherItems(yearId);
   const create = useCreateReports(yearId);
@@ -62,64 +74,66 @@ export function ReportsSection({ yearId, showDeleted }: { yearId: string; showDe
   const created = create.data?.files.length;
 
   return (
-    <Panel
-      aria-label="Отчёты"
+    <FilesScreen
       title="Отчёты"
-      className="w-[440px] shrink-0 border-l border-l-border"
-      bodyClassName="flex min-h-0 flex-1 flex-col"
-    >
-      <form
-        className="flex shrink-0 flex-col gap-2 px-3 pb-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <SurnamePicker label="Включить преподавателей" placeholder="Фамилия" teachers={teacherList} value={include} onChange={setInclude} />
-        <SurnamePicker label="Исключить преподавателей" placeholder="Фамилия" teachers={teacherList} value={exclude} onChange={setExclude} />
-        <div className="flex items-center gap-4">
-          <Checkbox isSelected={isProject} onChange={setProject}>
-            Проект отчёта
-          </Checkbox>
-          <Checkbox isSelected={overwrite} onChange={setOverwrite}>
-            Перезаписывать
-          </Checkbox>
-        </div>
-        <div className="flex items-center gap-3">
-          <Button type="submit" variant="primary" isDisabled={create.isPending}>
-            Сформировать
-          </Button>
-          {create.isPending && <span className="text-muted">Формируется…</span>}
-          {created !== undefined && (
-            <span role="status">
-              {created
-                ? `Сформировано: ${created} ${plural(created, 'отчёт', 'отчёта', 'отчётов')}`
-                : 'Новых отчётов нет'}
-            </span>
-          )}
-        </div>
-        <FormError error={create.error} />
-      </form>
-      <div className="flex shrink-0 items-center gap-2 border-t border-border px-3 pt-2 pb-1">
-        <h3 className="mr-auto text-sm font-medium text-muted">
-          Файлы DOCX{latestAt && ` · в архиве отчёты за ${formatDate(latestAt)}`}
-        </h3>
-        <Button
-          compact
-          icon={<Icon as={Archive} />}
-          isDisabled={!latestAt}
-          onPress={() =>
-            latestAt &&
-            download.mutate(
-              { kind: 'zip', date: latestAt.toISOString(), name: `Отчёты ${formatDate(latestAt)}.zip` },
-              { onError: (e) => toast.error(e, 'Архив не скачан') },
-            )
-          }
+      showDeleted={showDeleted}
+      onShowDeleted={(v) => void navigate({ search: (s) => ({ ...s, deleted: v || undefined }), replace: true })}
+      form={
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
         >
-          Скачать всё zip
-        </Button>
-      </div>
-      <div className="min-h-0 flex-1">
+          <div className="grid grid-cols-2 gap-3">
+            <SurnamePicker label="Включить преподавателей" placeholder="Фамилия" teachers={teacherList} value={include} onChange={setInclude} />
+            <SurnamePicker label="Исключить преподавателей" placeholder="Фамилия" teachers={teacherList} value={exclude} onChange={setExclude} />
+          </div>
+          <div className="flex items-center gap-4">
+            <Checkbox isSelected={isProject} onChange={setProject}>
+              Проект отчёта
+            </Checkbox>
+            <Checkbox isSelected={overwrite} onChange={setOverwrite}>
+              Перезаписывать
+            </Checkbox>
+          </div>
+          <div className="flex items-center gap-3">
+            <Button type="submit" variant="primary" isDisabled={create.isPending}>
+              Сформировать
+            </Button>
+            {create.isPending && <span className="text-muted">Формируется…</span>}
+            {created !== undefined && (
+              <span role="status">
+                {created
+                  ? `Сформировано: ${created} ${plural(created, 'отчёт', 'отчёта', 'отчётов')}`
+                  : 'Новых отчётов нет'}
+              </span>
+            )}
+          </div>
+          <FormError error={create.error} />
+        </form>
+      }
+      listHeader={
+        <>
+          <ListTitle>Файлы DOCX{latestAt && ` · в архиве отчёты за ${formatDate(latestAt)}`}</ListTitle>
+          <Button
+            compact
+            icon={<Icon as={Archive} />}
+            isDisabled={!latestAt}
+            onPress={() =>
+              latestAt &&
+              download.mutate(
+                { kind: 'zip', date: latestAt.toISOString(), name: `Отчёты ${formatDate(latestAt)}.zip` },
+                { onError: (e) => toast.error(e, 'Архив не скачан') },
+              )
+            }
+          >
+            Скачать всё zip
+          </Button>
+        </>
+      }
+      list={
         <FileTable
           label="Файлы отчётов"
           isLoading={reports.isLoading}
@@ -142,7 +156,7 @@ export function ReportsSection({ yearId, showDeleted }: { yearId: string; showDe
             };
           })}
         />
-      </div>
-    </Panel>
+      }
+    />
   );
 }
