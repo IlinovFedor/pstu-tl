@@ -167,23 +167,24 @@ func (d *DB) inTx(ctx context.Context, fn func(ctx context.Context, st *txState)
 // Внешних ключей, которые ставит сам сервер (актор и откат LogSet, связки записи с ней самой), здесь нет:
 // их нарушение - внутренняя ошибка
 var fkErrors = map[string]error{
-	"log_set_year_id_fkey":           models.ErrUnknownYear,
-	"record_year_id_fkey":            models.ErrUnknownYear,
-	"file_import_year_id_fkey":       models.ErrUnknownYear,
-	"classroom_building_id_fkey":     models.ErrUnknownBuilding,
-	"group_specialization_id_fkey":   models.ErrUnknownSpecialization,
-	"group_faculty_id_fkey":          models.ErrUnknownFaculty,
-	"group_department_id_fkey":       models.ErrUnknownDepartment,
-	"users_department_id_fkey":       models.ErrUnknownDepartment,
-	"record_discipline_id_fkey":      models.ErrUnknownDiscipline,
-	"record_classroom_id_fkey":       models.ErrUnknownClassroom,
-	"record_group_group_id_fkey":     models.ErrUnknownGroup,
-	"record_teacher_teacher_id_fkey": models.ErrTeacherNotFound,
+	"log_set_year_id_fkey":                models.ErrUnknownYear,
+	"record_year_id_fkey":                 models.ErrUnknownYear,
+	"file_import_year_id_fkey":            models.ErrUnknownYear,
+	"classroom_building_id_fkey":          models.ErrUnknownBuilding,
+	"group_specialization_id_fkey":        models.ErrUnknownSpecialization,
+	"group_faculty_id_fkey":               models.ErrUnknownFaculty,
+	"group_department_id_fkey":            models.ErrUnknownDepartment,
+	"year_teacher_year_id_fkey":           models.ErrUnknownYear,
+	"year_teacher_user_id_fkey":           models.ErrUnknownUser,
+	"record_discipline_id_fkey":           models.ErrUnknownDiscipline,
+	"record_classroom_id_fkey":            models.ErrUnknownClassroom,
+	"record_group_group_id_fkey":          models.ErrUnknownGroup,
+	"record_teacher_year_teacher_id_fkey": models.ErrTeacherNotFound,
 }
 
 // mapErr переводит нарушения ограничений в ошибки домена. Уникальность: login пользователя -
-// ErrDuplicateLogin, вторая живая шахматка года - ErrLiveFileExists, остальные уникальные ключи -
-// ErrDuplicateName. Внешний ключ - ошибка из fkErrors (ссылка на сущность, которой нет; удалённая есть).
+// ErrDuplicateLogin, вторая живая шахматка года - ErrLiveFileExists, вторая строка человека в составе года -
+// ErrAlreadyInYear, остальные уникальные ключи - ErrDuplicateName. Внешний ключ - ошибка из fkErrors (ссылка на сущность, которой нет; удалённая есть).
 // Прочие ошибки возвращаются как есть
 func mapErr(err error) error {
 	var pgErr *pgconn.PgError
@@ -204,6 +205,8 @@ func mapErr(err error) error {
 		return fmt.Errorf("%w: %s", models.ErrDuplicateLogin, pgErr.Detail)
 	case "file_import_live_year":
 		return fmt.Errorf("%w: %s", models.ErrLiveFileExists, pgErr.Detail)
+	case "year_teacher_year_id_user_id_key":
+		return fmt.Errorf("%w: %s", models.ErrAlreadyInYear, pgErr.Detail)
 	}
 	return fmt.Errorf("%w: %s: %s", models.ErrDuplicateName, pgErr.TableName, pgErr.Detail)
 }

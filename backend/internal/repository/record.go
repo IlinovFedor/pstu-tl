@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"uuid"
@@ -15,7 +16,8 @@ import (
 var _ usecases.RecordsRepository = (*RecordsRepository)(nil)
 
 // RecordsRepository записи (строки шахматки) со связками record_group и record_teacher. Связки - часть
-// записи: их лог пишется в домен record снимком всей записи
+// записи: их лог пишется в домен record снимком всей записи. Преподаватель назначения в модели - id
+// пользователя, в record_teacher - строка состава года записи: запись находит её по (год записи, пользователь)
 type RecordsRepository struct {
 	logStore[models.RecordData]
 	db *DB
@@ -28,18 +30,21 @@ func NewRecordsRepository(db *DB) *RecordsRepository {
 	}
 }
 
+// recordTeacher назначение с id пользователя (teacher_id): строка GetRecordTeachers и элемент teachers снимка
+type recordTeacher = sqlcgen.GetRecordTeachersRow
+
 // recordSnapshot снимок записи в логе: строка record и массивы связок (snapshot_record)
 type recordSnapshot struct {
 	sqlcgen.Record
-	Groups   []sqlcgen.RecordGroup   `json:"groups"`
-	Teachers []sqlcgen.RecordTeacher `json:"teachers"`
+	Groups   []sqlcgen.RecordGroup `json:"groups"`
+	Teachers []recordTeacher       `json:"teachers"`
 }
 
 func recordSnapshotData(s recordSnapshot) (models.RecordData, error) {
 	return recordData(s.Record, s.Groups, s.Teachers)
 }
 
-func recordData(r sqlcgen.Record, groups []sqlcgen.RecordGroup, teachers []sqlcgen.RecordTeacher) (models.RecordData, error) {
+func recordData(r sqlcgen.Record, groups []sqlcgen.RecordGroup, teachers []recordTeacher) (models.RecordData, error) {
 	term, err := terms.goValue(r.Term)
 	if err != nil {
 		return models.RecordData{}, err
@@ -121,21 +126,10 @@ func recordRow(id, yearID uuid.UUID, d models.RecordData) (sqlcgen.Record, error
 	}, nil
 }
 
-// recordLinks строки связок записей
+// recordLinks строки связок записей при чтении
 type recordLinks struct {
 	groups   []sqlcgen.RecordGroup
-	teachers []sqlcgen.RecordTeacher
-}
-
-func (l *recordLinks) add(id uuid.UUID, d models.RecordData) {
-	for _, g := range d.Groups() {
-		l.groups = append(l.groups, sqlcgen.RecordGroup{RecordID: id, GroupID: g})
-	}
-	for _, t := range d.Teachers() {
-		l.teachers = append(l.teachers, sqlcgen.RecordTeacher{
-			RecordID: id, TeacherID: t.TeacherID(), IsExtra: t.IsExtra(), Hours: int32(t.Hours()),
-		})
-	}
+	teachers []recordTeacher
 }
 
 // loadLinks связки записей ids, сгруппированные по записи
@@ -245,27 +239,77 @@ type recordWrite struct {
 	records, groups, teachers []byte
 }
 
-func newRecordWrite(ids []uuid.UUID, yearOf func(uuid.UUID) uuid.UUID, dataOf func(uuid.UUID) models.RecordData) (recordWrite, error) {
+// yearTeacherKey строка состава года по году и пользователю
+type yearTeacherKey struct {
+	yearID, userID uuid.UUID
+}
+
+// yearTeacherIDs строки состава (удалённые тоже) для назначений записей ids: id записи - её год.
+// Человека нет в составе года записи - models.ErrTeacherNotFound
+func (r *RecordsRepository) yearTeacherIDs(ctx context.Context, ids []uuid.UUID, yearOf map[uuid.UUID]uuid.UUID,
+	dataOf func(uuid.UUID) models.RecordData,
+) (map[yearTeacherKey]uuid.UUID, error) {
+	var params sqlcgen.GetYearTeacherIDsParams
+	for _, id := range ids {
+		for _, t := range dataOf(id).Teachers() {
+			params.YearIds = append(params.YearIds, yearOf[id])
+			params.UserIds = append(params.UserIds, t.TeacherID())
+		}
+	}
+	res := map[yearTeacherKey]uuid.UUID{}
+	if len(params.UserIds) == 0 {
+		return res, nil
+	}
+	rows, err := r.db.q(ctx).GetYearTeacherIDs(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		res[yearTeacherKey{row.YearID, row.UserID}] = row.ID
+	}
+	for i, userID := range params.UserIds {
+		if _, ok := res[yearTeacherKey{params.YearIds[i], userID}]; !ok {
+			return nil, fmt.Errorf("%w: user %v is not in the staff of year %v", models.ErrTeacherNotFound, userID, params.YearIds[i])
+		}
+	}
+	return res, nil
+}
+
+func (r *RecordsRepository) newRecordWrite(ctx context.Context, ids []uuid.UUID, yearOf map[uuid.UUID]uuid.UUID,
+	dataOf func(uuid.UUID) models.RecordData,
+) (recordWrite, error) {
+	yearTeachers, err := r.yearTeacherIDs(ctx, ids, yearOf, dataOf)
+	if err != nil {
+		return recordWrite{}, err
+	}
 	rows := make([]sqlcgen.Record, 0, len(ids))
-	links := recordLinks{groups: []sqlcgen.RecordGroup{}, teachers: []sqlcgen.RecordTeacher{}}
+	groups := []sqlcgen.RecordGroup{}
+	teachers := []sqlcgen.RecordTeacher{}
 	for _, id := range ids {
 		d := dataOf(id)
-		row, err := recordRow(id, yearOf(id), d)
+		row, err := recordRow(id, yearOf[id], d)
 		if err != nil {
 			return recordWrite{}, err
 		}
 		rows = append(rows, row)
-		links.add(id, d)
+		for _, g := range d.Groups() {
+			groups = append(groups, sqlcgen.RecordGroup{RecordID: id, GroupID: g})
+		}
+		for _, t := range d.Teachers() {
+			teachers = append(teachers, sqlcgen.RecordTeacher{
+				RecordID: id, YearTeacherID: yearTeachers[yearTeacherKey{yearOf[id], t.TeacherID()}],
+				IsExtra: t.IsExtra(), Hours: int32(t.Hours()),
+			})
+		}
 	}
 	var w recordWrite
-	var err error
 	if w.records, err = json.Marshal(rows); err != nil {
 		return recordWrite{}, err
 	}
-	if w.groups, err = json.Marshal(links.groups); err != nil {
+	if w.groups, err = json.Marshal(groups); err != nil {
 		return recordWrite{}, err
 	}
-	if w.teachers, err = json.Marshal(links.teachers); err != nil {
+	if w.teachers, err = json.Marshal(teachers); err != nil {
 		return recordWrite{}, err
 	}
 	return w, nil
@@ -277,14 +321,14 @@ func (r *RecordsRepository) InsertRecords(ctx context.Context, records []*models
 		return nil
 	}
 	byID := make(map[uuid.UUID]*models.Record, len(records))
+	yearOf := make(map[uuid.UUID]uuid.UUID, len(records))
 	ids := make([]uuid.UUID, 0, len(records))
 	for _, rec := range records {
 		byID[rec.ID()] = rec
+		yearOf[rec.ID()] = rec.YearID()
 		ids = append(ids, rec.ID())
 	}
-	w, err := newRecordWrite(ids,
-		func(id uuid.UUID) uuid.UUID { return byID[id].YearID() },
-		func(id uuid.UUID) models.RecordData { return byID[id].Data() })
+	w, err := r.newRecordWrite(ctx, ids, yearOf, func(id uuid.UUID) models.RecordData { return byID[id].Data() })
 	if err != nil {
 		return err
 	}
@@ -294,16 +338,27 @@ func (r *RecordsRepository) InsertRecords(ctx context.Context, records []*models
 }
 
 // SetStates заменяет состояние записей вместе со связками одним statement'ом. Связки меняются только там,
-// где есть разница с БД
+// где есть разница с БД. Записи нет - models.ErrUnknownRecord: без неё не найти год назначений
 func (r *RecordsRepository) SetStates(ctx context.Context, states map[uuid.UUID]models.RecordData) error {
 	if len(states) == 0 {
 		return nil
 	}
 	ids := slices.SortedFunc(maps.Keys(states), uuid.UUID.Compare)
-	// year_id не меняется (нет права на колонку), в строку идёт любой
-	w, err := newRecordWrite(ids,
-		func(uuid.UUID) uuid.UUID { return uuid.Nil() },
-		func(id uuid.UUID) models.RecordData { return states[id] })
+	years, err := r.db.q(ctx).GetRecordYears(ctx, ids)
+	if err != nil {
+		return err
+	}
+	yearOf := make(map[uuid.UUID]uuid.UUID, len(years))
+	for _, y := range years {
+		yearOf[y.ID] = y.YearID
+	}
+	for _, id := range ids {
+		if _, ok := yearOf[id]; !ok {
+			return fmt.Errorf("%w: %v", models.ErrUnknownRecord, id)
+		}
+	}
+	// year_id не меняется (нет права на колонку): в строку идёт год из БД
+	w, err := r.newRecordWrite(ctx, ids, yearOf, func(id uuid.UUID) models.RecordData { return states[id] })
 	if err != nil {
 		return err
 	}
@@ -312,9 +367,9 @@ func (r *RecordsRepository) SetStates(ctx context.Context, states map[uuid.UUID]
 	}))
 }
 
-func (r *RecordsRepository) GetUsersWithHours(ctx context.Context, userIDs []uuid.UUID) ([]uuid.UUID, error) {
+func (r *RecordsRepository) GetUsersWithHours(ctx context.Context, yearID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {
 	if len(userIDs) == 0 {
 		return nil, nil
 	}
-	return r.db.q(ctx).GetUsersWithHours(ctx, userIDs)
+	return r.db.q(ctx).GetUsersWithHours(ctx, sqlcgen.GetUsersWithHoursParams{YearID: yearID, UserIds: userIDs})
 }

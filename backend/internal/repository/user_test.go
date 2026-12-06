@@ -15,33 +15,13 @@ import (
 	"github.com/IlinovFedor/pstu-tl/internal/usecases"
 )
 
-// seedDepartment кафедра сырым SQL: репозитория кафедр здесь нет
-func seedDepartment(t *testing.T, db *repository.DB, name string) uuid.UUID {
-	t.Helper()
-	id := uuid.NewV7()
-	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
-		return repository.ExecForTest(ctx, db, "INSERT INTO department (id, name) VALUES ($1, $2)", id, name)
-	})
-	return id
-}
-
-func newTeacher(login, name string, dep uuid.UUID, deletedAt *time.Time) *models.User {
-	return models.NewUser(uuid.NewV7(),
-		models.NewUserData(login, name, models.UserRoleAssistant, &dep, ptr(models.WageFull), deletedAt), "")
-}
-
-func newDispatcher(login, name string, dep uuid.UUID) *models.User {
-	return models.NewUser(uuid.NewV7(), models.NewUserData(login, name, models.UserRoleDispatcher, &dep, nil, nil), "")
+func newUser(login, name string, deletedAt *time.Time) *models.User {
+	return models.NewUser(uuid.NewV7(), models.NewUserData(login, name, models.UserRoleUser, deletedAt), "")
 }
 
 // sameUserData сравнение по значениям: в UserData указатели
 func sameUserData(a, b models.UserData) bool {
-	eq := func(x, y *uuid.UUID) bool { return (x == nil && y == nil) || (x != nil && y != nil && *x == *y) }
-	eqWage := func(x, y *models.TeacherWage) bool {
-		return (x == nil && y == nil) || (x != nil && y != nil && *x == *y)
-	}
-	return a.Login() == b.Login() && a.Name() == b.Name() && a.Role() == b.Role() && eq(a.DepartmentID(), b.DepartmentID()) &&
-		eqWage(a.Wage(), b.Wage()) && sameTime(a.DeletedAt(), b.DeletedAt())
+	return a.Login() == b.Login() && a.Name() == b.Name() && a.Role() == b.Role() && sameTime(a.DeletedAt(), b.DeletedAt())
 }
 
 func userIDs(users []models.User) []uuid.UUID {
@@ -66,25 +46,24 @@ func hashInLogs(t *testing.T, pool *pgxpool.Pool, logSetID uuid.UUID) int {
 func TestUserInsertGet(t *testing.T) {
 	db, pool := newDB(t)
 	repo := repository.NewUserRepository(db)
-	dep := seedDepartment(t, db, "ИТАС")
-	u := newTeacher("arkhipov.av", "Архипов  А. В.", dep, nil)
+	u := newUser("arkhipov.av", "Архипов  А. В.", nil)
 	u.SetPasswordHash("hash")
-	plain := newDispatcher("disp", "Диспетчер", dep)
+	admin := models.NewUser(uuid.NewV7(), models.NewUserData("root", "Админ", models.UserRoleAdmin, nil), "")
 
 	lsID := inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
-		return errors.Join(repo.InsertUser(ctx, u), repo.InsertUser(ctx, plain))
+		return errors.Join(repo.InsertUser(ctx, u), repo.InsertUser(ctx, admin))
 	})
 
 	got, err := repo.GetUser(t.Context(), u.ID())
 	mustNoErr(t, err)
-	if got.Name() != "Архипов А. В." || got.Login() != "arkhipov.av" || got.Role() != models.UserRoleAssistant ||
-		*got.DepartmentID() != dep || *got.Wage() != models.WageFull || got.PasswordHash() != "hash" || got.DeletedAt() != nil {
+	if got.Name() != "Архипов А. В." || got.Login() != "arkhipov.av" || got.Role() != models.UserRoleUser ||
+		got.PasswordHash() != "hash" || got.DeletedAt() != nil {
 		t.Fatalf("got %+v", got)
 	}
-	got, err = repo.GetUser(t.Context(), plain.ID())
+	got, err = repo.GetUser(t.Context(), admin.ID())
 	mustNoErr(t, err)
-	if got.HasPassword() || got.Wage() != nil {
-		t.Fatalf("dispatcher %+v", got)
+	if got.HasPassword() || got.Role() != models.UserRoleAdmin {
+		t.Fatalf("admin %+v", got)
 	}
 
 	got, err = repo.GetUserByLogin(t.Context(), "ARKHIPOV.AV")
@@ -99,7 +78,7 @@ func TestUserInsertGet(t *testing.T) {
 
 	sys, err := repo.GetUser(t.Context(), models.SystemUserID)
 	mustNoErr(t, err)
-	if sys.Role() != models.UserRoleSystem || sys.DepartmentID() != nil || sys.HasPassword() {
+	if sys.Role() != models.UserRoleSystem || sys.HasPassword() {
 		t.Fatalf("system %+v", sys)
 	}
 
@@ -121,10 +100,10 @@ func TestUserInsertGet(t *testing.T) {
 func TestUserDuplicates(t *testing.T) {
 	db, _ := newDB(t)
 	repo := repository.NewUserRepository(db)
-	dep, other := seedDepartment(t, db, "ИТАС"), seedDepartment(t, db, "АТП")
-	gone := newTeacher("ivanov", "Иванов И. И.", dep, ptr(now()))
+	gone := newUser("ivanov", "Иванов И. И.", ptr(now()))
+	live := newUser("sidorov", "Сидоров С. С.", nil)
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
-		if err := repo.InsertUser(ctx, gone); err != nil {
+		if err := errors.Join(repo.InsertUser(ctx, gone), repo.InsertUser(ctx, live)); err != nil {
 			return err
 		}
 		// login в другом регистре в обход нормализации модели
@@ -138,33 +117,37 @@ func TestUserDuplicates(t *testing.T) {
 		return err
 	}
 	// login занят удалённым
-	wantErr(t, insert(newTeacher("ivanov", "Другой", dep, nil)), models.ErrDuplicateLogin)
+	wantErr(t, insert(newUser("ivanov", "Другой", nil)), models.ErrDuplicateLogin)
 	// login в другом регистре
-	wantErr(t, insert(newTeacher("petrov", "Петров", dep, nil)), models.ErrDuplicateLogin)
-	// (кафедра, имя) занята удалённым, регистр не важен
-	wantErr(t, insert(newTeacher("ivanov2", "ИВАНОВ и. и.", dep, nil)), models.ErrDuplicateName)
-	// то же имя на другой кафедре можно
-	mustNoErr(t, insert(newTeacher("ivanov2", "Иванов И. И.", other, nil)))
+	wantErr(t, insert(newUser("petrov", "Петров П.", nil)), models.ErrDuplicateLogin)
+	// имя занято удалённым, регистр не важен
+	wantErr(t, insert(newUser("ivanov2", "ИВАНОВ и. и.", nil)), models.ErrDuplicateName)
+	// имя служебного пользователя тоже занято
+	wantErr(t, insert(newUser("petrov2", "петров", nil)), models.ErrDuplicateName)
 
-	// SetStates: чужой login
-	_, err := db.WithLogSet(t.Context(), models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindUpdate, nil, nil),
-		func(ctx context.Context) error {
-			d := gone.Data()
-			d.SetLogin("ivanov2")
-			return repo.SetStates(ctx, map[uuid.UUID]models.UserData{gone.ID(): d})
-		})
-	wantErr(t, err, models.ErrDuplicateLogin)
+	update := func(d models.UserData) error {
+		_, err := db.WithLogSet(t.Context(), models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindUpdate, nil, nil),
+			func(ctx context.Context) error {
+				return repo.SetStates(ctx, map[uuid.UUID]models.UserData{live.ID(): d})
+			})
+		return err
+	}
+	d := live.Data()
+	d.SetLogin("ivanov")
+	wantErr(t, update(d), models.ErrDuplicateLogin)
+	d = live.Data()
+	d.SetName("иванов И. И.")
+	wantErr(t, update(d), models.ErrDuplicateName)
 }
 
 func TestUserGetUsers(t *testing.T) {
 	db, _ := newDB(t)
 	repo := repository.NewUserRepository(db)
-	dep := seedDepartment(t, db, "ИТАС")
-	teacher := newTeacher("t1", "Преподаватель", dep, nil)
-	withPass := newTeacher("t2", "С паролем", dep, nil)
+	teacher := newUser("t1", "Преподаватель", nil)
+	withPass := newUser("t2", "С паролем", nil)
 	withPass.SetPasswordHash("hash")
-	disp := newDispatcher("d1", "Диспетчер", dep)
-	gone := newTeacher("t3", "Удалённый", dep, ptr(now()))
+	disp := newUser("d1", "Диспетчер", nil)
+	gone := newUser("t3", "Удалённый", ptr(now()))
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
 		return errors.Join(repo.InsertUser(ctx, teacher), repo.InsertUser(ctx, withPass), repo.InsertUser(ctx, disp),
 			repo.InsertUser(ctx, gone))
@@ -178,11 +161,9 @@ func TestUserGetUsers(t *testing.T) {
 	}{
 		{"live", usecases.UserFilter{}, []uuid.UUID{sys, teacher.ID(), withPass.ID(), disp.ID()}},
 		{"all", usecases.UserFilter{ShowDeleted: true}, []uuid.UUID{sys, teacher.ID(), withPass.ID(), disp.ID(), gone.ID()}},
-		{"teachers", usecases.UserFilter{TeachersOnly: true}, []uuid.UUID{teacher.ID(), withPass.ID()}},
-		{"all teachers", usecases.UserFilter{TeachersOnly: true, ShowDeleted: true}, []uuid.UUID{teacher.ID(), withPass.ID(), gone.ID()}},
 		{"with password", usecases.UserFilter{HasPassword: ptr(true)}, []uuid.UUID{withPass.ID()}},
 		{"without password", usecases.UserFilter{HasPassword: ptr(false)}, []uuid.UUID{sys, teacher.ID(), disp.ID()}},
-		{"teachers without password", usecases.UserFilter{TeachersOnly: true, HasPassword: ptr(false)}, []uuid.UUID{teacher.ID()}},
+		{"all without password", usecases.UserFilter{ShowDeleted: true, HasPassword: ptr(false)}, []uuid.UUID{sys, teacher.ID(), disp.ID(), gone.ID()}},
 	}
 	for _, c := range cases {
 		got, err := repo.GetUsers(t.Context(), c.filter)
@@ -202,28 +183,28 @@ func TestUserGetUsers(t *testing.T) {
 	}
 }
 
-func TestUserUpsertTeachers(t *testing.T) {
+func TestUserUpsertUsersByName(t *testing.T) {
 	db, _ := newDB(t)
 	repo := repository.NewUserRepository(db)
-	dep, other := seedDepartment(t, db, "ИТАС"), seedDepartment(t, db, "АТП")
-	live := models.NewUser(uuid.NewV7(),
-		models.NewUserData("petrov", "Петров П. П.", models.UserRoleProfessor, &dep, ptr(models.WageHalf), nil), "hash")
-	gone := newTeacher("sidorov", "Сидоров С. С.", dep, ptr(now()))
+	live := newUser("petrov", "Петров П. П.", nil)
+	live.SetPasswordHash("hash")
+	gone := newUser("sidorov", "Сидоров С. С.", ptr(now()))
+	admin := models.NewUser(uuid.NewV7(), models.NewUserData("root", "Админ", models.UserRoleAdmin, nil), "")
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
-		return errors.Join(repo.InsertUser(ctx, live), repo.InsertUser(ctx, gone))
+		return errors.Join(repo.InsertUser(ctx, live), repo.InsertUser(ctx, gone), repo.InsertUser(ctx, admin))
 	})
 
 	input := []*models.User{
-		newTeacher("ivanov", "Иванов И. И.", dep, nil),    // новый, первое написание
-		newTeacher("x1", "ПЕТРОВ п. п.", dep, nil),        // найденный живой: роль и ставка не меняются
-		newTeacher("x2", "ИВАНОВ И. И.", dep, nil),        // вариант первого
-		newTeacher("x3", "сидоров с. с.", dep, nil),       // найденный удалённый
-		newTeacher("ivanov2", "Иванов И. И.", other, nil), // то же имя на другой кафедре - другой
+		newUser("ivanov", "Иванов И. И.", nil), // новый, первое написание
+		newUser("x1", "ПЕТРОВ п. п.", nil),     // найденный живой не меняется
+		newUser("x2", "ИВАНОВ И. И.", nil),     // вариант первого
+		newUser("x3", "сидоров с. с.", nil),    // найденный удалённый остаётся удалённым
+		newUser("x4", "админ", nil),            // найденный служебный
 	}
 	var got []models.User
-	lsID := inLogSet(t, db, models.LogSetKindImport, nil, func(ctx context.Context) error {
+	lsID := inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
 		var err error
-		got, err = repo.UpsertTeachers(ctx, input)
+		got, err = repo.UpsertUsersByName(ctx, input)
 		return err
 	})
 
@@ -231,50 +212,42 @@ func TestUserUpsertTeachers(t *testing.T) {
 		t.Fatalf("got %d results", len(got))
 	}
 	want := []struct {
-		id    uuid.UUID
-		name  string
-		login string
+		id      uuid.UUID
+		name    string
+		login   string
+		role    models.UserRole
+		deleted bool
 	}{
-		{input[0].ID(), "Иванов И. И.", "ivanov"},
-		{live.ID(), "Петров П. П.", "petrov"},
-		{input[0].ID(), "Иванов И. И.", "ivanov"},
-		{gone.ID(), "Сидоров С. С.", "sidorov"},
-		{input[4].ID(), "Иванов И. И.", "ivanov2"},
+		{input[0].ID(), "Иванов И. И.", "ivanov", models.UserRoleUser, false},
+		{live.ID(), "Петров П. П.", "petrov", models.UserRoleUser, false},
+		{input[0].ID(), "Иванов И. И.", "ivanov", models.UserRoleUser, false},
+		{gone.ID(), "Сидоров С. С.", "sidorov", models.UserRoleUser, true},
+		{admin.ID(), "Админ", "root", models.UserRoleAdmin, false},
 	}
 	for i, w := range want {
-		if got[i].ID() != w.id || got[i].Name() != w.name || got[i].Login() != w.login || got[i].DeletedAt() != nil {
-			t.Errorf("[%d] = %v %q %q %v, want %+v", i, got[i].ID(), got[i].Name(), got[i].Login(), got[i].DeletedAt(), w)
+		if got[i].ID() != w.id || got[i].Name() != w.name || got[i].Login() != w.login || got[i].Role() != w.role ||
+			(got[i].DeletedAt() != nil) != w.deleted {
+			t.Errorf("[%d] = %v %q %q %v %v, want %+v", i, got[i].ID(), got[i].Name(), got[i].Login(), got[i].Role(), got[i].DeletedAt(), w)
 		}
 	}
-	if got[1].Role() != models.UserRoleProfessor || *got[1].Wage() != models.WageHalf || got[1].PasswordHash() != "hash" {
-		t.Errorf("found live changed: %+v", got[1])
-	}
-	if got[0].HasPassword() || *got[0].DepartmentID() != dep || *got[4].DepartmentID() != other {
-		t.Errorf("created: %+v, %+v", got[0], got[4])
+	if got[1].PasswordHash() != "hash" || got[0].HasPassword() {
+		t.Errorf("passwords: %+v, %+v", got[1], got[0])
 	}
 	if _, err := repo.GetUserByLogin(t.Context(), "x2"); !errors.Is(err, models.ErrUnknownUser) {
 		t.Errorf("variant created a user: %v", err)
 	}
 
-	// лог только у созданных и восстановленного, по одному
+	// лог только у созданного
 	logs, err := repo.GetLogsByLogSet(t.Context(), lsID)
 	mustNoErr(t, err)
-	byEntity := map[uuid.UUID]models.Log[models.UserData]{}
-	for _, l := range logs {
-		byEntity[l.EntityID()] = l
-	}
-	if len(logs) != 3 || len(byEntity) != 3 {
+	if len(logs) != 1 || logs[0].EntityID() != input[0].ID() {
 		t.Fatalf("logs = %+v", logs)
 	}
-	if _, ok := byEntity[input[0].ID()].Prev(); ok {
-		t.Error("created teacher log has prev")
-	}
-	prev, ok := byEntity[gone.ID()].Prev()
-	if !ok || prev.DeletedAt() == nil || byEntity[gone.ID()].New().DeletedAt() != nil {
-		t.Errorf("restore log = %+v", byEntity[gone.ID()])
+	if _, ok := logs[0].Prev(); ok {
+		t.Error("created user log has prev")
 	}
 
-	empty, err := repo.UpsertTeachers(t.Context(), nil)
+	empty, err := repo.UpsertUsersByName(t.Context(), nil)
 	if err != nil || len(empty) != 0 {
 		t.Fatalf("empty upsert = %v, %v", empty, err)
 	}
@@ -283,13 +256,12 @@ func TestUserUpsertTeachers(t *testing.T) {
 func TestUserGetTakenLogins(t *testing.T) {
 	db, _ := newDB(t)
 	repo := repository.NewUserRepository(db)
-	dep := seedDepartment(t, db, "ИТАС")
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
 		var errs []error
 		for i, l := range []string{"base", "base2", "basex", "base.2", "bas", "ba.e", "xbase"} {
-			errs = append(errs, repo.InsertUser(ctx, newTeacher(l, "Имя "+string(rune('А'+i)), dep, nil)))
+			errs = append(errs, repo.InsertUser(ctx, newUser(l, "Имя "+string(rune('А'+i)), nil)))
 		}
-		errs = append(errs, repo.InsertUser(ctx, newTeacher("base3", "Удалённый", dep, ptr(now()))))
+		errs = append(errs, repo.InsertUser(ctx, newUser("base3", "Удалённый", ptr(now()))))
 		// login в верхнем регистре в обход нормализации модели
 		errs = append(errs, repository.ExecForTest(ctx, db,
 			"INSERT INTO users (id, login, name, role) VALUES ($1, 'BASE10', 'Админ', 'admin')", uuid.NewV7()))
@@ -317,8 +289,7 @@ func TestUserGetTakenLogins(t *testing.T) {
 func TestUserSetPasswordHashes(t *testing.T) {
 	db, pool := newDB(t)
 	repo := repository.NewUserRepository(db)
-	dep := seedDepartment(t, db, "ИТАС")
-	a, b := newTeacher("a", "А", dep, nil), newTeacher("b", "Б", dep, nil)
+	a, b := newUser("a", "А", nil), newUser("b", "Б", nil)
 	b.SetPasswordHash("old")
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
 		return errors.Join(repo.InsertUser(ctx, a), repo.InsertUser(ctx, b))
@@ -334,9 +305,9 @@ func TestUserSetPasswordHashes(t *testing.T) {
 	if gotA.PasswordHash() != "new" || gotB.HasPassword() {
 		t.Fatalf("hashes = %q, %q", gotA.PasswordHash(), gotB.PasswordHash())
 	}
-	without, err := repo.GetUsers(t.Context(), usecases.UserFilter{TeachersOnly: true, HasPassword: ptr(false)})
+	without, err := repo.GetUsers(t.Context(), usecases.UserFilter{HasPassword: ptr(false)})
 	mustNoErr(t, err)
-	if !slices.Equal(userIDs(without), []uuid.UUID{b.ID()}) {
+	if !slices.Equal(userIDs(without), []uuid.UUID{models.SystemUserID, b.ID()}) {
 		t.Fatalf("empty hash must be NULL: %v", userIDs(without))
 	}
 
@@ -375,11 +346,11 @@ func TestUserSetPasswordHashes(t *testing.T) {
 	}
 }
 
-func TestUserStatesKeepPassword(t *testing.T) {
+// SetStates пишет login, имя и deletedAt; роль и пароль не меняются
+func TestUserStatesKeepPasswordAndRole(t *testing.T) {
 	db, _ := newDB(t)
 	repo := repository.NewUserRepository(db)
-	dep, other := seedDepartment(t, db, "ИТАС"), seedDepartment(t, db, "АТП")
-	u := newTeacher("a", "А", dep, nil)
+	u := newUser("a", "А", nil)
 	u.SetPasswordHash("hash")
 	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
 		return repo.InsertUser(ctx, u)
@@ -394,20 +365,14 @@ func TestUserStatesKeepPassword(t *testing.T) {
 		if len(states) != 1 {
 			t.Fatalf("states = %+v", states)
 		}
-		d := states[u.ID()]
-		d.SetLogin("b")
-		d.SetName("Б")
-		d.SetRole(models.UserRoleDispatcher)
-		d.SetDepartmentID(&other)
-		d.SetWage(nil)
-		d.SetDeletedAt(&deletedAt)
+		d := models.NewUserData("b", "Б", models.UserRoleAdmin, &deletedAt)
 		return repo.SetStates(ctx, map[uuid.UUID]models.UserData{u.ID(): d})
 	})
 
 	got, err := repo.GetUser(t.Context(), u.ID())
 	mustNoErr(t, err)
-	if got.Login() != "b" || got.Name() != "Б" || got.Role() != models.UserRoleDispatcher || *got.DepartmentID() != other ||
-		got.Wage() != nil || !sameTime(got.DeletedAt(), &deletedAt) || got.PasswordHash() != "hash" {
+	if got.Login() != "b" || got.Name() != "Б" || got.Role() != models.UserRoleUser ||
+		!sameTime(got.DeletedAt(), &deletedAt) || got.PasswordHash() != "hash" {
 		t.Fatalf("got %+v", got)
 	}
 	history, err := repo.GetEntityLogs(t.Context(), u.ID())
@@ -416,60 +381,7 @@ func TestUserStatesKeepPassword(t *testing.T) {
 		t.Fatalf("history = %+v", history)
 	}
 	prev, ok := history[1].Prev()
-	if !ok || prev.Login() != "a" || prev.Role() != models.UserRoleAssistant || *prev.Wage() != models.WageFull ||
-		history[1].New().Login() != "b" || history[1].New().Wage() != nil {
+	if !ok || prev.Login() != "a" || history[1].New().Login() != "b" || history[1].New().Role() != models.UserRoleUser {
 		t.Fatalf("update log = %+v", history[1].Log)
-	}
-}
-
-func TestUserGetTeachersByYear(t *testing.T) {
-	db, _ := newDB(t)
-	repo := repository.NewUserRepository(db)
-	years := repository.NewYearRepository(db)
-	dep := seedDepartment(t, db, "ИТАС")
-	year, otherYear := newYear(2025), newYear(2024)
-	live := newTeacher("live", "Живой", dep, nil)
-	goneLive := newTeacher("gone.live", "Удалён, часы в живой записи", dep, ptr(now()))
-	goneDeleted := newTeacher("gone.deleted", "Удалён, часы в удалённой записи", dep, ptr(now()))
-	goneOther := newTeacher("gone.other", "Удалён, часы в другом году", dep, ptr(now()))
-	goneNone := newTeacher("gone.none", "Удалён без часов", dep, ptr(now()))
-	disp := newDispatcher("disp", "Диспетчер", dep)
-	discipline := uuid.NewV7()
-	inLogSet(t, db, models.LogSetKindCreate, nil, func(ctx context.Context) error {
-		var errs []error
-		for _, u := range []*models.User{live, goneLive, goneDeleted, goneOther, goneNone, disp} {
-			errs = append(errs, repo.InsertUser(ctx, u))
-		}
-		return errors.Join(append(errs,
-			years.InsertYear(ctx, year), years.InsertYear(ctx, otherYear),
-			repository.ExecForTest(ctx, db, "INSERT INTO discipline (id, name) VALUES ($1, 'Физика')", discipline))...)
-	})
-
-	// запись года с назначением; deleted - удалённая запись
-	addRecord := func(yearID, teacherID uuid.UUID, deleted bool) {
-		id := uuid.NewV7()
-		inLogSet(t, db, models.LogSetKindCreate, &yearID, func(ctx context.Context) error {
-			return errors.Join(
-				repository.ExecForTest(ctx, db, `INSERT INTO record (id, year_id, term, discipline_id, subgroup, students, record_type, hours, deleted_at)
-					VALUES ($1, $2, 'first', $3, 'both', 10, 'lecture', 36, CASE WHEN $4::bool THEN now() END)`,
-					id, yearID, discipline, deleted),
-				repository.ExecForTest(ctx, db,
-					"INSERT INTO record_teacher (record_id, teacher_id, is_extra, hours) VALUES ($1, $2, false, 36)", id, teacherID))
-		})
-	}
-	addRecord(year.ID(), live.ID(), false)
-	addRecord(year.ID(), goneLive.ID(), false)
-	addRecord(year.ID(), goneDeleted.ID(), true)
-	addRecord(otherYear.ID(), goneOther.ID(), false)
-
-	got, err := repo.GetTeachersByYear(t.Context(), year.ID())
-	mustNoErr(t, err)
-	if want := []uuid.UUID{live.ID(), goneLive.ID()}; !slices.Equal(userIDs(got), want) {
-		t.Fatalf("year: got %v, want %v", userIDs(got), want)
-	}
-	got, err = repo.GetTeachersByYear(t.Context(), otherYear.ID())
-	mustNoErr(t, err)
-	if want := []uuid.UUID{live.ID(), goneOther.ID()}; !slices.Equal(userIDs(got), want) {
-		t.Fatalf("other year: got %v, want %v", userIDs(got), want)
 	}
 }

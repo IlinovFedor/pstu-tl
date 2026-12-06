@@ -67,21 +67,19 @@ var groupTypes = newEnumMap(map[models.GroupType]sqlcgen.GroupType{
 })
 
 var userRoles = newEnumMap(map[models.UserRole]sqlcgen.UserRole{
-	models.UserRoleAdmin:              sqlcgen.UserRoleAdmin,
-	models.UserRoleDispatcher:         sqlcgen.UserRoleDispatcher,
-	models.UserRoleAssistant:          sqlcgen.UserRoleAssistant,
-	models.UserRoleAssociateProfessor: sqlcgen.UserRoleAssociateProfessor,
-	models.UserRoleDepartmentHead:     sqlcgen.UserRoleDepartmentHead,
-	models.UserRoleProfessor:          sqlcgen.UserRoleProfessor,
-	models.UserRoleSeniorLecturer:     sqlcgen.UserRoleSeniorLecturer,
-	models.UserRoleDean:               sqlcgen.UserRoleDean,
-	models.UserRoleSystem:             sqlcgen.UserRoleSystem,
+	models.UserRoleSystem: sqlcgen.UserRoleSystem,
+	models.UserRoleAdmin:  sqlcgen.UserRoleAdmin,
+	models.UserRoleUser:   sqlcgen.UserRoleUser,
 })
 
-var teacherWages = newEnumMap(map[models.TeacherWage]sqlcgen.TeacherWage{
-	models.WageQuarter: sqlcgen.TeacherWageQuarter,
-	models.WageHalf:    sqlcgen.TeacherWageHalf,
-	models.WageFull:    sqlcgen.TeacherWageFull,
+var jobs = newEnumMap(map[models.Job]sqlcgen.Job{
+	models.JobDispatcher:         sqlcgen.JobDispatcher,
+	models.JobAssistant:          sqlcgen.JobAssistant,
+	models.JobAssociateProfessor: sqlcgen.JobAssociateProfessor,
+	models.JobDepartmentHead:     sqlcgen.JobDepartmentHead,
+	models.JobProfessor:          sqlcgen.JobProfessor,
+	models.JobSeniorLecturer:     sqlcgen.JobSeniorLecturer,
+	models.JobDean:               sqlcgen.JobDean,
 })
 
 var terms = newEnumMap(map[models.Term]sqlcgen.Term{

@@ -19,12 +19,12 @@ type FileImportRepos struct {
 	Files           FileImportRepository
 	Faculties       FacultyRepository
 	Specializations SpecializationRepository
-	Departments     DepartmentRepository
 	Disciplines     DisciplineRepository
 	Buildings       BuildingRepository
 	Classrooms      ClassroomRepository
 	Groups          GroupRepository
 	Users           UserRepository
+	YearTeachers    YearTeacherRepository
 	Records         RecordsRepository
 	LogSets         LogSetRepository
 }
@@ -53,10 +53,10 @@ func NewFileImportService(transactor Transactor, repos FileImportRepos, logSets 
 // Ошибки разбора и сопоставления - models.ErrInvalidFileData с *chess.ParseError в цепочке. В году уже есть
 // живая шахматка - models.ErrDuplicateFileData, если у неё тот же план (хеш), иначе models.ErrLiveFileExists.
 //
-// Одна транзакция, две операции. Справочники (факультеты, специальности, кафедры, дисциплины, корпуса,
-// аудитории, группы, преподаватели) идут в LogSet вида Create без года; если ничего не создано и не
-// восстановлено, этого LogSet нет. Файл и записи идут в LogSet вида Import года: удаление файла откатывает
-// только записи. Строки сводятся с записями года по ключу (matchRecords). Байты файла пишутся последним
+// Одна транзакция, две операции. Справочники (факультеты, специальности, дисциплины, корпуса, аудитории,
+// группы) и пользователи преподавателей идут в LogSet вида Create без года; если ничего не создано и не
+// восстановлено, этого LogSet нет. Состав года (upsertStaff), файл и записи идут в LogSet вида Import года:
+// удаление файла откатывает их. Строки сводятся с записями года по ключу (matchRecords). Байты файла пишутся последним
 // шагом перед COMMIT и удаляются, если транзакция не прошла
 func (f *FileImportService) ImportFile(ctx context.Context, yearID uuid.UUID, data []byte, fileName string, teacherHours bool) (*models.FileImport, *models.LogSet, error) {
 	if _, err := f.repos.Years.GetYear(ctx, yearID); err != nil {
@@ -77,11 +77,14 @@ func (f *FileImportService) ImportFile(ctx context.Context, yearID uuid.UUID, da
 		if err := f.ensureNoLiveFile(ctx, yearID, file.Hash); err != nil {
 			return err
 		}
-		rows, err := f.resolveCatalogs(ctx, file, teacherHours)
+		rows, users, err := f.resolveCatalogs(ctx, file)
 		if err != nil {
 			return err
 		}
 		logSet, err = inLogSet(ctx, f.transactor, models.LogSetKindImport, &yearID, func(ctx context.Context) error {
+			if err := f.upsertStaff(ctx, yearID, file.Teachers, users); err != nil {
+				return err
+			}
 			records, err := f.repos.Records.GetRecordsByYear(ctx, yearID, true)
 			if err != nil {
 				return fmt.Errorf("failed to get records: %w", err)
@@ -127,38 +130,28 @@ func (f *FileImportService) ensureNoLiveFile(ctx context.Context, yearID uuid.UU
 	}
 }
 
-// resolveCatalogs upsert справочников файла в своём LogSet без года и данные записей строк. Найденные сущности
-// логов не пишут, поэтому LogSet, в котором ничего не создано и не восстановлено, WithLogSet откатывает,
-// а id остаются верными
-func (f *FileImportService) resolveCatalogs(ctx context.Context, file *chess.File, teacherHours bool) ([]models.RecordData, error) {
+// resolveCatalogs upsert справочников и пользователей преподавателей файла в своём LogSet без года. Возвращает
+// данные записей строк и пользователей преподавателей по имени в файле. Найденные сущности логов не пишут,
+// поэтому LogSet, в котором ничего не создано и не восстановлено, WithLogSet откатывает, а id остаются верными
+func (f *FileImportService) resolveCatalogs(ctx context.Context, file *chess.File) ([]models.RecordData, map[string]models.User, error) {
 	var rows []models.RecordData
+	var ids catalogIDs
 	logSet := models.NewLogSet(uuid.NewV7(), uuid.Nil(), models.LogSetKindCreate, nil, nil)
 	_, err := f.transactor.WithLogSet(ctx, logSet, func(ctx context.Context) error {
-		ids, err := f.upsertCatalogs(ctx, file)
-		if err != nil {
+		var err error
+		if ids, err = f.upsertCatalogs(ctx, file); err != nil {
 			return err
-		}
-		if teacherHours {
-			if err := ensureRowTeachers(file, ids); err != nil {
-				return err
-			}
 		}
 		rows = make([]models.RecordData, 0, len(file.Rows))
 		for _, row := range file.Rows {
-			rows = append(rows, ids.recordData(row, file.Department))
+			rows = append(rows, ids.recordData(row))
 		}
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return rows, nil
-}
-
-// teacherKey преподаватель в файле: кафедра и имя в написании КафедраMap
-type teacherKey struct {
-	department string
-	name       string
+	return rows, ids.teachers, nil
 }
 
 // classroomKey аудитория в файле: корпус и аудитория в написании КорпусMap
@@ -173,11 +166,11 @@ type catalogIDs struct {
 	disciplines map[string]uuid.UUID
 	classrooms  map[classroomKey]uuid.UUID
 	groups      map[chess.Group]uuid.UUID
-	teachers    map[teacherKey]models.User
+	teachers    map[string]models.User // по chess.Teacher.Name
 }
 
 // recordData данные записи из строки файла; назначения только основные (часы есть, если их разбирали)
-func (c catalogIDs) recordData(row chess.Row, department string) models.RecordData {
+func (c catalogIDs) recordData(row chess.Row) models.RecordData {
 	groups := make([]uuid.UUID, 0, len(row.Groups))
 	for _, g := range row.Groups {
 		groups = append(groups, c.groups[g])
@@ -194,31 +187,14 @@ func (c catalogIDs) recordData(row chess.Row, department string) models.RecordDa
 	d.SetWeeklyHours(row.BeforeWeek1, row.BeforeWeek2, row.AfterWeek1, row.AfterWeek2)
 	teachers := make([]models.TeacherHours, 0, len(row.Teachers))
 	for _, t := range row.Teachers {
-		teachers = append(teachers, models.NewTeacherHours(c.teachers[teacherKey{department, t.Teacher}].ID(), t.Hours, false))
+		teachers = append(teachers, models.NewTeacherHours(c.teachers[t.Teacher].ID(), t.Hours, false))
 	}
 	d.SetTeachers(teachers)
 	return d
 }
 
-// ensureRowTeachers часы в строках только у преподавателей: upsert мог найти по (кафедра, имя) пользователя
-// с другой ролью. Без часов такой пользователь не мешает
-func ensureRowTeachers(file *chess.File, ids catalogIDs) error {
-	errs := chess.NewParseError(nil)
-	for _, row := range file.Rows {
-		for _, t := range row.Teachers {
-			if u := ids.teachers[teacherKey{file.Department, t.Teacher}]; !u.IsTeacher() {
-				errs.AddErr(chess.NewCellError(models.ErrTeacherNotFound, row.Sheet, t.Cell, fmt.Sprint(t.Hours)))
-			}
-		}
-	}
-	if errs.HasErrors() {
-		return fmt.Errorf("%w: %w", models.ErrInvalidFileData, errs)
-	}
-	return nil
-}
-
-// upsertCatalogs сохраняет справочники файла пачками: сначала независимые, затем аудитории (корпус),
-// группы (факультет, специальность) и преподаватели (кафедра)
+// upsertCatalogs сохраняет справочники файла пачками: сначала независимые, затем аудитории (корпус)
+// и группы (факультет, специальность); пользователей преподавателей - по имени
 func (f *FileImportService) upsertCatalogs(ctx context.Context, file *chess.File) (catalogIDs, error) {
 	ids := catalogIDs{}
 	faculties, err := upsertNamed(ctx, file.Faculties, f.repos.Faculties.UpsertFaculties,
@@ -234,13 +210,6 @@ func (f *FileImportService) upsertCatalogs(ctx context.Context, file *chess.File
 		})
 	if err != nil {
 		return ids, fmt.Errorf("failed to upsert specializations: %w", err)
-	}
-	departments, err := upsertNamed(ctx, file.Departments, f.repos.Departments.UpsertDepartments,
-		func(name string) *models.Department {
-			return models.NewDepartment(uuid.NewV7(), models.NewDepartmentData(name, nil))
-		})
-	if err != nil {
-		return ids, fmt.Errorf("failed to upsert departments: %w", err)
 	}
 	if ids.disciplines, err = upsertNamed(ctx, file.Disciplines, f.repos.Disciplines.UpsertDisciplines,
 		func(name string) *models.Discipline {
@@ -266,7 +235,7 @@ func (f *FileImportService) upsertCatalogs(ctx context.Context, file *chess.File
 	if ids.groups, err = f.upsertGroups(ctx, file.Groups, faculties, specializations); err != nil {
 		return ids, err
 	}
-	if ids.teachers, err = f.upsertTeachers(ctx, file.Teachers, departments); err != nil {
+	if ids.teachers, err = f.upsertUsers(ctx, file.Teachers); err != nil {
 		return ids, err
 	}
 	return ids, nil
@@ -359,10 +328,10 @@ func (f *FileImportService) upsertGroups(ctx context.Context, groups []chess.Gro
 	return res, nil
 }
 
-// upsertTeachers преподаватели КафедраMap всех кафедр. Новые создаются с должностью из файла, полной ставкой
-// (ставки в шахматке нет), свободным login и без пароля; найденные не меняются
-func (f *FileImportService) upsertTeachers(ctx context.Context, teachers []chess.Teacher, departments map[string]uuid.UUID) (map[teacherKey]models.User, error) {
-	res := make(map[teacherKey]models.User, len(teachers))
+// upsertUsers пользователи преподавателей файла по имени. Новые создаются с ролью user, свободным login
+// и без пароля; найденные (любой роли, удалённые тоже) не меняются
+func (f *FileImportService) upsertUsers(ctx context.Context, teachers []chess.Teacher) (map[string]models.User, error) {
+	res := make(map[string]models.User, len(teachers))
 	if len(teachers) == 0 {
 		return res, nil
 	}
@@ -374,21 +343,95 @@ func (f *FileImportService) upsertTeachers(ctx context.Context, teachers []chess
 	if err != nil {
 		return nil, fmt.Errorf("failed to pick logins: %w", err)
 	}
-	wage := models.WageFull
 	batch := make([]*models.User, 0, len(teachers))
 	for i, t := range teachers {
-		department := departments[t.Department]
-		batch = append(batch, models.NewUser(uuid.NewV7(),
-			models.NewUserData(logins[i], t.Name, t.Job, &department, &wage, nil), ""))
+		batch = append(batch, models.NewUser(uuid.NewV7(), models.NewUserData(logins[i], t.Name, models.UserRoleUser, nil), ""))
 	}
-	upserted, err := f.repos.Users.UpsertTeachers(ctx, batch)
+	upserted, err := f.repos.Users.UpsertUsersByName(ctx, batch)
 	if upserted, err = upsertResults(upserted, err, len(batch)); err != nil {
-		return nil, fmt.Errorf("failed to upsert teachers: %w", err)
+		return nil, fmt.Errorf("failed to upsert users: %w", err)
 	}
 	for i, t := range teachers {
-		res[teacherKey{t.Department, t.Name}] = upserted[i]
+		res[t.Name] = upserted[i]
 	}
 	return res, nil
+}
+
+// upsertStaff ставит преподавателей файла в состав года в текущем LogSet. Строка есть - должность из файла,
+// удалённая восстанавливается, ставка остаётся (у бывшего диспетчера - ставка по умолчанию,
+// models.YearTeacherDefaults); строки нет - создаётся с должностью из файла и ставкой по умолчанию.
+// Неизменённые строки не пишутся
+func (f *FileImportService) upsertStaff(ctx context.Context, yearID uuid.UUID, teachers []chess.Teacher, users map[string]models.User) error {
+	if len(teachers) == 0 {
+		return nil
+	}
+	staff, err := f.repos.YearTeachers.GetYearTeachers(ctx, yearID)
+	if err != nil {
+		return fmt.Errorf("failed to get year staff: %w", err)
+	}
+	byUser := make(map[uuid.UUID]models.YearTeacher, len(staff))
+	for _, t := range staff {
+		byUser[t.UserID()] = t
+	}
+	userIDs := make([]uuid.UUID, 0, len(teachers))
+	for _, t := range teachers {
+		userIDs = append(userIDs, users[t.Name].ID())
+	}
+	latest, err := f.repos.YearTeachers.GetLatestYearTeachers(ctx, userIDs, yearID)
+	if err != nil {
+		return fmt.Errorf("failed to get latest year teachers: %w", err)
+	}
+	defaultWage := func(userID uuid.UUID, job models.Job) (*models.TeacherWage, error) {
+		var prev *models.YearTeacherData
+		if l, ok := latest[userID]; ok {
+			prev = &l
+		}
+		_, wage, err := models.YearTeacherDefaults(&job, nil, prev)
+		return wage, err
+	}
+
+	var created []*models.YearTeacher
+	changed := map[uuid.UUID]models.YearTeacherData{}
+	seen := map[uuid.UUID]bool{} // варианты одного имени - один пользователь, должность из первого
+	for i, t := range teachers {
+		userID := userIDs[i]
+		if seen[userID] {
+			continue
+		}
+		seen[userID] = true
+		row, ok := byUser[userID]
+		if !ok {
+			wage, err := defaultWage(userID, t.Job)
+			if err != nil {
+				return err
+			}
+			created = append(created, models.NewYearTeacher(uuid.NewV7(), models.NewYearTeacherData(yearID, userID, t.Job, wage, nil)))
+			continue
+		}
+		next := row.Data()
+		next.SetJob(t.Job)
+		next.SetDeletedAt(nil)
+		switch {
+		case !t.Job.IsTeacher():
+			next.SetWage(nil)
+		case next.Wage() == nil:
+			wage, err := defaultWage(userID, t.Job)
+			if err != nil {
+				return err
+			}
+			next.SetWage(wage)
+		}
+		if row.Job() != next.Job() || row.DeletedAt() != nil || (row.Wage() == nil) != (next.Wage() == nil) {
+			changed[row.ID()] = next
+		}
+	}
+	if err := f.repos.YearTeachers.InsertYearTeachers(ctx, created); err != nil {
+		return fmt.Errorf("failed to insert year teachers: %w", err)
+	}
+	if err := f.repos.YearTeachers.SetStates(ctx, changed); err != nil {
+		return fmt.Errorf("failed to set year teacher states: %w", err)
+	}
+	return nil
 }
 
 // applyImportPlan создаёт новые записи и меняет сведённые в текущем LogSet
