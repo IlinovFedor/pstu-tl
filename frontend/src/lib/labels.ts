@@ -108,19 +108,6 @@ export const entityTypeLabel: Record<LogEntityType, string> = {
   fileImport: 'Файл импорта',
 };
 
-export const studyFormLabel: Record<StudyForm, string> = {
-  fullTime: 'Очная',
-  partTime: 'Заочная',
-  postgraduate: 'Аспирантура',
-};
-
-/** Метка формы обучения в таблицах: у очников метки нет */
-export const studyFormTag: Record<StudyForm, string | null> = {
-  fullTime: null,
-  partTime: 'З',
-  postgraduate: 'А',
-};
-
 export const requirementShort: Record<ClassroomRequirement, string> = {
   interactiveBoard: 'ИД',
   multimedia: 'МА',

@@ -3,7 +3,6 @@ package httptransport
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"time"
 	"uuid"
 
@@ -74,18 +73,6 @@ func (l *lazyIndex[M]) get(ctx context.Context, id uuid.UUID) (M, error) {
 	return item, nil
 }
 
-// ensure проверяет, что сущность id есть (удалённая тоже); нет - notFound
-func (l *lazyIndex[M]) ensure(ctx context.Context, id uuid.UUID, notFound error) error {
-	_, ok, err := l.find(ctx, id)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return fmt.Errorf("%w: %v", notFound, id)
-	}
-	return nil
-}
-
 // refs имена связанных сущностей для EntityRef. Один на запрос: каждый справочник грузится целиком
 // один раз и только если нужен; справочники маленькие, это дешевле запросов по id
 type refs struct {
@@ -134,16 +121,6 @@ func (h *Handler) refs() *refs {
 	}
 }
 
-func (r *refs) faculty(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
-	item, err := r.faculties.get(ctx, id)
-	return entityRef(id, item.Name(), item.DeletedAt()), err
-}
-
-func (r *refs) department(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
-	item, err := r.departments.get(ctx, id)
-	return entityRef(id, item.Name(), item.DeletedAt()), err
-}
-
 func (r *refs) building(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
 	item, err := r.buildings.get(ctx, id)
 	return entityRef(id, item.Name(), item.DeletedAt()), err
@@ -151,11 +128,6 @@ func (r *refs) building(ctx context.Context, id uuid.UUID) (api.EntityRef, error
 
 func (r *refs) classroom(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
 	item, err := r.classrooms.get(ctx, id)
-	return entityRef(id, item.Name(), item.DeletedAt()), err
-}
-
-func (r *refs) specialization(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
-	item, err := r.specializations.get(ctx, id)
 	return entityRef(id, item.Name(), item.DeletedAt()), err
 }
 
@@ -193,11 +165,6 @@ func (r *refs) deletedIDs(ctx context.Context) (models.DeletedIDs, error) {
 // year номер года; name в EntityRef года - номер строкой
 func (r *refs) year(ctx context.Context, id uuid.UUID) (models.Year, error) {
 	return r.years.get(ctx, id)
-}
-
-func (r *refs) yearRef(ctx context.Context, id uuid.UUID) (api.EntityRef, error) {
-	item, err := r.years.get(ctx, id)
-	return entityRef(id, strconv.Itoa(item.Name()), item.DeletedAt()), err
 }
 
 // groupDisplayName имя группы для показа по состоянию data (models.GroupData.DisplayName)

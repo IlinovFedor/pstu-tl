@@ -29,14 +29,6 @@ const (
 	RecordTypeThesisReview                          // Рец
 )
 
-// RecordTypes все виды занятий в порядке объявления
-var RecordTypes = []RecordType{
-	RecordTypeLecture, RecordTypePractice, RecordTypeKsr, RecordTypeLab, RecordTypeExam, RecordTypePass,
-	RecordTypeDiffPass, RecordTypeCourseWork, RecordTypeCourseProject, RecordTypeControlWork,
-	RecordTypeStudyPractice, RecordTypeIndustrialPractice, RecordTypePreGraduatePractice, RecordTypeThesis,
-	RecordTypeGek, RecordTypeStateExam, RecordTypeThesisReview,
-}
-
 // SubgroupType тип подгруппы: 0 - обе, 1 - первая, 2 - вторая
 type SubgroupType int
 

@@ -44,16 +44,3 @@ export function Panel({
     </Tag>
   );
 }
-
-/** Заголовок секции внутри панели или страницы: линия rule и заголовок 16/20 */
-export function Section({ title, actions, children, className }: { title: ReactNode; actions?: ReactNode; children?: ReactNode; className?: string }) {
-  return (
-    <section className={cx('border-t border-rule pt-2', className)}>
-      <header className="mb-2 flex items-center gap-3">
-        <h3 className="text-md font-bold">{title}</h3>
-        {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
-      </header>
-      {children}
-    </section>
-  );
-}

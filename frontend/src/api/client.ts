@@ -27,8 +27,3 @@ export async function unwrap<T>(p: Promise<FetchResult<T>>): Promise<T> {
   if (error !== undefined || !response.ok) throw ApiError.from(response.status, error);
   return data as T;
 }
-
-/** Скачивание файла: ручки download отдают двоичное тело, его сохраняем через ссылку */
-export function downloadUrl(path: string): string {
-  return `/api/v1${path}`;
-}

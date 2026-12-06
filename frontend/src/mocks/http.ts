@@ -1,7 +1,7 @@
 // Помощники хендлеров мока. Каждый файл handlers/*.ts экспортирует `handlers` — browser.ts подхватит его сам.
 import { delay, HttpResponse } from 'msw';
 import type { ErrorCode } from '@/api/types';
-import { db, find } from './db';
+import { db } from './db';
 
 export const API = '/api/v1';
 
@@ -26,11 +26,6 @@ export const boolParam = (url: URL, name: string): boolean | undefined => {
   const v = url.searchParams.get(name);
   return v === null ? undefined : v === 'true';
 };
-
-/** 404 unknownYear, если года нет */
-export function yearOr404(yearId: string) {
-  return find(db.years, yearId) ?? null;
-}
 
 // ---------- сессия ----------
 // Сессия мока живёт в localStorage: так `pnpm shots` и обновление страницы не выкидывают на /login.

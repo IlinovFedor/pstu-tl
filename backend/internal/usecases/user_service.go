@@ -83,7 +83,7 @@ func (s *UserService) CreateUser(ctx context.Context, data models.UserData, pass
 	if generate {
 		data.SetLogin(models.LoginBase(data.Name())) // для Validate; свободный login выбирается в транзакции
 	}
-	if err := s.validate(ctx, data); err != nil {
+	if err := s.validate(data); err != nil {
 		return nil, err
 	}
 	hash, err := s.hash(password)
@@ -115,7 +115,7 @@ func (s *UserService) UpdateUser(ctx context.Context, id uuid.UUID, data models.
 	if err := checkNotSystem(id); err != nil {
 		return nil, err
 	}
-	if err := s.validate(ctx, data); err != nil {
+	if err := s.validate(data); err != nil {
 		return nil, err
 	}
 	next, err := changeState(ctx, s.transactor, s.repo, models.LogSetKindUpdate, nil, id, models.ErrUnknownUser,
@@ -267,7 +267,7 @@ func (s *UserService) setPasswordHashes(ctx context.Context, hashes map[uuid.UUI
 }
 
 // validate данные пользователя; кафедру проверяет внешний ключ (models.ErrUnknownDepartment из репозитория)
-func (s *UserService) validate(ctx context.Context, data models.UserData) error {
+func (s *UserService) validate(data models.UserData) error {
 	return data.Validate()
 }
 
