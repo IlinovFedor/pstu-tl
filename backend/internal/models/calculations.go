@@ -3,7 +3,6 @@ package models
 import (
 	"math"
 	"slices"
-	"uuid"
 )
 
 // Calculation калькуляция нагрузки - строка сводной ведомости ППС. Считается при чтении по живым записям
@@ -74,14 +73,14 @@ func RecordStudyForm(types []GroupType) (StudyForm, error) {
 }
 
 // WageTier уровень должности для стоимости часа заочников и итоговых строк ведомости: 1 - ассистент и
-// ст. преподаватель, 2 - доцент, 3 - профессор, зав. кафедрой и декан. 0 - роль не должность
-func (r UserRole) WageTier() int {
-	switch r {
-	case UserRoleAssistant, UserRoleSeniorLecturer:
+// ст. преподаватель, 2 - доцент, 3 - профессор, зав. кафедрой и декан. 0 - диспетчер
+func (j Job) WageTier() int {
+	switch j {
+	case JobAssistant, JobSeniorLecturer:
 		return 1
-	case UserRoleAssociateProfessor:
+	case JobAssociateProfessor:
 		return 2
-	case UserRoleProfessor, UserRoleDepartmentHead, UserRoleDean:
+	case JobProfessor, JobDepartmentHead, JobDean:
 		return 3
 	}
 	return 0
@@ -146,16 +145,21 @@ func shareOf(hours, norm int) float64 {
 	return float64(hours) / float64(norm)
 }
 
-// TeacherInYear преподаватель teacherID попадает в сводную ведомость года: живой или удалённый
-// с назначением на живой записи
-func TeacherInYear(teacherID uuid.UUID, teacher UserData, records []LoadRecord) bool {
-	return teacher.DeletedAt() == nil || slices.ContainsFunc(records, func(r LoadRecord) bool {
-		return r.Data.DeletedAt() == nil && r.Data.HasTeacher(teacherID)
+// TeacherInYear строка состава teacher попадает в сводную ведомость года: преподаватель (не диспетчер),
+// и строка и пользователь живые (deleted - удалённые пользователи) или есть назначение на живой записи
+func TeacherInYear(teacher YearTeacherData, deleted DeletedIDs, records []LoadRecord) bool {
+	if !teacher.IsTeacher() {
+		return false
+	}
+	return teacher.DeletedAt() == nil && !deleted[teacher.UserID()] || slices.ContainsFunc(records, func(r LoadRecord) bool {
+		return r.Data.DeletedAt() == nil && r.Data.HasTeacher(teacher.UserID())
 	})
 }
 
-// TeacherCalculation калькуляция преподавателя teacherID в году. Удалённые записи не входят
-func TeacherCalculation(year YearData, teacherID uuid.UUID, teacher UserData, records []LoadRecord) Calculation {
+// TeacherCalculation калькуляция преподавателя teacher (строка состава года year) по записям года.
+// Должность и ставка - этого года. Удалённые записи не входят
+func TeacherCalculation(year YearData, teacher YearTeacherData, records []LoadRecord) Calculation {
+	teacherID := teacher.UserID()
 	var c Calculation
 	for _, r := range records {
 		if r.Data.DeletedAt() != nil {
@@ -171,7 +175,7 @@ func TeacherCalculation(year YearData, teacherID uuid.UUID, teacher UserData, re
 	main := c.mainHours()
 	c.CalculatedWage = shareOf(main, norm)
 	c.ExtraWage = shareOf(c.ExtraHoursTerm1+c.ExtraHoursTerm2, norm)
-	c.PartTimeCostYearly = (c.PartTimeHoursTerm1 + c.PartTimeHoursTerm2) * year.ExtHourlyWage(teacher.Role().WageTier())
+	c.PartTimeCostYearly = (c.PartTimeHoursTerm1 + c.PartTimeHoursTerm2) * year.ExtHourlyWage(teacher.Job().WageTier())
 	var wage float64
 	if w := teacher.Wage(); w != nil {
 		wage = float64(*w)
@@ -197,9 +201,9 @@ func UndistributedCalculation(year YearData, records []LoadRecord) Calculation {
 	return c
 }
 
-// TeacherRow строка сводной ведомости ППС: преподаватель и его калькуляция
+// TeacherRow строка сводной ведомости ППС: строка состава года и калькуляция
 type TeacherRow struct {
-	Teacher     User
+	Teacher     YearTeacher
 	Calculation Calculation
 }
 
@@ -207,7 +211,7 @@ type TeacherRow struct {
 type TeachersSummary struct {
 	// Rows преподаватели, попавшие в ведомость (TeacherInYear), в порядке teachers
 	Rows []TeacherRow
-	// Tiers итоги по уровню должности (UserRole.WageTier), индекс - уровень 1..3
+	// Tiers итоги по уровню должности (Job.WageTier), индекс - уровень 1..3
 	Tiers [4]Calculation
 	// Overall итог по всем строкам
 	Overall Calculation
@@ -215,16 +219,16 @@ type TeachersSummary struct {
 	Undistributed Calculation
 }
 
-// YearTeachersSummary сводная ведомость ППС года year по преподавателям teachers (удалённые тоже)
-// и записям года records
-func YearTeachersSummary(year YearData, teachers []User, records []LoadRecord) TeachersSummary {
+// YearTeachersSummary сводная ведомость ППС года year по составу года teachers (удалённые строки тоже),
+// удалённым пользователям deleted и записям года records
+func YearTeachersSummary(year YearData, teachers []YearTeacher, deleted DeletedIDs, records []LoadRecord) TeachersSummary {
 	s := TeachersSummary{Undistributed: UndistributedCalculation(year, records)}
 	for _, t := range teachers {
-		if !TeacherInYear(t.ID(), t.Data(), records) {
+		if !TeacherInYear(t.Data(), deleted, records) {
 			continue
 		}
-		c := TeacherCalculation(year, t.ID(), t.Data(), records)
-		tier := t.Role().WageTier()
+		c := TeacherCalculation(year, t.Data(), records)
+		tier := t.Job().WageTier()
 		s.Tiers[tier] = s.Tiers[tier].Add(c)
 		s.Overall = s.Overall.Add(c)
 		s.Rows = append(s.Rows, TeacherRow{Teacher: t, Calculation: c})

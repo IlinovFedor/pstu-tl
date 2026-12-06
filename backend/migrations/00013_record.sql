@@ -1,5 +1,6 @@
 -- Запись (строка шахматки) и её связки с группами и преподавателями. Связки - часть домена record:
--- их триггеры помечают изменённой запись, а снимок записи включает связки
+-- их триггеры помечают изменённой запись, а снимок записи включает связки. В снимке преподаватель - id
+-- пользователя (teacher_id), а не строки состава года
 
 -- +goose Up
 ALTER TYPE log_domain ADD VALUE 'record';
@@ -45,15 +46,17 @@ CREATE TABLE record_group (
 );
 CREATE INDEX ON record_group (group_id);
 
--- is_extra в ключе: у преподавателя в записи могут быть и основные часы, и доп. нагрузка
+-- преподаватель - строка состава года записи: репозиторий ищет её по (год записи, пользователь), поэтому
+-- человека не из состава года не назначить. is_extra в ключе: у преподавателя в записи могут быть и основные
+-- часы, и доп. нагрузка
 CREATE TABLE record_teacher (
-    record_id  uuid NOT NULL REFERENCES record (id),
-    teacher_id uuid NOT NULL REFERENCES users (id),
-    is_extra   bool NOT NULL,
-    hours      int  NOT NULL,
-    PRIMARY KEY (record_id, teacher_id, is_extra)
+    record_id       uuid NOT NULL REFERENCES record (id),
+    year_teacher_id uuid NOT NULL REFERENCES year_teacher (id),
+    is_extra        bool NOT NULL,
+    hours           int  NOT NULL,
+    PRIMARY KEY (record_id, year_teacher_id, is_extra)
 );
-CREATE INDEX ON record_teacher (teacher_id);
+CREATE INDEX ON record_teacher (year_teacher_id);
 
 GRANT SELECT, INSERT ON record TO service;
 GRANT UPDATE (term, discipline_id, subgroup, students, record_type, hours, stream, classroom_id, requirements, comment,
@@ -69,8 +72,10 @@ $$
 SELECT to_jsonb(r) || jsonb_build_object(
         'groups', coalesce((SELECT jsonb_agg(to_jsonb(g) - 'record_id' ORDER BY g.group_id)
                             FROM record_group g WHERE g.record_id = r.id), '[]'),
-        'teachers', coalesce((SELECT jsonb_agg(to_jsonb(t) - 'record_id' ORDER BY t.teacher_id, t.is_extra)
-                              FROM record_teacher t WHERE t.record_id = r.id), '[]'))
+        'teachers', coalesce((SELECT jsonb_agg(jsonb_build_object('teacher_id', y.user_id, 'is_extra', t.is_extra,
+                                                                   'hours', t.hours) ORDER BY y.user_id, t.is_extra)
+                              FROM record_teacher t JOIN year_teacher y ON y.id = t.year_teacher_id
+                              WHERE t.record_id = r.id), '[]'))
 FROM record r
 WHERE r.id = $1
 $$;

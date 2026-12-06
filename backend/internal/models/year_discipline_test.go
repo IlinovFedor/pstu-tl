@@ -43,8 +43,8 @@ func TestYearDisciplines(t *testing.T) {
 			t.Fatalf("%s:\n got %+v\nwant %+v", name, got, want)
 		}
 	}
-	same("default", YearDisciplines(records, deleted, false), want)
-	same("showDeleted", YearDisciplines(records, deleted, true),
+	same("default", YearDisciplines(records, deleted, nil, false), want)
+	same("showDeleted", YearDisciplines(records, deleted, nil, true),
 		append(want, YearDiscipline{DisciplineID: history, IsComplete: true, HasDeleted: true}))
 
 	plan, distributed := DisciplineHours(records, physics)
@@ -57,22 +57,31 @@ func TestYearTeachersSummary(t *testing.T) {
 	now := time.Now()
 	year := NewYearData(2024, 100, 1, 2, 3, 0, nil)
 	wage := TeacherWage(1)
-	user := func(role UserRole, deletedAt *time.Time) User {
-		return *NewUser(uuid.New(), NewUserData("", "Т", role, nil, &wage, deletedAt), "")
+	yearID := uuid.New()
+	member := func(job Job, deletedAt *time.Time) YearTeacher {
+		var w *TeacherWage
+		if job.IsTeacher() {
+			w = &wage
+		}
+		return *NewYearTeacher(uuid.New(), NewYearTeacherData(yearID, uuid.New(), job, w, deletedAt))
 	}
-	assistant, senior, professor := user(UserRoleAssistant, nil), user(UserRoleSeniorLecturer, nil), user(UserRoleProfessor, nil)
-	idle := user(UserRoleAssociateProfessor, &now)
+	assistant, senior, professor := member(JobAssistant, nil), member(JobSeniorLecturer, nil), member(JobProfessor, nil)
+	idle := member(JobAssociateProfessor, &now)
+	dispatcher := member(JobDispatcher, nil)
+	// удалённый пользователь без часов в ведомость не попадает, даже если строка состава живая
+	fired := member(JobProfessor, nil)
 	rec := func(hours int, teachers ...TeacherHours) LoadRecord {
 		d := NewRecordData(TermFirst, uuid.New(), nil, 0, 0, RecordTypeLecture, hours, nil)
 		d.SetTeachers(teachers)
 		return LoadRecord{Data: d, Form: StudyFormFullTime}
 	}
 	records := []LoadRecord{
-		rec(10, NewTeacherHours(assistant.ID(), 10, false)),
-		rec(30, NewTeacherHours(senior.ID(), 20, false)),
-		rec(5, NewTeacherHours(professor.ID(), 5, false)),
+		rec(10, NewTeacherHours(assistant.UserID(), 10, false)),
+		rec(30, NewTeacherHours(senior.UserID(), 20, false)),
+		rec(5, NewTeacherHours(professor.UserID(), 5, false)),
 	}
-	s := YearTeachersSummary(year, []User{assistant, senior, professor, idle}, records)
+	s := YearTeachersSummary(year, []YearTeacher{assistant, senior, professor, idle, dispatcher, fired},
+		DeletedIDs{fired.UserID(): true}, records)
 	if len(s.Rows) != 3 || s.Rows[0].Teacher.ID() != assistant.ID() || s.Rows[2].Teacher.ID() != professor.ID() {
 		t.Fatalf("rows: %+v", s.Rows)
 	}

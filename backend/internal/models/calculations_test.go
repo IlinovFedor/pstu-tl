@@ -27,15 +27,15 @@ func TestRecordStudyForm(t *testing.T) {
 func TestTeacherCalculation(t *testing.T) {
 	teacher := uuid.New()
 	wage := TeacherWage(1.5)
-	user := NewUserData("", "Т", UserRoleAssociateProfessor, nil, &wage, nil)
 	year := NewYearData(2024, 800, 10, 20, 30, 35, nil)
+	staff := NewYearTeacherData(uuid.New(), teacher, JobAssociateProfessor, &wage, nil)
 	rec := func(term Term, hours int, extra bool, deletedAt *time.Time) RecordData {
 		d := NewRecordData(term, uuid.New(), nil, 0, 0, RecordTypeLecture, 100, deletedAt)
 		d.SetTeachers([]TeacherHours{NewTeacherHours(teacher, hours, extra)})
 		return d
 	}
 	now := time.Now()
-	c := TeacherCalculation(year, teacher, user, []LoadRecord{
+	c := TeacherCalculation(year, staff, []LoadRecord{
 		{rec(TermFirst, 500, false, &now), StudyFormFullTime},
 		{rec(TermFirst, 100, false, nil), StudyFormFullTime},
 		{rec(TermSecond, 50, true, nil), StudyFormPostgraduate},

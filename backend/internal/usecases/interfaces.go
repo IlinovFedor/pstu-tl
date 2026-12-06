@@ -193,9 +193,13 @@ type RecordsRepository interface {
 	GetRecord(ctx context.Context, id uuid.UUID) (*models.Record, error)
 	// InsertRecords вставляет новые записи
 	InsertRecords(ctx context.Context, records []*models.Record) error
-	// GetUsersWithHours те из userIDs, у кого есть часы хотя бы в одной записи любого года, включая
-	// удалённые записи и записи удалённых годов
-	GetUsersWithHours(ctx context.Context, userIDs []uuid.UUID) ([]uuid.UUID, error)
+	// InsertRecords и SetStates находят строку состава по (год записи, teacherID назначения): человека нет
+	// в составе года (удалённая строка есть) - models.ErrTeacherNotFound. Диспетчеров не отсекают: это
+	// проверяют сервисы
+	//
+	// GetUsersWithHours те из userIDs, у кого есть часы хотя бы в одной записи года yearID, включая
+	// удалённые записи
+	GetUsersWithHours(ctx context.Context, yearID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error)
 }
 
 // YearRepository интерфейс для работы с учебными годами
@@ -209,28 +213,25 @@ type YearRepository interface {
 
 // UserFilter отбор пользователей для списка
 type UserFilter struct {
-	ShowDeleted  bool
-	TeachersOnly bool  // только роли-должности
-	HasPassword  *bool // nil - все; иначе только с паролем или только без него
+	ShowDeleted bool
+	HasPassword *bool // nil - все; иначе только с паролем или только без него
 	// WithService включить служебных пользователей (admin, system); в списке пользователей их нет, а имена
 	// авторов операций нужны и для них
 	WithService bool
 }
 
-// UserRepository интерфейс для работы с пользователями, в том числе преподавателями.
-// Хеш пароля в лог не попадает. Уникальны login (без учёта регистра) и пара (кафедра, имя) у пользователей
-// с кафедрой, среди всех строк, включая удалённые
+// UserRepository интерфейс для работы с пользователями (учётками). Должности и ставки - в YearTeacherRepository.
+// Хеш пароля в лог не попадает. Уникальны login и имя (без учёта регистра) среди всех строк, включая удалённые.
+// Роль пользователя не меняется: SetStates её не пишет
 type UserRepository interface {
 	LogStore[models.UserData]
-	// InsertUser возвращает models.ErrDuplicateLogin, если login занят, и models.ErrDuplicateName, если занята
-	// пара (кафедра, имя)
+	// InsertUser возвращает models.ErrDuplicateLogin, если login занят, и models.ErrDuplicateName, если занято имя
 	InsertUser(ctx context.Context, user *models.User) error
-	// UpsertTeachers ищет пользователей по ключу (кафедра, имя), отсутствующих создаёт с login, который выбрал
-	// вызывающий, и без пароля. Результаты в порядке входных данных. Варианты одного ключа в пачке дают одну
-	// сущность. Найденные живые не меняются (должность из файла не перезаписывает роль в БД), найденные удалённые
-	// восстанавливаются (только deletedAt), лог пишется для созданных и восстановленных. Найденный
-	// пользователь может оказаться не преподавателем: это проверяет импорт
-	UpsertTeachers(ctx context.Context, teachers []*models.User) ([]models.User, error)
+	// UpsertUsersByName ищет пользователей по имени без учёта регистра, отсутствующих создаёт (роль user,
+	// login выбрал вызывающий, без пароля). Результаты в порядке входных данных; варианты одного имени в пачке
+	// дают одного пользователя. Найденные не меняются (удалённые остаются удалёнными), лог пишется только
+	// для созданных. Найденный может оказаться служебным: это проверяет импорт
+	UpsertUsersByName(ctx context.Context, users []*models.User) ([]models.User, error)
 	// GetUser возвращает models.ErrUnknownUser, если пользователя нет; удалённые возвращаются
 	GetUser(ctx context.Context, id uuid.UUID) (*models.User, error)
 	// GetUserByLogin ищет без учёта регистра; models.ErrUnknownUser, если пользователя нет
@@ -238,8 +239,6 @@ type UserRepository interface {
 	GetUsers(ctx context.Context, filter UserFilter) ([]models.User, error)
 	// GetUsersByIDs пользователи с этими id, удалённые тоже; несуществующих в результате нет
 	GetUsersByIDs(ctx context.Context, ids []uuid.UUID) ([]models.User, error)
-	// GetTeachersByYear живые преподаватели и удалённые, у которых есть назначения в живых записях года
-	GetTeachersByYear(ctx context.Context, yearID uuid.UUID) ([]models.User, error)
 	// GetTakenLogins занятые login из семейства base: сам base и base с числом на конце (base2, base3, ...),
 	// без учёта регистра, удалённые пользователи тоже
 	GetTakenLogins(ctx context.Context, base string) ([]string, error)
@@ -247,6 +246,23 @@ type UserRepository interface {
 	// password_change: триггер пишет лог без видимых изменений (хеша в снимке нет).
 	// Несуществующий пользователь - models.ErrUnknownUser
 	SetPasswordHashes(ctx context.Context, hashes map[uuid.UUID]string) error
+}
+
+// YearTeacherRepository интерфейс для работы с составом года: человек в году с должностью и ставкой.
+// Год и пользователь строки не меняются (SetStates пишет только должность, ставку и deletedAt). Пара
+// (год, пользователь) уникальна среди всех строк, включая удалённые: вторая - models.ErrAlreadyInYear.
+// Год или пользователь, которых нет, - models.ErrUnknownYear / models.ErrUnknownUser
+type YearTeacherRepository interface {
+	LogStore[models.YearTeacherData]
+	InsertYearTeachers(ctx context.Context, teachers []*models.YearTeacher) error
+	// GetYearTeacher строка состава года yearID пользователя userID, удалённая тоже;
+	// models.ErrUnknownYearTeacher, если строки нет
+	GetYearTeacher(ctx context.Context, yearID, userID uuid.UUID) (*models.YearTeacher, error)
+	// GetYearTeachers состав года, удалённые строки тоже; года нет - models.ErrUnknownYear
+	GetYearTeachers(ctx context.Context, yearID uuid.UUID) ([]models.YearTeacher, error)
+	// GetLatestYearTeachers последняя строка каждого из userIDs в годах, кроме exceptYearID: по году начала
+	// (year.name), затем по id; удалённые строки и строки удалённых годов тоже. Нет строк - нет ключа
+	GetLatestYearTeachers(ctx context.Context, userIDs []uuid.UUID, exceptYearID uuid.UUID) (map[uuid.UUID]models.YearTeacherData, error)
 }
 
 // FileStorage байты файлов по id строки файла в БД. Все виды файлов в одном пространстве id

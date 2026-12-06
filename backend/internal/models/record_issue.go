@@ -17,8 +17,10 @@ const (
 	RecordIssueDeletedGroup
 	// RecordIssueDeletedClassroom аудитория записи удалена из справочника
 	RecordIssueDeletedClassroom
-	// RecordIssueDeletedTeacher часть часов назначена удалённому преподавателю
+	// RecordIssueDeletedTeacher часть часов назначена удалённому пользователю
 	RecordIssueDeletedTeacher
+	// RecordIssueDeletedYearTeacher часть часов назначена человеку, убранному из состава года
+	RecordIssueDeletedYearTeacher
 	// RecordIssueDeletedRecordWithDistribution запись удалена, а назначения у неё есть
 	RecordIssueDeletedRecordWithDistribution
 )
@@ -31,10 +33,11 @@ func (r RecordData) IsComplete() bool {
 	return r.DistributedHours() == r.hours
 }
 
-// Issues мягкие ошибки записи в порядке RecordIssue; deleted - удалённые сущности справочников.
+// Issues мягкие ошибки записи в порядке RecordIssue; deleted - удалённые сущности справочников и удалённые
+// пользователи, removed - пользователи, убранные из состава года записи.
 // Ссылки на удалённое проверяются только у живой записи и в любом году: так видно, что изменилось
 // в справочниках. Недораспределение ошибкой не считается: его показывает IsComplete
-func (r RecordData) Issues(deleted DeletedIDs) []RecordIssue {
+func (r RecordData) Issues(deleted, removed DeletedIDs) []RecordIssue {
 	var issues []RecordIssue
 	if r.DistributedHours() > r.hours {
 		issues = append(issues, RecordIssueOverDistributed)
@@ -56,6 +59,9 @@ func (r RecordData) Issues(deleted DeletedIDs) []RecordIssue {
 	}
 	if slices.ContainsFunc(r.teachers, func(t TeacherHours) bool { return deleted[t.teacherID] }) {
 		issues = append(issues, RecordIssueDeletedTeacher)
+	}
+	if slices.ContainsFunc(r.teachers, func(t TeacherHours) bool { return removed[t.teacherID] }) {
+		issues = append(issues, RecordIssueDeletedYearTeacher)
 	}
 	return issues
 }

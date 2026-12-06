@@ -52,7 +52,7 @@ GRANT SELECT ON log TO service;
 -- в текущем LogSet. Строки запроса - таблица переходов rows (NEW TABLE у INSERT и UPDATE, OLD TABLE у DELETE);
 -- таблицы переходов нельзя повесить на триггер с несколькими событиями, поэтому у таблицы три триггера
 -- log_touch_insert/update/delete. Снимок снимет log_close в конце LogSet. У связок записи своя функция
--- с record_id (00012_record)
+-- с record_id (00013_record)
 CREATE FUNCTION log_touch() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS
 $$
