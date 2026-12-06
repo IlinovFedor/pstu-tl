@@ -1,17 +1,17 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { FilesPage } from '@/features/files/FilesPage';
+import { ImportPage } from '@/features/files/ImportPage';
 
-export type FilesSearch = {
+export type ImportSearch = {
   /** показывать удалённые файлы */
   deleted?: boolean;
   /** файл импорта, чья история открыта */
   history?: string;
 };
 
-export const Route = createFileRoute('/years/$yearId/files')({
-  validateSearch: (s: Record<string, unknown>): FilesSearch => ({
+export const Route = createFileRoute('/years/$yearId/import')({
+  validateSearch: (s: Record<string, unknown>): ImportSearch => ({
     deleted: s.deleted === true || s.deleted === 'true' ? true : undefined,
     history: typeof s.history === 'string' ? s.history : undefined,
   }),
-  component: FilesPage,
+  component: ImportPage,
 });

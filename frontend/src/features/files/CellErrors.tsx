@@ -8,16 +8,16 @@ const td = 'h-7 border-b border-border px-2 align-middle';
 
 export function CellErrors({ cells }: { cells: ImportCellError[] }) {
   return (
-    <div className="flex min-h-0 flex-col">
-      <div className="px-3 pb-1 text-sm text-muted">Ошибки в файле: {formatNumber(cells.length)}. Ничего не загружено.</div>
-      <div className="scroll-y max-h-44 min-h-0" tabIndex={0} role="region" aria-label="Ошибки ячеек">
+    <div className="flex flex-col">
+      <div className="pb-1 text-sm text-muted">Ошибки в файле: {formatNumber(cells.length)}. Ничего не загружено.</div>
+      <div className="scroll-y max-h-52" tabIndex={0} role="region" aria-label="Ошибки ячеек">
         <table className="w-full table-fixed text-base">
           <thead>
             <tr>
-              <th className={`${th} w-36`}>Лист</th>
+              <th className={`${th} w-32`}>Лист</th>
               <th className={`${th} w-16`}>Ячейка</th>
-              <th className={th}>Значение</th>
-              <th className={`${th} w-60`}>Что не так</th>
+              <th className={`${th} w-28`}>Значение</th>
+              <th className={th}>Что не так</th>
             </tr>
           </thead>
           <tbody>

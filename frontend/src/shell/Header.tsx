@@ -18,7 +18,9 @@ const tabs = [
   { to: '/years/$yearId/disciplines/{-$disciplineId}', label: 'Дисциплины', match: 'disciplines' },
   { to: '/years/$yearId/teachers', label: 'Преподаватели', match: 'teachers' },
   { to: '/years/$yearId/staff', label: 'Состав', match: 'staff' },
-  { to: '/years/$yearId/files', label: 'Файлы', match: 'files' },
+  { to: '/years/$yearId/import', label: 'Импорт', match: 'import' },
+  { to: '/years/$yearId/export', label: 'Экспорт', match: 'export' },
+  { to: '/years/$yearId/reports', label: 'Отчёты', match: 'reports' },
   { to: '/years/$yearId/log', label: 'Журнал', match: 'log' },
 ] as const;
 
