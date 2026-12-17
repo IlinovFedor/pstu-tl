@@ -17,11 +17,10 @@ CHECK, индексы сверх PK/UNIQUE и триггеры таблицы - 
     <tr><td colspan="3" align="left" balign="left" bgcolor="#F4F4F4"><font point-size="9"><font color="#2E8B57"><b>U</b></font> ({{ range $i, $n := $k.Columns }}{{ if $i }},<br/>   {{ end }}{{ $n | html }}{{ end }})</font></td></tr>
     {{- end }}{{ end }}
 {{- end }}
-{{- define "arrow" }}{{ if eq . "exactly_one" }}teetee{{ else if eq . "zero_or_one" }}teeodot{{ else if eq . "one_or_more" }}crowtee{{ else }}crowodot{{ end }}{{ end }}
 digraph "{{ .Table.Name }}" {
   graph [rankdir=LR, splines=spline, nodesep=0.4, ranksep=1.2, fontname="Arial"];
   node [shape=plain, fontname="Arial", fontsize=11];
-  edge [dir=both, color="#555555", penwidth=1.2];
+  edge [arrowhead=crow, color="#555555", penwidth=1.2];
   {{- $t := .Table }}
   "{{ $t.Name }}" [label=<<table border="2" cellborder="1" cellspacing="0" cellpadding="4">
     <tr><td colspan="3" bgcolor="#F5D28A" align="left"><b>{{ slice $t.Name 7 | html }}</b></td></tr>
@@ -47,7 +46,7 @@ digraph "{{ .Table.Name }}" {
     <tr><td align="left" bgcolor="#F4F4F4"><font point-size="9">TRIGGER {{ range $n, $tr := $t.Triggers }}{{ if $n }}, {{ end }}{{ $tr.Name | html }}{{ end }}</font></td></tr>
     {{- end }}
   </table>>];
-  "{{ $t.Name }}" -> "notes" [dir=none, style=dashed, color="#AAAAAA"];
+  "{{ $t.Name }}" -> "notes" [arrowhead=none, style=dashed, color="#AAAAAA"];
   {{- end }}
   {{- range $n := .Tables }}
   "{{ $n.Name }}" [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
@@ -57,6 +56,6 @@ digraph "{{ .Table.Name }}" {
   {{- end }}
   {{- range $r := .Relations }}
   {{- if $r.HideForER }}{{ continue }}{{ end }}
-  "{{ $r.ParentTable.Name }}":"r_{{ (index $r.ParentColumns 0).Name }}":e -> "{{ $r.Table.Name }}":"l_{{ (index $r.Columns 0).Name }}":w [arrowtail={{ template "arrow" $r.ParentCardinality }}, arrowhead={{ template "arrow" $r.Cardinality }}];
+  "{{ $r.ParentTable.Name }}":"r_{{ (index $r.ParentColumns 0).Name }}":e -> "{{ $r.Table.Name }}":"l_{{ (index $r.Columns 0).Name }}":w;
   {{- end }}
 }
