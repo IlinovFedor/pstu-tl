@@ -1,18 +1,46 @@
-{{- /* ER всей схемы: справочники слева, зависимые таблицы правее; связь идёт от PK родителя к FK-колонке. Все таблицы в схеме public, имя без префикса: slice 7 */ -}}
+{{- /*
+ER всей схемы. Справочники слева, зависимые таблицы правее; связь идёт от PK родителя к FK-колонке,
+на концах кратность (crow's foot). Все таблицы в схеме public, имя без префикса: slice 7.
+Подшаблоны node и arrow совпадают с table.dot.tmpl.
+*/ -}}
+{{- define "node" }}
+    {{- range $c := .Columns }}
+    {{- $pk := false }}{{ $u := false }}
+    {{- range $k := $.Constraints }}
+    {{- if eq $k.Type "PRIMARY KEY" }}{{ range $n := $k.Columns }}{{ if eq $n $c.Name }}{{ $pk = true }}{{ end }}{{ end }}{{ end }}
+    {{- if and (eq $k.Type "UNIQUE") (eq (len $k.Columns) 1) (eq (index $k.Columns 0) $c.Name) }}{{ $u = true }}{{ end }}
+    {{- end }}
+    {{- $fg := "#000000" }}{{ $tfg := "#888888" }}
+    {{- if eq $c.Name "deleted_at" }}{{ $fg = "#AAAAAA" }}{{ $tfg = "#AAAAAA" }}{{ end }}
+    <tr><td port="l_{{ $c.Name | html }}" align="left">{{ if or $pk $c.FK $u }}<font point-size="9">{{ if $pk }}<font color="#B8860B"><b>PK</b></font> {{ end }}{{ if $c.FK }}<font color="#2F6DB5"><b>FK</b></font> {{ end }}{{ if $u }}<font color="#2E8B57"><b>U</b></font>{{ end }}</font>{{ else }} {{ end }}</td><td align="left"><font color="{{ $fg }}">{{ if $pk }}<b>{{ $c.Name | html }}</b>{{ else }}{{ $c.Name | html }}{{ end }}{{ if $c.Nullable }}<font color="#C0392B">?</font>{{ end }}</font></td><td port="r_{{ $c.Name | html }}" align="left"><font color="{{ $tfg }}">{{ $c.Type | lookup | html }}</font>{{ if $c.Default.Valid }} <font color="#888888" point-size="9">= {{ $c.Default.String | lookup | html }}</font>{{ end }}</td></tr>
+    {{- end }}
+    {{- range $k := .Constraints }}{{ if and (eq $k.Type "UNIQUE") (gt (len $k.Columns) 1) }}
+    <tr><td colspan="3" align="left" balign="left" bgcolor="#F4F4F4"><font point-size="9"><font color="#2E8B57"><b>U</b></font> ({{ range $i, $n := $k.Columns }}{{ if $i }},<br/>   {{ end }}{{ $n | html }}{{ end }})</font></td></tr>
+    {{- end }}{{ end }}
+{{- end }}
+{{- define "arrow" }}{{ if eq . "exactly_one" }}teetee{{ else if eq . "zero_or_one" }}teeodot{{ else if eq . "one_or_more" }}crowtee{{ else }}crowodot{{ end }}{{ end }}
 digraph "{{ .Name }}" {
   graph [rankdir=LR, splines=spline, nodesep=0.4, ranksep=1.2, fontname="Arial"];
   node [shape=plain, fontname="Arial", fontsize=11];
-  edge [arrowhead=crow, arrowtail=none, color="#555555", penwidth=1.2];
-  {{- range $i, $t := .Tables }}
+  edge [dir=both, color="#555555", penwidth=1.2];
+  {{- range $t := .Tables }}
   "{{ $t.Name }}" [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
-    <tr><td bgcolor="#DDE6F0" align="left"><b>{{ slice $t.Name 7 | html }}</b></td></tr>
-    {{- range $c := $t.Columns }}
-    <tr><td port="{{ $c.Name | html }}" align="left">{{ $c.Name | html }} <font color="#888888">{{ $c.Type | html }}</font></td></tr>
-    {{- end }}
+    <tr><td colspan="3" bgcolor="#DDE6F0" align="left"><b>{{ slice $t.Name 7 | html }}</b></td></tr>
+    {{- template "node" $t }}
   </table>>];
   {{- end }}
+  "legend" [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
+    <tr><td colspan="2" bgcolor="#EEEEEE" align="left"><b>Обозначения</b></td></tr>
+    <tr><td align="left"><font color="#B8860B"><b>PK</b></font></td><td align="left">первичный ключ</td></tr>
+    <tr><td align="left"><font color="#2F6DB5"><b>FK</b></font></td><td align="left">внешний ключ</td></tr>
+    <tr><td align="left"><font color="#2E8B57"><b>U</b></font></td><td align="left">UNIQUE; U (a, b) внизу - составной</td></tr>
+    <tr><td align="left">name<font color="#C0392B">?</font></td><td align="left">допускает NULL</td></tr>
+    <tr><td align="left"><font color="#888888">= x</font></td><td align="left">DEFAULT</td></tr>
+    <tr><td align="left"><font color="#AAAAAA">deleted_at</font></td><td align="left">мягкое удаление</td></tr>
+    <tr><td align="left">┼ / ○</td><td align="left">у родителя: FK NOT NULL / NULL</td></tr>
+  </table>>];
   {{- range $r := .Relations }}
   {{- if $r.HideForER }}{{ continue }}{{ end }}
-  "{{ $r.ParentTable.Name }}":"{{ (index $r.ParentColumns 0).Name }}":e -> "{{ $r.Table.Name }}":"{{ (index $r.Columns 0).Name }}":w;
+  "{{ $r.ParentTable.Name }}":"r_{{ (index $r.ParentColumns 0).Name }}":e -> "{{ $r.Table.Name }}":"l_{{ (index $r.Columns 0).Name }}":w [arrowtail={{ template "arrow" $r.ParentCardinality }}, arrowhead={{ template "arrow" $r.Cardinality }}];
   {{- end }}
 }

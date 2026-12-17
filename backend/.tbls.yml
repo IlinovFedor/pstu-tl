@@ -9,3 +9,8 @@ templates:
   dot:
     schema: tbls/schema.dot.tmpl
     table: tbls/table.dot.tmpl
+# короткие имена типов и DEFAULT на диаграммах
+dict:
+  timestamp with time zone: timestamptz
+  "'{}'::classroom_requirement[]": "'{}'"
+  "''::text": "''"
