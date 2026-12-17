@@ -12,15 +12,12 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
-
-	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/IlinovFedor/pstu-tl/internal/legacy"
 	"github.com/IlinovFedor/pstu-tl/internal/repository"
@@ -53,8 +50,8 @@ func run() error {
 	}
 
 	if dsn := os.Getenv("MIGRATOR_DSN"); dsn != "" {
-		if err := migrate(ctx, dsn); err != nil {
-			return err
+		if err := migrations.UpDSN(ctx, dsn); err != nil {
+			return fmt.Errorf("migrate: %w", err)
 		}
 		slog.Info("migrations applied")
 	}
@@ -87,18 +84,6 @@ func run() error {
 	for _, y := range summary.Years {
 		slog.Info("year imported", slog.Int("year", y.Name), slog.Int("teachers", y.Teachers),
 			slog.Int("records", y.Records), slog.Int("skipped", y.Skipped))
-	}
-	return nil
-}
-
-func migrate(ctx context.Context, dsn string) error {
-	db, err := sql.Open("pgx", dsn)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	if err := migrations.Up(ctx, db); err != nil {
-		return fmt.Errorf("migrate: %w", err)
 	}
 	return nil
 }

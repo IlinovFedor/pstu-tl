@@ -11,7 +11,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -21,8 +20,6 @@ import (
 	"strconv"
 	"syscall"
 	"time"
-
-	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/IlinovFedor/pstu-tl/internal/app"
 	"github.com/IlinovFedor/pstu-tl/internal/passwords"
@@ -79,8 +76,8 @@ func run() error {
 	defer stop()
 
 	if cfg.migratorDSN != "" {
-		if err := migrate(ctx, cfg.migratorDSN); err != nil {
-			return err
+		if err := migrations.UpDSN(ctx, cfg.migratorDSN); err != nil {
+			return fmt.Errorf("migrate: %w", err)
 		}
 		slog.Info("migrations applied")
 	}
@@ -131,16 +128,4 @@ func run() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
-}
-
-func migrate(ctx context.Context, dsn string) error {
-	db, err := sql.Open("pgx", dsn)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	if err := migrations.Up(ctx, db); err != nil {
-		return fmt.Errorf("migrate: %w", err)
-	}
-	return nil
 }

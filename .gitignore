@@ -34,3 +34,6 @@ CLAUDE.md
 
 # Отчёт линтера OpenAPI
 /openapi/report.html
+
+# Документация схемы БД: task docs
+/backend/.dbdoc/

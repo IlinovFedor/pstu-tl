@@ -28,6 +28,11 @@ tasks:
     desc: Тесты
     deps: [backend:test]
 
+  docs:
+    desc: Документация схемы БД в backend/.dbdoc
+    cmds:
+      - task: backend:docs
+
   lint:
     desc: Линтеры бэкенда и фронтенда
     deps: [backend:lint, frontend:lint]

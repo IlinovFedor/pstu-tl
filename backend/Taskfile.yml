@@ -55,6 +55,24 @@ tasks:
     cmds:
       - go run ./cmd/server
 
+  docs:
+    desc: Документация схемы БД (tbls) в backend/.dbdoc по чистой базе pstu_schema с миграциями
+    deps: [db]
+    dotenv: *devenv
+    sources:
+      - migrations/*.sql
+      - .tbls.yml
+      - tbls.mod
+    generates:
+      - .dbdoc/**/*
+    env:
+      MIGRATOR_DSN: postgres://migrator:migrator@localhost:{{.POSTGRES_PORT}}/pstu_schema?sslmode=disable
+      TBLS_DSN: postgres://migrator:migrator@localhost:{{.POSTGRES_PORT}}/pstu_schema?sslmode=disable
+    cmds:
+      - docker compose exec -T postgres psql -q -U postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS pstu_schema WITH (FORCE)' -c 'CREATE DATABASE pstu_schema OWNER migrator'
+      - go run ./cmd/migrate
+      - go tool -modfile=tbls.mod tbls doc --rm-dist -c .tbls.yml
+
   legacyimport:
     desc: 'Перенос данных старого приложения в пустую базу разработки: task backend:legacyimport -- <каталог data>'
     deps: [gen, db]
