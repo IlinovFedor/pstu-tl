@@ -1,0 +1,24 @@
+{{- /* ER таблицы с соседями, оформление как в schema.dot.tmpl; сама таблица выделена */ -}}
+digraph "{{ .Table.Name }}" {
+  graph [rankdir=LR, splines=spline, nodesep=0.4, ranksep=1.2, fontname="Arial"];
+  node [shape=plain, fontname="Arial", fontsize=11];
+  edge [arrowhead=crow, arrowtail=none, color="#555555", penwidth=1.2];
+  "{{ .Table.Name }}" [label=<<table border="2" cellborder="1" cellspacing="0" cellpadding="4">
+    <tr><td bgcolor="#F5D28A" align="left"><b>{{ slice .Table.Name 7 | html }}</b></td></tr>
+    {{- range $c := .Table.Columns }}
+    <tr><td port="{{ $c.Name | html }}" align="left">{{ $c.Name | html }} <font color="#888888">{{ $c.Type | html }}</font></td></tr>
+    {{- end }}
+  </table>>];
+  {{- range $t := .Tables }}
+  "{{ $t.Name }}" [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
+    <tr><td bgcolor="#DDE6F0" align="left"><b>{{ slice $t.Name 7 | html }}</b></td></tr>
+    {{- range $c := $t.Columns }}
+    <tr><td port="{{ $c.Name | html }}" align="left">{{ $c.Name | html }} <font color="#888888">{{ $c.Type | html }}</font></td></tr>
+    {{- end }}
+  </table>>];
+  {{- end }}
+  {{- range $r := .Relations }}
+  {{- if $r.HideForER }}{{ continue }}{{ end }}
+  "{{ $r.ParentTable.Name }}":"{{ (index $r.ParentColumns 0).Name }}":e -> "{{ $r.Table.Name }}":"{{ (index $r.Columns 0).Name }}":w;
+  {{- end }}
+}

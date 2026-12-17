@@ -62,6 +62,7 @@ tasks:
     sources:
       - migrations/*.sql
       - .tbls.yml
+      - tbls/*.tmpl
       - tbls.mod
     generates:
       - .dbdoc/**/*

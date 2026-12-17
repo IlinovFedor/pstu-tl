@@ -5,3 +5,7 @@ er:
   format: svg
 exclude:
   - goose_db_version
+templates:
+  dot:
+    schema: tbls/schema.dot.tmpl
+    table: tbls/table.dot.tmpl
