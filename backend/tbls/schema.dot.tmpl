@@ -28,15 +28,6 @@ digraph "{{ .Name }}" {
     {{- template "node" $t }}
   </table>>];
   {{- end }}
-  "legend" [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
-    <tr><td colspan="2" bgcolor="#EEEEEE" align="left"><b>Обозначения</b></td></tr>
-    <tr><td align="left"><font color="#B8860B"><b>PK</b></font></td><td align="left">первичный ключ</td></tr>
-    <tr><td align="left"><font color="#2F6DB5"><b>FK</b></font></td><td align="left">внешний ключ; вилка связи - у него</td></tr>
-    <tr><td align="left"><font color="#2E8B57"><b>U</b></font></td><td align="left">UNIQUE; U (a, b) внизу - составной</td></tr>
-    <tr><td align="left">name<font color="#C0392B">?</font></td><td align="left">допускает NULL</td></tr>
-    <tr><td align="left"><font color="#888888">= x</font></td><td align="left">DEFAULT</td></tr>
-    <tr><td align="left"><font color="#AAAAAA">deleted_at</font></td><td align="left">мягкое удаление</td></tr>
-  </table>>];
   {{- range $r := .Relations }}
   {{- if $r.HideForER }}{{ continue }}{{ end }}
   "{{ $r.ParentTable.Name }}":"r_{{ (index $r.ParentColumns 0).Name }}":e -> "{{ $r.Table.Name }}":"l_{{ (index $r.Columns 0).Name }}":w;
