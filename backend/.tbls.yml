@@ -1,0 +1,16 @@
+# Документация схемы БД: task backend:docs. Подключение (TBLS_DSN) задаёт Taskfile
+name: pstu-tl
+docPath: .dbdoc
+er:
+  format: svg
+exclude:
+  - goose_db_version
+templates:
+  dot:
+    schema: tbls/schema.dot.tmpl
+    table: tbls/table.dot.tmpl
+# короткие имена типов и DEFAULT на диаграммах
+dict:
+  timestamp with time zone: timestamptz
+  "'{}'::classroom_requirement[]": "'{}'"
+  "''::text": "''"

@@ -1,0 +1,64 @@
+{{- /*
+ER таблицы с соседями: оформление как в schema.dot.tmpl, сама таблица выделена.
+CHECK, индексы сверх PK/UNIQUE и триггеры таблицы - в отдельной карточке рядом.
+Подшаблон node - копия из schema.dot.tmpl: менять в обоих файлах.
+*/ -}}
+{{- define "node" }}
+    {{- range $c := .Columns }}
+    {{- /* PK - из ограничения PRIMARY KEY: у колонок составного ключа tbls не ставит Column.PK */}}
+    {{- $pk := false }}{{ $u := false }}
+    {{- range $k := $.Constraints }}
+    {{- if eq $k.Type "PRIMARY KEY" }}{{ range $n := $k.Columns }}{{ if eq $n $c.Name }}{{ $pk = true }}{{ end }}{{ end }}{{ end }}
+    {{- if and (eq $k.Type "UNIQUE") (eq (len $k.Columns) 1) (eq (index $k.Columns 0) $c.Name) }}{{ $u = true }}{{ end }}
+    {{- end }}
+    {{- $fg := "#000000" }}{{ $tfg := "#888888" }}
+    {{- if eq $c.Name "deleted_at" }}{{ $fg = "#AAAAAA" }}{{ $tfg = "#AAAAAA" }}{{ end }}
+    {{- /* без пометок в ячейке пробел: пустой <font></font> Graphviz считает синтаксической ошибкой */}}
+    <tr><td port="l_{{ $c.Name | html }}" align="left">{{ if or $pk $c.FK $u }}<font point-size="9">{{ if $pk }}<font color="#B8860B"><b>PK</b></font> {{ end }}{{ if $c.FK }}<font color="#2F6DB5"><b>FK</b></font> {{ end }}{{ if $u }}<font color="#2E8B57"><b>U</b></font>{{ end }}</font>{{ else }} {{ end }}</td><td align="left"><font color="{{ $fg }}">{{ if $pk }}<b>{{ $c.Name | html }}</b>{{ else }}{{ $c.Name | html }}{{ end }}{{ if $c.Nullable }}<font color="#C0392B">?</font>{{ end }}</font></td><td port="r_{{ $c.Name | html }}" align="left"><font color="{{ $tfg }}">{{ $c.Type | lookup | html }}</font>{{ if $c.Default.Valid }} <font color="#888888" point-size="9">= {{ $c.Default.String | lookup | html }}</font>{{ end }}</td></tr>
+    {{- end }}
+    {{- range $k := .Constraints }}{{ if and (eq $k.Type "UNIQUE") (gt (len $k.Columns) 1) }}
+    <tr><td colspan="3" align="left" balign="left" bgcolor="#F4F4F4"><font point-size="9"><font color="#2E8B57"><b>U</b></font> ({{ range $i, $n := $k.Columns }}{{ if $i }},<br/>   {{ end }}{{ $n | html }}{{ end }})</font></td></tr>
+    {{- end }}{{ end }}
+{{- end }}
+digraph "{{ .Table.Name }}" {
+  graph [rankdir=LR, splines=spline, nodesep=0.4, ranksep=1.2, fontname="Arial"];
+  node [shape=plain, fontname="Arial", fontsize=11];
+  edge [arrowhead=crow, color="#555555", penwidth=1.2];
+  {{- $t := .Table }}
+  "{{ $t.Name }}" [label=<<table border="2" cellborder="1" cellspacing="0" cellpadding="4">
+    <tr><td colspan="3" bgcolor="#F5D28A" align="left"><b>{{ slice $t.Name 7 | html }}</b></td></tr>
+    {{- template "node" $t }}
+  </table>>];
+  {{- $notes := false }}
+  {{- range $k := $t.Constraints }}{{ if eq $k.Type "CHECK" }}{{ $notes = true }}{{ end }}{{ end }}
+  {{- if $t.Triggers }}{{ $notes = true }}{{ end }}
+  {{- range $i := $t.Indexes }}{{ $shown := false }}{{ range $k := $t.Constraints }}{{ if eq $k.Name $i.Name }}{{ $shown = true }}{{ end }}{{ end }}{{ if not $shown }}{{ $notes = true }}{{ end }}{{ end }}
+  {{- if $notes }}
+  "notes" [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
+    {{- range $k := $t.Constraints }}{{ if eq $k.Type "CHECK" }}
+    <tr><td align="left" balign="left" bgcolor="#F4F4F4"><font point-size="9">{{ $k.Def | html | nl2br_slash }}</font></td></tr>
+    {{- end }}{{ end }}
+    {{- range $i := $t.Indexes }}
+    {{- $shown := false }}
+    {{- range $k := $t.Constraints }}{{ if eq $k.Name $i.Name }}{{ $shown = true }}{{ end }}{{ end }}
+    {{- if not $shown }}
+    <tr><td align="left" bgcolor="#F4F4F4"><font point-size="9">{{ $i.Def | html }}</font></td></tr>
+    {{- end }}
+    {{- end }}
+    {{- if $t.Triggers }}
+    <tr><td align="left" bgcolor="#F4F4F4"><font point-size="9">TRIGGER {{ range $n, $tr := $t.Triggers }}{{ if $n }}, {{ end }}{{ $tr.Name | html }}{{ end }}</font></td></tr>
+    {{- end }}
+  </table>>];
+  "{{ $t.Name }}" -> "notes" [arrowhead=none, style=dashed, color="#AAAAAA"];
+  {{- end }}
+  {{- range $n := .Tables }}
+  "{{ $n.Name }}" [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
+    <tr><td colspan="3" bgcolor="#DDE6F0" align="left"><b>{{ slice $n.Name 7 | html }}</b></td></tr>
+    {{- template "node" $n }}
+  </table>>];
+  {{- end }}
+  {{- range $r := .Relations }}
+  {{- if $r.HideForER }}{{ continue }}{{ end }}
+  "{{ $r.ParentTable.Name }}":"r_{{ (index $r.ParentColumns 0).Name }}":e -> "{{ $r.Table.Name }}":"l_{{ (index $r.Columns 0).Name }}":w;
+  {{- end }}
+}

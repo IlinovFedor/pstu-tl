@@ -169,6 +169,7 @@ task lint                 # gofmt, go vet, tsc, eslint
 task backend:dev          # PostgreSQL в Docker + бэкенд с миграциями
 task frontend:dev         # фронтенд с прокси /api/v1 на бэкенд
 task frontend:dev:mock    # фронтенд на моках, без бэкенда
+task docs                 # документация схемы БД (tbls) в backend/.dbdoc
 task backend:db:down      # остановить PostgreSQL разработки (данные остаются)
 task backend:db:reset     # удалить PostgreSQL разработки вместе с данными
 task --list               # все задачи
