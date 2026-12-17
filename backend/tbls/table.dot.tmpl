@@ -1,9 +1,11 @@
 {{- /*
 ER таблицы с соседями: оформление как в schema.dot.tmpl, сама таблица выделена.
 CHECK, индексы сверх PK/UNIQUE и триггеры таблицы - в отдельной карточке рядом.
+Подшаблон node - копия из schema.dot.tmpl: менять в обоих файлах.
 */ -}}
 {{- define "node" }}
     {{- range $c := .Columns }}
+    {{- /* PK - из ограничения PRIMARY KEY: у колонок составного ключа tbls не ставит Column.PK */}}
     {{- $pk := false }}{{ $u := false }}
     {{- range $k := $.Constraints }}
     {{- if eq $k.Type "PRIMARY KEY" }}{{ range $n := $k.Columns }}{{ if eq $n $c.Name }}{{ $pk = true }}{{ end }}{{ end }}{{ end }}
@@ -11,6 +13,7 @@ CHECK, индексы сверх PK/UNIQUE и триггеры таблицы - 
     {{- end }}
     {{- $fg := "#000000" }}{{ $tfg := "#888888" }}
     {{- if eq $c.Name "deleted_at" }}{{ $fg = "#AAAAAA" }}{{ $tfg = "#AAAAAA" }}{{ end }}
+    {{- /* без пометок в ячейке пробел: пустой <font></font> Graphviz считает синтаксической ошибкой */}}
     <tr><td port="l_{{ $c.Name | html }}" align="left">{{ if or $pk $c.FK $u }}<font point-size="9">{{ if $pk }}<font color="#B8860B"><b>PK</b></font> {{ end }}{{ if $c.FK }}<font color="#2F6DB5"><b>FK</b></font> {{ end }}{{ if $u }}<font color="#2E8B57"><b>U</b></font>{{ end }}</font>{{ else }} {{ end }}</td><td align="left"><font color="{{ $fg }}">{{ if $pk }}<b>{{ $c.Name | html }}</b>{{ else }}{{ $c.Name | html }}{{ end }}{{ if $c.Nullable }}<font color="#C0392B">?</font>{{ end }}</font></td><td port="r_{{ $c.Name | html }}" align="left"><font color="{{ $tfg }}">{{ $c.Type | lookup | html }}</font>{{ if $c.Default.Valid }} <font color="#888888" point-size="9">= {{ $c.Default.String | lookup | html }}</font>{{ end }}</td></tr>
     {{- end }}
     {{- range $k := .Constraints }}{{ if and (eq $k.Type "UNIQUE") (gt (len $k.Columns) 1) }}
