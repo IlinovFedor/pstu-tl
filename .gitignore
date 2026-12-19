@@ -8,6 +8,7 @@
 !/backend/
 !/frontend/
 !/openapi/
+!/docs/
 
 # Инструкции агентов
 CLAUDE.md
