@@ -31,7 +31,7 @@ get:
       $ref: ../components/responses/InternalServerError.yaml
 post:
   summary: Создать пользователя
-  description: Создаёт пользователя с ролью `user`, одна операция `create` без года. В составы годов он не попадает, его добавляют туда отдельно (`POST /years/{yearId}/users`). Занятый `login` - 409 `duplicateLogin`, занятое имя (без учёта регистра, в том числе удалённым пользователем) - 409 `duplicateName`
+  description: Создаёт пользователя с ролью `user`, одна операция `create` без года. В составы годов он не попадает, его добавляют туда отдельно (`POST /years/{yearId}/users`). Занятый `login` - 409 `duplicateLogin`, занятое имя (без учёта регистра и различия ё/е, в том числе удалённым пользователем) - 409 `duplicateName`
   operationId: CreateUser
   tags:
     - Catalog users

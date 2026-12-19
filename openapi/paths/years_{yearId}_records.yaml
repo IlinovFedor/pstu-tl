@@ -10,6 +10,7 @@ get:
   tags:
     - Records
   summary: Получить записи года
+  description: Все записи года, по `id`. Без `showDeleted` - только живые записи, удалённые с распределением тоже не отдаются (в отличие от `GET /years/{yearId}/disciplines/{disciplineId}`); с `showDeleted` - все записи года. Года нет - 404 `unknownYear`
   parameters:
     - $ref: ../components/parameters/ShowDeleted.yaml
   responses:

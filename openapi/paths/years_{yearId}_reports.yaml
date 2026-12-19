@@ -10,6 +10,7 @@ post:
   tags:
     - Reports
   summary: Сформировать отчеты по преподавателям
+  description: "Не реализовано: сервер отвечает 501 `notImplemented`."
   parameters:
     - name: include
       in: query
@@ -72,6 +73,7 @@ get:
   parameters:
     - $ref: ../components/parameters/ShowDeleted.yaml
   summary: Список текущих файлов отчетов
+  description: "Не реализовано: сервер отвечает 501 `notImplemented`."
   tags:
     - Reports
   responses:

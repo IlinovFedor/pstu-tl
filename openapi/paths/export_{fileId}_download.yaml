@@ -8,6 +8,7 @@ parameters:
 get:
   operationId: DownloadExportedFile
   summary: Скачать файл экспорта
+  description: "Не реализовано: сервер отвечает 501 `notImplemented`."
   tags:
     - Export
   responses:

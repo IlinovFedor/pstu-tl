@@ -1,7 +1,10 @@
 post:
   summary: Выход из системы
   operationId: Logout
-  description: Сервер снимает куку сессии
+  description: |
+    Не реализовано: сервер отвечает 501 `notImplemented`.
+
+    Сервер снимает куку сессии
   tags:
     - Auth
   responses:

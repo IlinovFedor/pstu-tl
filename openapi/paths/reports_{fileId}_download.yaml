@@ -8,6 +8,7 @@ parameters:
 get:
   operationId: DownloadReport
   summary: Скачать файл отчета
+  description: "Не реализовано: сервер отвечает 501 `notImplemented`."
   tags:
     - Reports
   responses:

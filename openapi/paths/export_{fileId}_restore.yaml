@@ -7,6 +7,7 @@ parameters:
       format: uuid
 post:
   summary: Восстановить файл экспорта
+  description: "Не реализовано: сервер отвечает 501 `notImplemented`."
   operationId: RestoreExportedFile
   tags:
     - Export

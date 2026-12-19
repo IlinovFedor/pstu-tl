@@ -8,6 +8,7 @@ parameters:
 get:
   operationId: GetReport
   summary: Получить данные о файле отчета
+  description: "Не реализовано: сервер отвечает 501 `notImplemented`."
   tags:
     - Reports
   responses:
@@ -30,6 +31,7 @@ get:
 delete:
   operationId: DeleteReport
   summary: Удалить файл отчета
+  description: "Не реализовано: сервер отвечает 501 `notImplemented`."
   tags:
     - Reports
   responses:

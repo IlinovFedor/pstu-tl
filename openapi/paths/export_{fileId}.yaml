@@ -8,6 +8,7 @@ parameters:
 get:
   operationId: GetExportedFile
   summary: Получить данные о файле экспорта
+  description: "Не реализовано: сервер отвечает 501 `notImplemented`."
   tags:
     - Export
   responses:
@@ -30,6 +31,7 @@ get:
 delete:
   operationId: DeleteExportedFile
   summary: Удалить файл экспорта
+  description: "Не реализовано: сервер отвечает 501 `notImplemented`."
   tags:
     - Export
   responses:

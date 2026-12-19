@@ -18,7 +18,7 @@ properties:
     description: Стоимость 1 часа заочников для доцентов
   extHourlyWageTier3:
     type: integer
-    description: Стоимость 1 часа заочников для профессоров
+    description: Стоимость 1 часа заочников для профессоров, заведующих кафедрой и деканов
   wageTolerance:
     type: integer
-    description: Какое отклонение по часам от ставки считается ОК
+    description: Допустимое отклонение часов от ставки, по нему клиент оценивает `wageDiffHours` калькуляций. Сервер значение только хранит

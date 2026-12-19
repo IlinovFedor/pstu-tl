@@ -7,6 +7,7 @@ parameters:
       format: uuid
 post:
   summary: Восстановить файл отчета
+  description: "Не реализовано: сервер отвечает 501 `notImplemented`."
   operationId: RestoreReport
   tags:
     - Reports

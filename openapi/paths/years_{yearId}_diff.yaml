@@ -10,6 +10,7 @@ get:
   tags:
     - Diff
   summary: Сравнительная таблица с другим годом
+  description: "Не реализовано: сервер отвечает 501 `notImplemented`."
   parameters:
     - name: targetYearId
       in: query

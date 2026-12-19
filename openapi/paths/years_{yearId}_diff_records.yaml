@@ -10,6 +10,7 @@ get:
   tags:
     - Diff
   summary: Записи за оба года по дисциплине
+  description: "Не реализовано: сервер отвечает 501 `notImplemented`."
   parameters:
     - name: targetYearId
       in: query

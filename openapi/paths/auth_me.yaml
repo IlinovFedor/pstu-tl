@@ -1,5 +1,6 @@
 get:
   summary: Получить текущего пользователя
+  description: "Не реализовано: сервер отвечает 501 `notImplemented`."
   operationId: GetMe
   tags:
     - Auth

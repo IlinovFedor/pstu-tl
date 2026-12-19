@@ -8,6 +8,7 @@ parameters:
 get:
   operationId: DownloadReportsZIP
   summary: Скачать файлы отчетов за определенную дату
+  description: "Не реализовано: сервер отвечает 501 `notImplemented`."
   tags:
     - Reports
   parameters:
