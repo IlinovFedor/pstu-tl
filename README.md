@@ -14,6 +14,7 @@
 | `backend/` | Go: модели и их валидация (`internal/models`), сервисы (`internal/usecases`), доступ к PostgreSQL на sqlc (`internal/repository`), HTTP API на ogen (`internal/transport/http`), разбор шахматки (`internal/chess`), хранение байтов файлов (`internal/storage`), запуск сервера (`cmd/server`). |
 | `backend/migrations/` | Схема БД: SQL-миграции goose, встраиваются в бинарник. |
 | `frontend/` | React + TypeScript: TanStack Router/Query/Table, react-aria-components, Tailwind. Типы API генерируются из `openapi/`. Режим моков (MSW) работает без бэкенда. |
+| `docs/` | Документы в LaTeX с оформлением по ГОСТ 7.32: `functional-requirements/` — функциональные требования, `technical-specification/` — техническое задание по ГОСТ 34.602—2020. |
 
 Ручки без сервисов (вход, экспорт, отчёты, автоматизации, сравнение годов) отвечают 501
 `notImplemented`. Вход не сделан: сервер требует куку `session`,
@@ -170,6 +171,7 @@ task backend:dev          # PostgreSQL в Docker + бэкенд с миграц�
 task frontend:dev         # фронтенд с прокси /api/v1 на бэкенд
 task frontend:dev:mock    # фронтенд на моках, без бэкенда
 task docs                 # документация схемы БД (tbls) в backend/.dbdoc
+task docs:pdf             # документы из docs/ в PDF, в docs/.build
 task backend:db:down      # остановить PostgreSQL разработки (данные остаются)
 task backend:db:reset     # удалить PostgreSQL разработки вместе с данными
 task --list               # все задачи
@@ -195,6 +197,17 @@ sqlc и ogen закреплены в `backend/tools.mod` и запускаютс
 PostgreSQL разработки описан в `backend/compose.yml` (порт `POSTGRES_PORT`); роли `migrator`, `service` и
 базу `pstu` создаёт `backend/dev/initdb` при первом запуске. Вне Docker их надо создать так же заранее.
 
+### Документы
+
+Для `task docs:pdf` нужен TeX Live с XeLaTeX и latexmk. Класс ГОСТ 7.32 (`G7-32`), общий стиль
+`pstu-tl.sty` (титульный лист, команды требований) и шрифты PT Astra лежат в `docs/texmf`, ставить их
+в систему не надо. PDF в git не хранится.
+
+Документ — каталог в `docs/` с одноимённым `.tex`: `docs/<имя>/<имя>.tex`, сборка находит его сама.
+Требование задаёт `\req{метка}{текст}`, номер «раздел.номер» ставится автоматически. На другие требования
+ссылаются через `\ref{метка}`, а не числом. Под требованием указываются операции API: `\api{…}` или
+`\apiTodo{…}` для нереализованных, команды бэкенда — `\cmd{…}`.
+
 ### Перенос данных старого приложения
 
 `cmd/legacyimport` один раз переносит итоговое состояние годов старого приложения (каталог `data`
@@ -212,6 +225,6 @@ DATABASE_DSN=… MIGRATOR_DSN=… ./legacyimport /path/to/data   # собран�
 Данные старого приложения содержат персональные данные и в git не попадают: храните их вне `backend/`,
 `frontend/` и `openapi/`. Команда печатает только числа.
 
-В git из корня попадают только `backend/`, `frontend/`, `openapi/`, `.env`, `README.md` и `Taskfile.yml`
+В git из корня попадают только `backend/`, `frontend/`, `openapi/`, `docs/`, `.env`, `README.md` и `Taskfile.yml`
 (см. `.gitignore`). Документы заказчика, выгрузки и заметки можно держать в корне — они останутся
 локальными.

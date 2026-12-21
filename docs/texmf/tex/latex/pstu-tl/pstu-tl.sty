@@ -1,0 +1,61 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{pstu-tl}[2026/12/21 Общее оформление документов pstu-tl поверх класса G7-32]
+
+\sloppy
+\geometry{left=30mm,right=20mm,top=20mm,bottom=20mm,ignorefoot}
+\setlength{\parskip}{1ex}
+
+\RequirePackage{microtype}
+\RequirePackage[unicode=true,bookmarks=true,hidelinks]{hyperref}
+\AfterHyperrefFix
+\makeatletter % \AfterHyperrefFix заканчивается \makeatother
+
+% Место под двузначный номер раздела в содержании
+\renewcommand{\l@chapter}{\@dottedtocline{1}{0mm}{1.6em}}
+
+% ---------- Титульный лист ----------
+\newcommand*\DocTitle[1]{\def\Doc@Title{#1}\hypersetup{pdftitle={#1}}}
+\newcommand*\DocYear[1]{\def\Doc@Year{#1}}
+\DocYear{\the\year}
+
+\renewcommand\maketitle{%
+  \begingroup
+  \clearpage
+  \thispagestyle{empty}%
+  \setlength{\parindent}{0pt}\setlength{\parskip}{0pt}%
+  \centering
+  Министерство науки и высшего образования РФ\par
+  Пермский национальный исследовательский политехнический университет\par
+  Электротехнический факультет\par
+  Кафедра Информационные технологии и автоматизированные системы\par
+  \vspace*{\stretch{2}}%
+  {\bfseries\Large\hyphenpenalty=10000 \Doc@Title\par}%
+  \vspace*{\stretch{3}}%
+  Пермь \Doc@Year\par
+  \clearpage
+  \endgroup}
+
+% ---------- Требования ----------
+% Список не отрывается от требования, строка API - от списка
+\@beginparpenalty=\@M
+\@endparpenalty=\@M
+
+% \req{метка}{текст}: требование с номером «раздел.номер», ссылка - \ref{метка}
+\newcommand\req[2]{%
+  \par\addpenalty{-300}\addvspace{2ex}%
+  \refstepcounter{section}\label{#1}%
+  \textbf{\thesection}\hspace{.5em}#2\par\nobreak
+  \@afterindenttrue\@afterheading}
+
+\newcommand\req@source[1]{%
+  \par\nopagebreak
+  {\small\raggedright\setlength{\parindent}{12.5mm}#1\par}}
+
+% Операции API (operationId), которые выполняют требование
+\newcommand\api[1]{\req@source{API: #1}}
+% То же для операций, которые отвечают 501
+\newcommand\apiTodo[1]{\req@source{\textbf{Не реализовано.} API: #1}}
+% Консольная команда бэкенда
+\newcommand\cmd[1]{\req@source{Команда: #1}}
+
+\endinput

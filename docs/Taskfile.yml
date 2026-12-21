@@ -1,0 +1,7 @@
+version: '3'
+
+tasks:
+  pdf:
+    desc: Собрать документы docs/ в PDF (docs/.build), нужны latexmk и XeLaTeX
+    cmds:
+      - latexmk

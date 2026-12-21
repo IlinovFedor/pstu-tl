@@ -1,0 +1,26 @@
+\chapter{Экспорт}
+
+\req{req:export}{Система должна обеспечивать создание файла экспорта учебного года в формате XLSX.}
+\begin{itemize}
+    \item Файл экспорта относится к одному учебному году.
+    \item Параметров у создания нет.
+\end{itemize}
+\apiTodo{ExportFile}
+
+\req{req:export-files}{Система должна обеспечивать просмотр списка файлов экспорта учебного года и сведений о файле.}
+\begin{itemize}
+    \item Удалённые файлы показываются по запросу.
+\end{itemize}
+\apiTodo{GetExportedFiles, GetExportedFile}
+
+\req{req:export-download}{Система должна обеспечивать скачивание файла экспорта в формате XLSX под именем файла.}
+\apiTodo{DownloadExportedFile}
+
+\req{req:export-delete}{Система должна обеспечивать удаление файла экспорта.}
+\begin{itemize}
+    \item Удалённый файл можно показать как удалённый и восстановить.
+\end{itemize}
+\apiTodo{DeleteExportedFile}
+
+\req{req:export-restore}{Система должна обеспечивать восстановление удалённого файла экспорта.}
+\apiTodo{RestoreExportedFile}
