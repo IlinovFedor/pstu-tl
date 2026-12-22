@@ -1,0 +1,14 @@
+# Сборка документов: task docs:pdf (latexmk запускается из docs/)
+use Cwd;
+my $docs = getcwd();
+
+# Класс G7-32, pstu-tl.sty и шрифты PT Astra из репозитория
+$ENV{'TEXMFHOME'} = "$docs/texmf";
+
+# Документ - каталог с одноимённым .tex: docs/<имя>/<имя>.tex
+@default_files = grep { m{^([^/]+)/\1\.tex$} } glob('*/*.tex');
+
+$pdf_mode = 5;    # XeLaTeX
+$do_cd    = 1;    # \input ищет разделы рядом с главным файлом
+$out_dir  = "$docs/.build";
+$xelatex  = 'xelatex -interaction=nonstopmode -halt-on-error -file-line-error %O %S';
